@@ -1,0 +1,227 @@
+{
+  "metadata": {
+    "version": "1.0.0",
+    "description": "Offline local CVE dataset for common embedded/IoT firmware components (covering OWASP IoTGoat, DVRF, and older OpenWrt releases).",
+    "last_updated": "2026-12-21"
+  },
+  "components": {
+    "busybox": [
+      {
+        "cve": "CVE-2021-42374",
+        "max_affected": "1.33.1",
+        "severity": "medium",
+        "cvss": 5.3,
+        "title": "BusyBox out-of-bounds heap read in lzma decompression",
+        "recommendation": "Upgrade BusyBox to >= 1.34.0 or apply vendor security patches."
+      },
+      {
+        "cve": "CVE-2021-42380",
+        "max_affected": "1.33.1",
+        "severity": "high",
+        "cvss": 7.2,
+        "title": "BusyBox use-after-free in awk applet",
+        "recommendation": "Upgrade BusyBox to >= 1.34.0 and disable unnecessary applets."
+      },
+      {
+        "cve": "CVE-2018-20679",
+        "max_affected": "1.29.3",
+        "severity": "high",
+        "cvss": 7.5,
+        "title": "BusyBox udhcpc out-of-bounds read in DHCP option parsing",
+        "recommendation": "Upgrade BusyBox to >= 1.30.0 to fix DHCP client memory disclosure."
+      }
+    ],
+    "openssl": [
+      {
+        "cve": "CVE-2014-0160",
+        "min_affected": "1.0.1",
+        "max_affected": "1.0.1f",
+        "severity": "high",
+        "cvss": 7.5,
+        "title": "OpenSSL Heartbleed TLS heartbeat memory disclosure",
+        "recommendation": "Upgrade OpenSSL immediately to a supported 3.x release."
+      },
+      {
+        "cve": "CVE-2018-0732",
+        "min_affected": "1.0.2",
+        "max_affected": "1.0.2o",
+        "severity": "high",
+        "cvss": 7.5,
+        "title": "OpenSSL DH key agreement denial of service",
+        "recommendation": "Upgrade OpenSSL past 1.0.2p (EOL: migrate to OpenSSL 3.x)."
+      },
+      {
+        "cve": "CVE-2019-1559",
+        "min_affected": "1.0.2",
+        "max_affected": "1.0.2q",
+        "severity": "medium",
+        "cvss": 5.9,
+        "title": "OpenSSL 0-byte record padding oracle vulnerability",
+        "recommendation": "Upgrade OpenSSL to >= 1.0.2r or migrate to OpenSSL 3.x."
+      },
+      {
+        "cve": "CVE-2022-0778",
+        "max_affected": "1.1.1m",
+        "severity": "high",
+        "cvss": 7.5,
+        "title": "OpenSSL infinite loop in BN_mod_sqrt() parsing crafted certificates",
+        "recommendation": "Upgrade OpenSSL to >= 1.1.1n or 3.0.2+."
+      }
+    ],
+    "dropbear": [
+      {
+        "cve": "CVE-2018-15599",
+        "max_affected": "2018.76",
+        "severity": "medium",
+        "cvss": 5.3,
+        "title": "Dropbear SSH username enumeration via timing/packet discrepancy",
+        "recommendation": "Upgrade Dropbear SSH to >= 2019.78."
+      },
+      {
+        "cve": "CVE-2016-7406",
+        "max_affected": "2016.73",
+        "severity": "critical",
+        "cvss": 9.8,
+        "title": "Dropbear SSH format string vulnerability allowing arbitrary code execution",
+        "recommendation": "Upgrade Dropbear SSH to >= 2016.74 immediately."
+      },
+      {
+        "cve": "CVE-2021-36369",
+        "max_affected": "2020.81",
+        "severity": "medium",
+        "cvss": 5.3,
+        "title": "Dropbear SSH bypass of trivial-authentication restrictions",
+        "recommendation": "Upgrade Dropbear SSH to >= 2022.82."
+      }
+    ],
+    "dnsmasq": [
+      {
+        "cve": "CVE-2020-25684",
+        "max_affected": "2.82",
+        "severity": "high",
+        "cvss": 7.4,
+        "title": "DNSpooq: dnsmasq cache poisoning via insufficient DNS response validation",
+        "recommendation": "Upgrade dnsmasq to >= 2.83."
+      },
+      {
+        "cve": "CVE-2020-25681",
+        "max_affected": "2.82",
+        "severity": "high",
+        "cvss": 8.1,
+        "title": "DNSpooq: heap buffer overflow in dnsmasq DNSSEC sort_rrset()",
+        "recommendation": "Upgrade dnsmasq to >= 2.83 and disable unused DNSSEC features if unpatched."
+      },
+      {
+        "cve": "CVE-2017-14491",
+        "max_affected": "2.77",
+        "severity": "critical",
+        "cvss": 9.8,
+        "title": "dnsmasq heap-based buffer overflow in DNS response handling (RCE)",
+        "recommendation": "Upgrade dnsmasq to >= 2.78 immediately."
+      }
+    ],
+    "lighttpd": [
+      {
+        "cve": "CVE-2018-19052",
+        "max_affected": "1.4.50",
+        "severity": "high",
+        "cvss": 7.5,
+        "title": "lighttpd mod_alias path traversal vulnerability",
+        "recommendation": "Upgrade lighttpd to >= 1.4.51 and review mod_alias rules."
+      },
+      {
+        "cve": "CVE-2022-41556",
+        "max_affected": "1.4.66",
+        "severity": "high",
+        "cvss": 7.5,
+        "title": "lighttpd denial of service via crafted HTTP request headers",
+        "recommendation": "Upgrade lighttpd to >= 1.4.67."
+      }
+    ],
+    "linux_kernel": [
+      {
+        "cve": "CVE-2019-11477",
+        "min_affected": "2.6.29",
+        "max_affected": "4.14.126",
+        "severity": "high",
+        "cvss": 7.5,
+        "title": "Linux kernel TCP SACK Panic remote denial of service",
+        "recommendation": "Upgrade Linux kernel or apply SACK Panic backports."
+      },
+      {
+        "cve": "CVE-2022-0847",
+        "min_affected": "5.8.0",
+        "max_affected": "5.16.10",
+        "severity": "high",
+        "cvss": 7.8,
+        "title": "Linux kernel Dirty Pipe local privilege escalation",
+        "recommendation": "Upgrade Linux kernel to >= 5.16.11 / 5.15.25 / 5.10.102."
+      },
+      {
+        "cve": "CVE-2016-5195",
+        "max_affected": "4.8.2",
+        "severity": "high",
+        "cvss": 7.8,
+        "title": "Linux kernel Dirty COW local privilege escalation",
+        "recommendation": "Upgrade Linux kernel past 4.8.3 or apply Dirty COW patch."
+      }
+    ],
+    "curl": [
+      {
+        "cve": "CVE-2023-38545",
+        "min_affected": "7.69.0",
+        "max_affected": "8.3.0",
+        "severity": "critical",
+        "cvss": 9.8,
+        "title": "curl SOCKS5 heap-based buffer overflow",
+        "recommendation": "Upgrade curl/libcurl to >= 8.4.0."
+      },
+      {
+        "cve": "CVE-2019-3822",
+        "max_affected": "7.63.0",
+        "severity": "high",
+        "cvss": 7.5,
+        "title": "curl NTLMv2 type-3 header stack buffer overflow",
+        "recommendation": "Upgrade curl/libcurl to >= 7.64.0."
+      }
+    ],
+    "miniupnpd": [
+      {
+        "cve": "CVE-2019-12107",
+        "max_affected": "2.1",
+        "severity": "high",
+        "cvss": 7.5,
+        "title": "MiniUPnPd use-after-free in upnp_event_prepare",
+        "recommendation": "Upgrade MiniUPnPd to >= 2.1.20190630 or disable UPnP on WAN."
+      },
+      {
+        "cve": "CVE-2013-0230",
+        "max_affected": "1.3",
+        "severity": "critical",
+        "cvss": 9.8,
+        "title": "MiniUPnPd stack-based buffer overflow in ExecuteSoapAction",
+        "recommendation": "Upgrade MiniUPnPd to a modern supported version and disable UPnP."
+      }
+    ],
+    "hostapd": [
+      {
+        "cve": "CVE-2019-9494",
+        "max_affected": "2.7",
+        "severity": "high",
+        "cvss": 7.5,
+        "title": "hostapd Dragonblood WPA3 SAE side-channel timing attack",
+        "recommendation": "Upgrade hostapd to >= 2.8."
+      }
+    ],
+    "uhttpd": [
+      {
+        "cve": "CVE-2019-19945",
+        "max_affected": "2019.12",
+        "severity": "high",
+        "cvss": 7.5,
+        "title": "OpenWrt uHTTPd integer signedness error leading to out-of-bounds access",
+        "recommendation": "Update OpenWrt uhttpd package to latest patched build."
+      }
+    ]
+  }
+}

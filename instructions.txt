@@ -1,0 +1,130 @@
+You have 3½ days left (today Dec 21 → Dec 24) and 6 people, so the plan below is tighter than the first draft. The extra member takes over docs, PPT, demo video and testing, so the four engineers and the frontend person can just build.
+
+## Ground rules for the whole team (decide these today)
+
+1. **Use Linux for the analysis tools.** binwalk and unblob work badly on native Windows. Everyone on Windows runs the backend inside **WSL2 (Ubuntu)** or Docker.
+2. **Test firmware:** use **OWASP IoTGoat** (it has hardcoded creds, a backdoor and old components on purpose), **DVRF** (Damn Vulnerable Router Firmware), and one clean **OpenWrt** image as a control.
+3. **One shared contract:** every analyzer returns a list of findings in this exact shape:
+```json
+{
+  "module": "backdoor_detector",
+  "type": "hardcoded_credential",
+  "severity": "critical",
+  "title": "Root account with weak password hash",
+  "file": "/etc/shadow",
+  "evidence": "root:$1$abc... (truncated)",
+  "cve": null,
+  "cvss": 9.8,
+  "recommendation": "Remove default root password; force change on first boot"
+}
+```
+Severity values: `critical | high | medium | low | info`. If everyone sticks to this, integration on Dec 23 takes an hour instead of a day.
+
+**Repo structure:**
+```
+firmware-analyser/
+├── engine/
+│   ├── extractor.py        # M1
+│   ├── vuln_scanner.py     # M2
+│   ├── backdoor.py         # M3
+│   ├── secrets.py          # M4
+│   └── scoring.py          # M4
+├── api/main.py             # M5
+├── reports/templates/      # M5
+├── frontend/               # M6 (frontend)
+├── data/cve_db.json  data/rules.yaml
+├── samples/                # test firmware (git-ignored)
+├── docs/                   # M6 (docs)
+└── CLAUDE.md
+```
+
+## The 6-member split
+
+| # | Owns | Builds | Also delivers |
+|---|---|---|---|
+| **M1** | Extraction engine | Unpack firmware, find the root filesystem, detect CPU architecture, list files | Sample firmware set |
+| **M2** | Vulnerability scanner | Component version fingerprinting, CVE matching, binary hardening checks | `cve_db.json` |
+| **M3** | Backdoor detector | Hidden accounts, weak/empty passwords, telnet/debug shells, suspicious binaries | `rules.yaml` |
+| **M4** | Secret scanner + risk scoring | Private keys, certificates, API tokens, entropy checks; overall risk score | Feature list |
+| **M5** | Backend, orchestrator, reports | FastAPI, job pipeline, SQLite, HTML/PDF reports | README + installation guide |
+| **M6** | Frontend dashboard | Upload page, scan progress, findings table, risk gauge, report download | Screenshots for the PPT |
+| **M7?** | — | — | — |
+
+Since you have 6 people, **M6 is the frontend** and the documentation work goes to the 6th person:
+
+| # | Owns | Delivers |
+|---|---|---|
+| **M6** | Frontend dashboard | Working UI |
+| **Doc lead** | Docs, PPT, demo video, QA | Architecture diagram, business use case, project documentation, future roadmap, PPT, demo video, end-to-end testing |
+
+So the final mapping is **M1–M5 engines and backend, M6 frontend, and the 6th member as Doc/QA lead.** In practice that means merging two roles: **M4 handles secrets + scoring** and the extra person is the **Doc/QA lead**. If you'd rather balance it differently, merge scoring into M3 and give M4 only secrets.
+
+## How to implement each module
+
+**M1 – Extraction engine** (`extractor.py`)
+- Run `unblob` first and fall back to `binwalk -Me`; time out after 2 minutes.
+- Find the root filesystem by looking for a folder that has `etc/`, `bin/` and `usr/`.
+- Detect the architecture by running `file` on `bin/busybox` (ARM, MIPS, x86).
+- Measure entropy with `binwalk -E`. If the whole image has high entropy, flag "encrypted/packed firmware" as an info finding.
+- Output: `{rootfs_path, arch, file_count, file_list}`.
+
+**M2 – Vulnerability scanner** (`vuln_scanner.py`)
+- Get component versions by running regex over `strings` output, for example `BusyBox v(\d+\.\d+\.\d+)`, `OpenSSL (\d\.\d\.\d\w?)`, `dropbear_(\d+\.\d+)`, `lighttpd/(\d\.\d+\.\d+)`, `Linux version (\S+)`.
+- Match against a **local** `cve_db.json`. Pre-download the CVEs for about 10 common components from NVD or OSV today, so the demo works offline and doesn't hit rate limits.
+- Run hardening checks with `lief` or `checksec` on executables: NX, PIE, stack canary, RELRO. Missing protections become low/medium findings.
+
+**M3 – Backdoor detector** (`backdoor.py`)
+- **Accounts:** parse `etc/passwd` and `etc/shadow`. Flag extra UID-0 users, empty passwords, and weak hashes (`$1$` MD5 or DES). Try a small wordlist of default passwords (admin, root, 1234, the vendor name) with Python's `crypt`/`passlib`.
+- **Shells and services:** grep `etc/init.d/*`, `etc/inittab` and `rc` scripts for `telnetd`, `nc -l`, `dropbear` with no password, `utelnetd`, and debug ports.
+- **Suspicious binaries:** search `strings` output and radare2 (`r2pipe`) for hardcoded password comparisons, magic strings ("backdoor", "debug", "xmhdipc", "Pa55w0rd"), and connections to hardcoded IPs.
+
+Here's the 6-member split and implementation plan, kept at the planning level so your team can divide and start.
+
+## Timeline reality
+Today Dec 21 → Dec 24 is ~3.5 days. Scope to an MVP and treat anything fancier as a stretch goal.
+
+## 6-member work split
+
+| # | Member | Owns | Core deliverable |
+|---|---|---|---|
+| **M1** | Extraction | Firmware unpacking, filesystem + architecture detection | `extractor` module + test firmware set |
+| **M2** | Vulnerability scanning | Component version fingerprinting, CVE matching, binary-hardening checks | `vuln_scanner` module + local CVE data |
+| **M3** | Backdoor / weak-config detection | Default-account and insecure-service detection against a rules file | `backdoor` module + rules file |
+| **M4** | Secrets + risk scoring | Key/cert/token detection, overall severity scoring | `secrets` + `scoring` modules + feature list |
+| **M5** | Backend + reporting | API, job orchestrator, results store, HTML/PDF report | README + installation guide |
+| **M6** | Frontend + docs/QA | Dashboard UI, end-to-end testing, PPT, demo video, documentation | Working dashboard + presentation assets |
+
+If M6 is overloaded, move the PPT/demo/docs to whichever engineer finishes first on Day 3.
+
+## The one decision to lock today
+Agree on a **single findings format** that every module returns — a list of records each with: module, finding type, severity (`critical/high/medium/low/info`), title, file path, a short evidence note, optional CVE id, and a recommendation. This is the contract that lets the four analysis modules be built in parallel and merged quickly on Day 3.
+
+Also agree: **run the analysis tools on Linux/WSL2**, since the standard firmware tools are unreliable on native Windows.
+
+## Implementation approach (high level, per area)
+
+**M1 – Extraction**
+Build on the established open-source unpackers (`unblob`, `binwalk`) rather than writing your own. The module's job: take a firmware image, extract the root filesystem, identify the CPU architecture and whether the image looks packed/encrypted, and hand the other modules a path to the extracted files plus basic metadata.
+
+**M2 – Vulnerability scanning**
+Fingerprint the versions of common embedded components present in the image, then match those versions against a **pre-downloaded local CVE dataset** (pull it today from NVD/OSV so the demo runs offline). Add standard binary-hardening checks (NX, PIE, stack canary, RELRO) using `lief`/`checksec`. Consider leaning on an existing firmware-analysis framework such as **EMBA** or **FACT** for reference — you can cite them in your deck as the state of the art you're building a lightweight version of.
+
+**M3 – Weak-config / backdoor detection**
+Scan the extracted config and startup files for insecure defaults and services, driven by a simple editable **rules file** (patterns → severity). Keep this rule-driven so it's easy to extend and easy to explain to the jury.
+
+**M4 – Secrets + scoring**
+Detect embedded keys, certificates and tokens (pattern + entropy based), then combine every module's findings into one risk score and an overall High/Medium/Low rating for the device.
+
+**M5 – Backend + reporting**
+A small FastAPI service: accept a firmware upload, run the pipeline (M1 → M2/M3/M4 in parallel → scoring), store results, and generate a report. Keep storage simple (SQLite).
+
+**M6 – Frontend + docs**
+Upload page, scan progress, a findings table grouped by severity, a risk gauge, and a report-download button. Then own the demo video, PPT and documentation.
+
+## Day-by-day
+- **Dec 21:** lock the findings format, set up WSL2, grab test firmware (OWASP **IoTGoat** is ideal — it ships with intentional weaknesses), each module scaffolds against one sample.
+- **Dec 22:** modules working in isolation on the sample.
+- **Dec 23:** M5 wires everything end-to-end; first full run; M6 builds UI on real results.
+- **Dec 24:** scoring + report polish, record demo, finalize PPT/docs, dry run.
+
+Want me to write the **`CLAUDE.md`** for this repo (project context + the findings-format contract + the module list) so every teammate running Claude Code starts aligned? That's the highest-leverage next file.

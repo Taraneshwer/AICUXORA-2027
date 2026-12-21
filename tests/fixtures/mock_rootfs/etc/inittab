@@ -1,0 +1,3 @@
+::sysinit:/etc/init.d/rcS S boot
+::askconsole:/bin/ash --login
+::respawn:/usr/sbin/dropbear -B -p 22

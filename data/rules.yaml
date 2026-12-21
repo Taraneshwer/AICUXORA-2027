@@ -1,0 +1,137 @@
+# Editable detection rules for M3 (backdoor.py) and M4 (secrets.py)
+# Keep rules concise, explainable, and low false-positive for live demos.
+
+default_passwords:
+  - admin
+  - root
+  - "1234"
+  - "12345"
+  - "123456"
+  - password
+  - toor
+  - iotgoat
+  - iotgoathardcodedpassword
+  - default
+  - guest
+  - ubnt
+  - support
+  - user
+
+service_rules:
+  - id: telnet_enabled
+    type: insecure_service
+    severity: critical
+    cvss: 9.1
+    title: "Telnet daemon enabled in startup configuration"
+    pattern: "\\b(u?telnetd)\\b"
+    recommendation: "Disable telnetd completely and migrate administrative access to SSH with key-based auth."
+
+  - id: netcat_bind_shell
+    type: backdoor_shell
+    severity: critical
+    cvss: 9.8
+    title: "Netcat listener / bind shell detected in startup script"
+    pattern: "\\b(nc|netcat|busybox\\s+nc)\\b[^\\n]*(-l|-e\\s+/bin/(ba|a|da)?sh)"
+    recommendation: "Remove unauthorized netcat listeners and audit startup scripts for tampering."
+
+  - id: dropbear_blank_password
+    type: insecure_service
+    severity: critical
+    cvss: 9.8
+    title: "Dropbear SSH configured to allow blank passwords (-B)"
+    pattern: "\\bdropbear\\b[^\\n]*\\s-B(\\s|$)"
+    recommendation: "Remove the -B flag from dropbear launch options and enforce strong SSH keys."
+
+  - id: ssh_permit_root_or_empty
+    type: insecure_service
+    severity: high
+    cvss: 7.5
+    title: "SSH configuration permits empty passwords or insecure root login"
+    pattern: "^\\s*(PermitEmptyPasswords\\s+yes|PermitRootLogin\\s+yes)"
+    recommendation: "Set PermitEmptyPasswords no and PermitRootLogin prohibit-password in sshd_config."
+
+  - id: tftp_server_enabled
+    type: insecure_service
+    severity: medium
+    cvss: 6.5
+    title: "Unauthenticated TFTP service enabled"
+    pattern: "\\b(tftpd|in\\.tftpd|atftpd)\\b"
+    recommendation: "Disable TFTP in production firmware unless strictly isolated to a provisioning VLAN."
+
+backdoor_strings:
+  - id: xmhdipc_backdoor
+    pattern: "xmhdipc"
+    severity: critical
+    cvss: 9.8
+    title: "Known vendor backdoor marker ('xmhdipc') found in binary"
+    recommendation: "Investigate binary immediately; 'xmhdipc' is associated with known embedded device backdoors."
+
+  - id: hardcoded_pa55w0rd
+    pattern: "Pa55w0rd"
+    severity: high
+    cvss: 8.6
+    title: "Suspicious hardcoded backdoor password string ('Pa55w0rd') in binary"
+    recommendation: "Audit the binary for hardcoded authentication bypasses and remove embedded credentials."
+
+  - id: backdoor_keyword
+    pattern: "(?i)(enable_backdoor|backdoor_shell|iotbackdoor|secret_backdoor)"
+    severity: high
+    cvss: 8.5
+    title: "Explicit backdoor identifier found in binary"
+    recommendation: "Inspect binary symbols and strings to confirm and strip undocumented backdoor routines."
+
+  - id: debug_shell_trigger
+    pattern: "(?i)(debug_shell_enable|factory_backdoor|telnet_backdoor)"
+    severity: high
+    cvss: 8.0
+    title: "Undocumented debug shell trigger found in binary"
+    recommendation: "Strip manufacturing/debug backdoor triggers prior to production firmware release."
+
+secret_rules:
+  - id: pem_private_key
+    type: private_key
+    severity: critical
+    cvss: 9.1
+    title: "Embedded PEM private key found in firmware"
+    pattern: "-----BEGIN (?:RSA |EC |DSA |OPENSSH |ENCRYPTED )?PRIVATE KEY-----"
+    recommendation: "Remove static private keys from firmware images; generate unique per-device keys at first boot or store in a hardware TPM/secure element."
+
+  - id: aws_access_key
+    type: cloud_credential
+    severity: critical
+    cvss: 9.0
+    title: "Hardcoded AWS Access Key ID found"
+    pattern: "\\bAKIA[0-9A-Z]{16}\\b"
+    recommendation: "Revoke the exposed AWS key immediately and use short-lived per-device IoT certificates."
+
+  - id: github_token
+    type: api_token
+    severity: high
+    cvss: 8.2
+    title: "Hardcoded GitHub personal access token found"
+    pattern: "\\b(ghp_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,})\\b"
+    recommendation: "Revoke the GitHub token and strip build/CI credentials from firmware artifacts."
+
+  - id: jwt_token
+    type: api_token
+    severity: high
+    cvss: 7.5
+    title: "Hardcoded JSON Web Token (JWT) found"
+    pattern: "\\beyJ[A-Za-z0-9_-]{10,}\\.eyJ[A-Za-z0-9_-]{10,}\\.[A-Za-z0-9_-]{10,}\\b"
+    recommendation: "Remove static JWTs from firmware and issue expiring tokens dynamically."
+
+  - id: snmp_default_community
+    type: default_credential
+    severity: medium
+    cvss: 6.5
+    title: "Default SNMP community string ('public' or 'private') configured"
+    pattern: "(?i)(snmp[^\\n=:\\s]*|rocommunity|rwcommunity)\\s*[=:\\s]+[\"']?(public|private)[\"']?\\b"
+    recommendation: "Disable SNMPv1/v2c or replace default community strings; prefer SNMPv3 with authentication and encryption."
+
+  - id: hardcoded_config_password
+    type: hardcoded_secret
+    severity: high
+    cvss: 7.8
+    title: "Hardcoded password or secret in configuration file"
+    pattern: "(?i)^\\s*[A-Za-z0-9_.-]*(password|passwd|secret|api_key|apikey|auth_token|psk)[A-Za-z0-9_.-]*\\s*[:=]\\s*[\"']?([^\\s\"'#;]{6,})[\"']?"
+    recommendation: "Remove hardcoded secrets from firmware configs and provision unique credentials per device."

