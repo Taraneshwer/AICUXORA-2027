@@ -328,8 +328,10 @@ def _safe_extract_tar(archive_path: Path, out_dir: Path, budget: _ExtractionBudg
             for member in tf.getmembers():
                 if budget.check_timeout() or budget.limit_hit:
                     break
-                name = member.name.lstrip("./")
-                if not name:
+                name = member.name
+                while name.startswith("./"):
+                    name = name[2:]
+                if not name or name == ".":
                     continue
                 if not _is_safe_member_name(name):
                     budget.warnings.append(f"Blocked unsafe tar path: {member.name!r}")
@@ -517,8 +519,10 @@ def _safe_extract_cpio(archive_path: Path, out_dir: Path, budget: _ExtractionBud
 
         if raw_name == "TRAILER!!!":
             break
-        clean_name = raw_name.lstrip("./")
-        if not clean_name:
+        clean_name = raw_name
+        while clean_name.startswith("./"):
+            clean_name = clean_name[2:]
+        if not clean_name or clean_name == ".":
             continue
         if not _is_safe_member_name(clean_name):
             budget.warnings.append(f"Blocked unsafe cpio path: {raw_name!r}")
