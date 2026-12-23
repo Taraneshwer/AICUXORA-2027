@@ -394,7 +394,7 @@ def _safe_extract_tar(archive_path: Path, out_dir: Path, budget: _ExtractionBudg
                 rel_key = "/" + name.replace("\\", "/").lstrip("/")
                 budget.file_permissions[rel_key] = member.mode & 0o7777
         return True
-    except (tarfile.TarError, OSError, EOFError, lzma.LZMAError, zlib_or_bz2_errors()):
+    except (tarfile.TarError, OSError, EOFError, lzma.LZMAError, *zlib_or_bz2_errors()):
         return False
 
 
@@ -713,7 +713,14 @@ def _is_escaping_symlink(root_dir: Path, link_path: Path) -> tuple[bool, bool]:
 
 
 def _sanitize_extracted_tree(root_dir: Path, budget: _ExtractionBudget) -> None:
-    """Remove escaping symlinks and verify file count/size caps after external tool extraction."""
+    """Remove escaping symlinks and verify file count/size caps after external tool extraction.
+
+    When a root filesystem is located inside `root_dir`, symlink sanitization still covers
+    the entire tree, while file-count and extracted-size limits are evaluated against the
+    identified rootfs only (so non-rootfs boot/carve artifacts do not falsely trip limits).
+    """
+    rootfs = find_rootfs(root_dir)
+    count_root = rootfs.resolve() if rootfs is not None else root_dir.resolve()
     total_files = 0
     total_bytes = 0
     for dirpath, dirnames, filenames in os.walk(root_dir, followlinks=False):
@@ -734,6 +741,7 @@ def _sanitize_extracted_tree(root_dir: Path, budget: _ExtractionBudget) -> None:
                     except OSError:
                         pass
                 dirnames.remove(d)
+        in_counted_root = validate_path_within(count_root, Path(dirpath).resolve())
         for f in filenames:
             fpath = Path(dirpath) / f
             if fpath.is_symlink():
@@ -749,6 +757,8 @@ def _sanitize_extracted_tree(root_dir: Path, budget: _ExtractionBudget) -> None:
                         fpath.unlink()
                     except OSError:
                         pass
+                continue
+            if not in_counted_root:
                 continue
             try:
                 sz = fpath.stat().st_size
@@ -938,7 +948,26 @@ def _extract_recursive(
             tool_used, extracted = "cpio_py", True
     elif fmt == "mbr_disk_image":
         parts = _parse_mbr_partitions(target_path)
-        for p_idx, (p_off, p_len, _) in enumerate(parts[:MAX_EMBEDDED_CARVES]):
+
+        def _mbr_partition_priority(part: tuple[int, int, int]) -> tuple[int, int]:
+            p_off, _, p_type = part
+            try:
+                with open(target_path, "rb") as fh:
+                    fh.seek(p_off)
+                    magic = fh.read(4)
+            except OSError:
+                magic = b""
+            # 0: SquashFS magic, 1: Linux (0x83), 2: FAT/EFI boot partitions, 3: everything else
+            if magic in (b"hsqs", b"sqsh", b"shsq", b"qshs"):
+                return (0, p_off)
+            if p_type == 0x83:
+                return (1, p_off)
+            if p_type in (0x01, 0x04, 0x06, 0x0B, 0x0C, 0x0E, 0x0F, 0xEF):
+                return (2, p_off)
+            return (3, p_off)
+
+        ordered_parts = sorted(parts, key=_mbr_partition_priority)
+        for p_idx, (p_off, p_len, _) in enumerate(ordered_parts[:MAX_EMBEDDED_CARVES]):
             if budget.check_timeout() or budget.limit_hit:
                 break
             slice_file = out_dir / f"_mbr_part_{p_idx}.img"
@@ -979,6 +1008,8 @@ def _extract_recursive(
                 sub_tool, sub_ok = _extract_recursive(inner_path, nested_dir, budget, depth + 1)
                 if sub_ok:
                     tool_used = f"{tool_used}+{sub_tool}"
+                    if find_rootfs(nested_dir) is not None:
+                        inner_path.unlink(missing_ok=True)
 
     # 2. Filesystem-specific external tools (Linux / WSL2 / Docker)
     if not extracted and fmt == "squashfs":
@@ -1081,6 +1112,8 @@ def _extract_recursive(
     if not extracted and command_exists("binwalk") and not budget.limit_hit:
         binwalk_out = out_dir / "binwalk"
         binwalk_out.mkdir(parents=True, exist_ok=True)
+        prev_files = budget.extracted_files
+        prev_bytes = budget.extracted_bytes
         rc, _, stderr = run_cmd(
             ["binwalk", "-Me", f"--depth={budget.limits.max_recursion_depth}", "-C", str(binwalk_out), str(target_path)],
             timeout=budget.limits.timeout,
@@ -1089,8 +1122,19 @@ def _extract_recursive(
             budget.limit_hit = stderr
         elif rc == 0:
             _sanitize_extracted_tree(binwalk_out, budget)
-            if find_rootfs(binwalk_out) is not None or not _only_unextracted_blobs(binwalk_out):
+            if budget.limit_hit and find_rootfs(binwalk_out) is None:
+                hit_reason = budget.limit_hit
+                shutil.rmtree(binwalk_out, ignore_errors=True)
+                budget.extracted_files = prev_files
+                budget.extracted_bytes = prev_bytes
+                budget.limit_hit = None
+                budget.warnings.append(
+                    f"Discarded binwalk output after hitting resource limit without finding a rootfs ({hit_reason}); continuing extraction."
+                )
+            elif find_rootfs(binwalk_out) is not None or not _only_unextracted_blobs(binwalk_out):
                 tool_used, extracted = "binwalk", True
+        else:
+            shutil.rmtree(binwalk_out, ignore_errors=True)
 
     if not extracted and command_exists("7z") and not budget.limit_hit:
         sz_out = out_dir / "7z"
@@ -1100,8 +1144,15 @@ def _extract_recursive(
             tool_used, extracted = "7z", True
             _sanitize_extracted_tree(sz_out, budget)
 
-    # 4. Bounded embedded-offset carving when a vendor header wraps an embedded filesystem/archive
-    if find_rootfs(out_dir) is None and depth + 1 <= budget.limits.max_recursion_depth and not budget.limit_hit:
+    # 4. Bounded embedded-offset carving when a vendor header wraps an embedded filesystem/archive.
+    # Never carve raw bytes inside an archive (ZIP/TAR/CPIO) that was already unpacked.
+    unpacked_archive = extracted and tool_used in ("zipfile", "tarfile", "cpio_py")
+    if (
+        not unpacked_archive
+        and find_rootfs(out_dir) is None
+        and depth + 1 <= budget.limits.max_recursion_depth
+        and not budget.limit_hit
+    ):
         sigs = signatures if signatures is not None else scan_firmware_signatures(target_path)[0]
         fw_size = target_path.stat().st_size if target_path.is_file() else 0
         carvable = [
@@ -1111,8 +1162,13 @@ def _extract_recursive(
             and s.get("category") in ("filesystem", "archive")
             and "BZIP2" not in s.get("type", "")
         ]
-        # Prefer filesystem signatures (SquashFS/JFFS2/CramFS/UBIFS/EXT) over generic archives
-        carvable.sort(key=lambda s: (0 if s.get("category") == "filesystem" else 1, s["offset"]))
+        # Prefer SquashFS signatures first, then other filesystems (JFFS2/CramFS/UBIFS/EXT), then archives
+        carvable.sort(
+            key=lambda s: (
+                0 if "SquashFS" in s.get("type", "") else (1 if s.get("category") == "filesystem" else 2),
+                s["offset"],
+            )
+        )
         for c_idx, sig in enumerate(carvable[:MAX_EMBEDDED_CARVES]):
             if budget.check_timeout() or budget.limit_hit:
                 break
@@ -1131,22 +1187,51 @@ def _extract_recursive(
                     if find_rootfs(out_dir) is not None:
                         break
 
-    # 5. Nested container extraction if rootfs not yet visible
+    # 5. Nested container extraction if rootfs not yet visible (including vendor .bin/.img inside unpacked archives)
     if extracted and find_rootfs(out_dir) is None and depth + 1 <= budget.limits.max_recursion_depth and not budget.limit_hit:
+        _nested_formats = {
+            "zip",
+            "tar",
+            "gzip",
+            "bzip2",
+            "xz",
+            "cpio",
+            "squashfs",
+            "jffs2",
+            "ubifs",
+            "cramfs",
+            "ext_fs",
+            "mbr_disk_image",
+            "broadcom_trx",
+            "seama",
+            "netgear_chk",
+            "uimage",
+            "fit_fdt",
+            "dlink_shrs_encrypted",
+        }
+        _vendor_fw_suffixes = {".bin", ".img", ".trx", ".chk", ".fw", ".rom", ".seama"}
         nested_candidates: list[Path] = []
         for _, fpath in iter_rootfs_files(out_dir, max_files=500):
             inner_fmt = identify_firmware_format(fpath)
-            if inner_fmt in ("zip", "tar", "gzip", "bzip2", "xz", "cpio", "squashfs", "jffs2", "ubifs", "cramfs", "ext_fs"):
+            if (
+                inner_fmt in _nested_formats
+                or inner_fmt.startswith("raw_firmware")
+                or fpath.suffix.lower() in _vendor_fw_suffixes
+            ):
                 nested_candidates.append(fpath)
-            if len(nested_candidates) >= MAX_EMBEDDED_CARVES:
+            if len(nested_candidates) >= MAX_EMBEDDED_CARVES * 2:
                 break
-        for idx, nested_file in enumerate(nested_candidates):
+        # Try largest firmware images first (e.g. main .bin inside a release ZIP before tiny metadata files)
+        nested_candidates.sort(key=lambda p: p.stat().st_size if p.is_file() else 0, reverse=True)
+        for idx, nested_file in enumerate(nested_candidates[:MAX_EMBEDDED_CARVES]):
             if budget.limit_hit or budget.check_timeout():
                 break
             nested_out = out_dir / f"_nested_{depth + 1}_{idx}"
             sub_tool, sub_ok = _extract_recursive(nested_file, nested_out, budget, depth + 1)
             if sub_ok and sub_tool != "none":
                 tool_used = f"{tool_used}+{sub_tool}"
+                if find_rootfs(out_dir) is not None:
+                    break
 
     return tool_used, extracted
 
@@ -1315,7 +1400,31 @@ def extract(
     all_extracted = [rel for rel, _ in iter_rootfs_files(out_dir, max_files=eff_limits.max_file_count)]
 
     if rootfs is not None:
-        file_list = [rel for rel, _ in iter_rootfs_files(rootfs, max_files=eff_limits.max_file_count)]
+        # Once a rootfs is found, count only its files/bytes towards the extraction limit.
+        file_list: list[str] = []
+        rootfs_bytes = 0
+        for rel, fpath in iter_rootfs_files(rootfs, max_files=eff_limits.max_file_count + 1):
+            if len(file_list) >= eff_limits.max_file_count:
+                budget.limit_hit = f"Extracted file count exceeded limit ({eff_limits.max_file_count})"
+                break
+            file_list.append(rel)
+            try:
+                rootfs_bytes += fpath.stat().st_size
+            except OSError:
+                pass
+        if rootfs_bytes > eff_limits.max_extracted_bytes:
+            budget.limit_hit = f"Extracted size exceeded limit ({eff_limits.max_extracted_bytes} bytes)"
+        elif (
+            budget.limit_hit
+            and "timed out" not in budget.limit_hit.lower()
+            and "timeout" not in budget.limit_hit.lower()
+            and "archive bomb" not in budget.limit_hit.lower()
+            and "compression ratio" not in budget.limit_hit.lower()
+            and len(file_list) <= eff_limits.max_file_count
+            and rootfs_bytes <= eff_limits.max_extracted_bytes
+        ):
+            budget.limit_hit = None
+
         fallback_arch = (kernel_info or {}).get("arch", "unknown")
         arch = detect_architecture(rootfs, fallback_arch=fallback_arch)
         if budget.limit_hit:
@@ -1357,7 +1466,7 @@ def extract(
             bootloader=bootloader,
             kernel_info=kernel_info,
             entropy_sections=entropy_sections,
-            total_extracted_bytes=budget.extracted_bytes,
+            total_extracted_bytes=rootfs_bytes,
             extraction_duration_s=round(time.monotonic() - t0, 3),
             sha256=fw_sha256,
             warnings=budget.warnings,

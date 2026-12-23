@@ -250,3 +250,150 @@ def test_clean_openwrt_false_positive_regressions(tmp_path: Path) -> None:
     assert _FORMAT_CMD_RE.search("%s: Failed to download %s, wget returned %d.") is None
     assert _FORMAT_CMD_RE.search("can't initialize iptables table `%s': %s") is None
     assert _FORMAT_CMD_RE.search("/bin/sh -c %s") is not None
+
+
+def test_mbr_prioritizes_squashfs_then_linux_then_fat(tmp_path: Path, monkeypatch) -> None:
+    """Task 1a regression: MBR images try SquashFS partitions first, then Linux (0x83), then FAT/EFI."""
+    fat_blob = b"\xeb\x3c\x90MSDOS5.0" + b"\x00" * (512 * 3 - 11)
+    cpio_rootfs = _build_cpio_newc(
+        [
+            ("etc", b"", 0o040755),
+            ("bin", b"", 0o040755),
+            ("etc/passwd", b"root:x:0:0:root:/root:/bin/sh\n", 0o100644),
+            ("bin/app", _make_minimal_elf(40, elf_class=1, little_endian=True), 0o100755),
+        ]
+    )
+    cpio_padded = cpio_rootfs + b"\x00" * ((512 - len(cpio_rootfs) % 512) % 512)
+    sq_blob = b"hsqs" + b"\x00" * (512 * 2 - 4)
+
+    # Partition table order on disk: 0 = FAT (0x0c), 1 = Linux (0x83, CPIO), 2 = SquashFS magic (0x83)
+    lba0 = 1
+    sec0 = len(fat_blob) // 512
+    lba1 = lba0 + sec0
+    sec1 = len(cpio_padded) // 512
+    lba2 = lba1 + sec1
+    sec2 = len(sq_blob) // 512
+
+    mbr = bytearray(512)
+    mbr[446:462] = struct.pack("<BBBBBBBBII", 0x80, 0, 0, 0, 0x0C, 0, 0, 0, lba0, sec0)
+    mbr[462:478] = struct.pack("<BBBBBBBBII", 0x00, 0, 0, 0, 0x83, 0, 0, 0, lba1, sec1)
+    mbr[478:494] = struct.pack("<BBBBBBBBII", 0x00, 0, 0, 0, 0x83, 0, 0, 0, lba2, sec2)
+    mbr[510:512] = b"\x55\xaa"
+
+    img = tmp_path / "ordered_mbr.img"
+    img.write_bytes(bytes(mbr) + fat_blob + cpio_padded + sq_blob)
+
+    visited_headers: list[bytes] = []
+    orig_recursive = extractor._extract_recursive
+
+    def spy_recursive(target_path: Path, out_dir: Path, budget, depth: int = 0, signatures=None):
+        if depth == 1:
+            visited_headers.append(target_path.read_bytes()[:4])
+        return orig_recursive(target_path, out_dir, budget, depth=depth, signatures=signatures)
+
+    monkeypatch.setattr(extractor, "_extract_recursive", spy_recursive)
+    res = extractor.extract(str(img), str(tmp_path / "mbr_order_out"))
+
+    assert res.status == ExtractionStatus.EXTRACTED.value
+    assert res.has_usable_rootfs is True
+    assert res.arch == "ARM"
+    # SquashFS magic tried first, then Linux 0x83 (which yielded rootfs), so FAT boot partition was never touched!
+    assert visited_headers[0] == b"hsqs"
+    assert visited_headers[1] == b"0707"
+    assert len(visited_headers) == 2
+
+
+def test_zip_archive_not_carved_and_recurses_into_vendor_bin(tmp_path: Path, monkeypatch) -> None:
+    """Task 1b regression: unpacked ZIP is never carved; extraction recurses into nested vendor .bin."""
+    import zipfile
+
+    cpio_payload = _build_cpio_newc(
+        [
+            ("etc", b"", 0o040755),
+            ("bin", b"", 0o040755),
+            ("etc/passwd", b"root:x:0:0:root:/root:/bin/sh\n", 0o100644),
+            ("bin/httpd", _make_minimal_elf(40, elf_class=1, little_endian=True), 0o100755),
+        ]
+    )
+    # Vendor .bin with arbitrary 64-byte header + embedded CPIO
+    vendor_bin = b"SEAMA_DEMO_HDR" + b"\x00" * 50 + cpio_payload
+    zip_path = tmp_path / "vendor_release.zip"
+    with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+        zf.writestr("release_notes.txt", "Vendor release notes")
+        zf.writestr("DIR868L_FW.bin", vendor_bin)
+
+    carved_sources: list[str] = []
+    orig_carve = extractor._extract_carved_slice
+
+    def spy_carve(src_path: Path, offset: int, length: int, slice_path: Path, budget):
+        carved_sources.append(src_path.name)
+        return orig_carve(src_path, offset, length, slice_path, budget)
+
+    monkeypatch.setattr(extractor, "_extract_carved_slice", spy_carve)
+    res = extractor.extract(str(zip_path), str(tmp_path / "zip_vendor_out"))
+
+    assert res.status == ExtractionStatus.EXTRACTED.value
+    assert res.has_usable_rootfs is True
+    assert "/bin/httpd" in res.file_list
+    # Must never attempt raw carving on the outer ZIP file itself, only on the inner .bin
+    assert "vendor_release.zip" not in carved_sources
+    assert "DIR868L_FW.bin" in carved_sources
+
+
+def test_binwalk_limit_hit_without_rootfs_is_discarded_and_continues(tmp_path: Path, monkeypatch) -> None:
+    """Task 1c regression: if binwalk hits size limit without a rootfs, discard output and continue."""
+    cpio_payload = _build_cpio_newc(
+        [
+            ("etc", b"", 0o040755),
+            ("bin", b"", 0o040755),
+            ("etc/passwd", b"root:x:0:0:root:/root:/bin/sh\n", 0o100644),
+            ("bin/busybox", _make_minimal_elf(8, elf_class=1, little_endian=True), 0o100755),
+        ]
+    )
+    fw_path = tmp_path / "vendor_wrapped.bin"
+    fw_path.write_bytes(b"VENDOR_HDR" + b"\x00" * 54 + cpio_payload)
+
+    def fake_command_exists(cmd: str) -> bool:
+        return cmd == "binwalk"
+
+    def fake_run_cmd(cmd: list[str], timeout: int = 120):
+        # Simulate binwalk dumping non-rootfs junk exceeding tight extraction limit
+        out_dir = Path(cmd[cmd.index("-C") + 1])
+        junk_dir = out_dir / "_fw.extracted"
+        junk_dir.mkdir(parents=True, exist_ok=True)
+        (junk_dir / "junk_stream.dat").write_bytes(b"A" * (64 * 1024))
+        return 0, "", ""
+
+    monkeypatch.setattr(extractor, "command_exists", fake_command_exists)
+    monkeypatch.setattr(extractor, "run_cmd", fake_run_cmd)
+
+    tight = ExtractionLimits(max_extracted_bytes=32 * 1024, max_file_size_bytes=32 * 1024, max_file_count=500)
+    res = extractor.extract(str(fw_path), str(tmp_path / "bw_recover_out"), limits=tight)
+
+    assert res.status == ExtractionStatus.EXTRACTED.value
+    assert res.has_usable_rootfs is True
+    assert "/bin/busybox" in res.file_list
+    assert any("Discarded binwalk output" in w for w in res.warnings)
+
+
+def test_corrupt_tar_zlib_error_caught_cleanly(tmp_path: Path, monkeypatch) -> None:
+    """Task 1f regression: nested tuple in tar except clause must unpack *zlib_or_bz2_errors()."""
+    import gzip
+    import tarfile
+    import zlib
+
+    # Valid gzip header followed by truncated/corrupt deflate stream
+    corrupt_tgz = tmp_path / "corrupt.tar.gz"
+    good_buf = gzip.compress(b"not_a_tar" * 200)
+    corrupt_tgz.write_bytes(good_buf[:24] + b"\xff\xff\xff\xff")
+
+    budget = extractor._ExtractionBudget(limits=ExtractionLimits())
+    assert extractor._safe_extract_tar(corrupt_tgz, tmp_path / "tar_out", budget) is False
+
+    # Also explicitly raise zlib.error to exercise the unpacked *zlib_or_bz2_errors() tuple
+    def raise_zlib(*args, **kwargs):
+        raise zlib.error("corrupt deflate stream")
+
+    monkeypatch.setattr(tarfile, "open", raise_zlib)
+    assert extractor._safe_extract_tar(corrupt_tgz, tmp_path / "tar_out2", budget) is False
+
