@@ -781,8 +781,14 @@ def _score_rootfs_candidate(directory: Path) -> int:
     """Score how likely a directory is to be a Linux/embedded root filesystem."""
     markers = {"etc": 4, "bin": 3, "usr": 3, "sbin": 2, "lib": 2, "var": 1, "www": 1, "dev": 1, "proc": 1}
     score = 0
+    entries: set[str] = set()
     try:
-        entries = {entry.name for entry in directory.iterdir() if entry.is_dir()}
+        for entry in directory.iterdir():
+            try:
+                if entry.is_dir() and not entry.is_symlink():
+                    entries.add(entry.name)
+            except OSError:
+                continue
     except OSError:
         return 0
     for marker, weight in markers.items():
