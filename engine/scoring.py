@@ -80,13 +80,13 @@ def calculate_risk(
     findings: list[Finding],
     config: Optional[ScoringConfig] = None,
     deduplicate: bool = True,
+    assessment_status: str = "complete",
+    assessment_note: Optional[str] = None,
 ) -> RiskSummary:
     """Compute explainable overall risk score and summary statistics.
 
     Preserves canonical signature `calculate_risk(findings: list[Finding]) -> RiskSummary`.
-    Note: `total_findings` reflects the input count when called directly on already-deduplicated
-    lists, and `deduplicated_count` tracks how many overlapping findings were collapsed internally
-    during scoring to avoid double-counting.
+    Never forces a numerical 0 / Low Risk score for failed or inconclusive scans.
     """
     cfg = config or DEFAULT_SCORING_CONFIG
 
@@ -114,6 +114,43 @@ def calculate_risk(
         module_counter[str(finding.module)] += 1
         category_counter[finding.category or finding.type] += 1
 
+    actionable_count = (
+        severity_counts["critical"]
+        + severity_counts["high"]
+        + severity_counts["medium"]
+        + severity_counts["low"]
+    )
+
+    # Normalize assessment_status; a partial scan with zero actionable findings cannot be declared "Low Risk"
+    eff_status = assessment_status if assessment_status in ("complete", "partial", "inconclusive", "failed") else "complete"
+    if eff_status == "partial" and actionable_count == 0:
+        eff_status = "inconclusive"
+
+    if eff_status in ("inconclusive", "failed"):
+        rating = "Failed" if eff_status == "failed" else "Inconclusive"
+        default_note = (
+            "Firmware extraction or analysis failed; risk score is unavailable and device MUST NOT be assumed safe."
+            if eff_status == "failed"
+            else "Analysis was inconclusive (firmware could not be sufficiently unpacked or inspected); risk score is unavailable and device MUST NOT be assumed safe."
+        )
+        note = assessment_note or default_note
+        return RiskSummary(
+            score=None,
+            rating=rating,
+            assessment_status=eff_status,  # type: ignore[arg-type]
+            assessment_note=note,
+            total_findings=len(findings),
+            severity_counts=severity_counts,
+            module_counts=dict(module_counter),
+            top_risks=[],
+            module_contributions={},
+            category_counts=dict(category_counter),
+            explanation=[note],
+            prioritized_remediation=[],
+            deduplicated_count=dedup_count,
+            scoring_version=cfg.version,
+        )
+
     # Compute capped severity contributions and proportional per-module breakdown
     sev_raw: dict[str, float] = {k: 0.0 for k in severity_counts}
     mod_sev_raw: dict[str, dict[str, float]] = {}
@@ -130,6 +167,13 @@ def calculate_risk(
     raw_total = 0.0
     module_contributions: dict[str, float] = {}
     explanation: list[str] = []
+
+    if eff_status == "partial":
+        partial_note = (
+            assessment_note
+            or "Partial assessment: extraction or analysis was incomplete; score reflects only inspected artifacts and is a lower bound."
+        )
+        explanation.append(partial_note)
 
     for sev in ("critical", "high", "medium", "low"):
         cap = cfg.severity_caps[sev]
@@ -227,6 +271,8 @@ def calculate_risk(
     return RiskSummary(
         score=score,
         rating=rating,
+        assessment_status=eff_status,  # type: ignore[arg-type]
+        assessment_note=assessment_note if eff_status == "partial" else None,
         total_findings=len(findings),
         severity_counts=severity_counts,
         module_counts=dict(module_counter),

@@ -249,6 +249,7 @@ class ScanDatabase(BaseScanRepository):
         if fields.get("status") in (
             ScanStatus.COMPLETED.value,
             ScanStatus.PARTIAL.value,
+            ScanStatus.INCONCLUSIVE.value,
             ScanStatus.FAILED.value,
             ScanStatus.CANCELLED.value,
         ):
@@ -370,7 +371,14 @@ class ScanDatabase(BaseScanRepository):
         data = dict(row)
         data["progress"] = json.loads(data.pop("progress_json") or "{}")
         summary_raw = data.pop("summary_json")
-        data["risk_summary"] = json.loads(summary_raw) if summary_raw else None
+        risk_summary = json.loads(summary_raw) if summary_raw else None
+        if isinstance(risk_summary, dict) and "assessment_status" not in risk_summary:
+            # Backward-compatible migration for previously persisted scans
+            st = data.get("status", "completed")
+            risk_summary["assessment_status"] = (
+                "failed" if st == "failed" else "inconclusive" if st == "inconclusive" else "partial" if st == "partial" else "complete"
+            )
+        data["risk_summary"] = risk_summary
         data["is_encrypted_or_packed"] = bool(data["is_encrypted_or_packed"])
 
         meta_raw = data.pop("metadata_json", None)

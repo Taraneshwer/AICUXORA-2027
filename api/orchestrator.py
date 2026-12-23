@@ -208,6 +208,16 @@ def run_scan_pipeline(
             if ext_status_val == ExtractionStatus.FAILED.value or not extraction.rootfs_path:
                 progress["extractor"] = "error"
                 ext_findings = [Finding.model_validate(f) for f in extraction.findings]
+                fail_reason = (
+                    extraction.status_reason
+                    or "Firmware extraction failed: no usable root filesystem found."
+                )
+                failed_summary = scoring.calculate_risk(
+                    ext_findings,
+                    deduplicate=False,
+                    assessment_status="failed",
+                    assessment_note=fail_reason,
+                )
                 db.replace_findings(scan_id, ext_findings)
                 db.replace_module_executions(scan_id, mod_records)
                 db.update_scan(
@@ -222,8 +232,9 @@ def run_scan_pipeline(
                     entropy_avg=extraction.entropy_avg,
                     is_encrypted_or_packed=extraction.is_encrypted_or_packed,
                     firmware_metadata=firmware_metadata,
+                    summary=failed_summary,
                     duration_seconds=round(time.monotonic() - t_start, 3),
-                    error_message=extraction.status_reason or "Firmware extraction failed: no usable root filesystem found.",
+                    error_message=fail_reason,
                 )
                 return
 
@@ -481,7 +492,32 @@ def run_scan_pipeline(
         t_score = time.monotonic()
         try:
             correlated_findings, dedup_count = correlator.correlate_findings(all_findings)
-            summary = scoring.calculate_risk(correlated_findings, deduplicate=False)
+            is_partial_extraction = str(extraction.status) == ExtractionStatus.PARTIAL.value
+            actionable_findings = [
+                f for f in correlated_findings if str(f.severity).lower() != "info"
+            ]
+            if is_partial_extraction and (not extraction.has_usable_rootfs) and not actionable_findings:
+                assessment_status = "inconclusive"
+                assessment_note = (
+                    extraction.status_reason
+                    or "No usable root filesystem was extracted and no actionable indicators were found; risk assessment is inconclusive."
+                )
+            elif is_partial_extraction:
+                assessment_status = "partial"
+                assessment_note = (
+                    f"Partial assessment: {extraction.status_reason or 'extraction was incomplete'}; "
+                    "risk score reflects only inspected files and is a lower bound."
+                )
+            else:
+                assessment_status = "complete"
+                assessment_note = None
+
+            summary = scoring.calculate_risk(
+                correlated_findings,
+                deduplicate=False,
+                assessment_status=assessment_status,
+                assessment_note=assessment_note,
+            )
             summary.deduplicated_count = dedup_count
             if dedup_count > 0:
                 summary.explanation.append(
@@ -495,20 +531,26 @@ def run_scan_pipeline(
                     status="done",
                     duration_ms=round((time.monotonic() - t_score) * 1000.0, 2),
                     findings_count=len(correlated_findings),
-                    details={"score": summary.score, "rating": summary.rating, "deduplicated": dedup_count},
+                    details={
+                        "score": summary.score,
+                        "rating": summary.rating,
+                        "assessment_status": summary.assessment_status,
+                        "deduplicated": dedup_count,
+                    },
                 )
             )
 
             # Strip internal ML raw blob before persisting binary_analysis JSON
             clean_binary_reports = [
                 {k: v for k, v in rep.items() if k != "_ml_raw"}
-                for rep in binary_reports[:50]
+                for rep in binary_reports
             ]
-            final_status = (
-                ScanStatus.PARTIAL
-                if str(extraction.status) == ExtractionStatus.PARTIAL.value
-                else ScanStatus.COMPLETED
-            )
+            if summary.assessment_status == "inconclusive":
+                final_status = ScanStatus.INCONCLUSIVE
+            elif is_partial_extraction:
+                final_status = ScanStatus.PARTIAL
+            else:
+                final_status = ScanStatus.COMPLETED
 
             db.replace_findings(scan_id, correlated_findings)
             db.replace_module_executions(scan_id, mod_records)

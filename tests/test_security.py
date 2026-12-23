@@ -103,8 +103,10 @@ def test_malformed_archives_and_encrypted_firmware_fail_cleanly(tmp_path: Path) 
     assert scan["error_message"]
 
 
-def test_partial_extraction_without_rootfs_marked_partial(tmp_path: Path) -> None:
-    # Valid zip containing loose files but NO /etc + /bin rootfs structure
+def test_partial_extraction_without_rootfs_marked_inconclusive_or_partial(tmp_path: Path) -> None:
+    from api.report_gen import render_html_report
+
+    # Case 1: Loose benign files without rootfs -> INCONCLUSIVE (never 0 / Low Risk!)
     partial_zip = tmp_path / "loose_files.zip"
     with zipfile.ZipFile(partial_zip, "w") as zf:
         zf.writestr("notes/readme.txt", "just a text blob without rootfs")
@@ -115,7 +117,27 @@ def test_partial_extraction_without_rootfs_marked_partial(tmp_path: Path) -> Non
     scan = db.get_scan("part001", include_findings=True)
     assert scan is not None
     assert scan["extraction_status"] == ExtractionStatus.PARTIAL.value
-    assert scan["status"] == ScanStatus.PARTIAL.value
+    assert scan["status"] == ScanStatus.INCONCLUSIVE.value
+    assert scan["risk_score"] is None
+    assert scan["risk_rating"] == "Inconclusive"
+    assert scan["risk_summary"]["assessment_status"] == "inconclusive"
+    html = render_html_report(scan)
+    assert "Inconclusive" in html
+    assert "Low Risk" not in html
+
+    # Case 2: Partial extraction without rootfs that DOES uncover a real finding -> PARTIAL (lower-bound score)
+    partial_finding_zip = tmp_path / "loose_with_key.zip"
+    with zipfile.ZipFile(partial_finding_zip, "w") as zf:
+        zf.writestr("config/app.conf", "aws_access_key_id=AKIAIOSFODNN7EXAMPLE\n")
+
+    db.create_scan("part002", "loose_with_key.zip", "d" * 64, partial_finding_zip.stat().st_size)
+    orchestrator.run_scan_pipeline("part002", partial_finding_zip, db, extract_base_dir=tmp_path / "part_ext2")
+    scan2 = db.get_scan("part002", include_findings=True)
+    assert scan2 is not None
+    assert scan2["extraction_status"] == ExtractionStatus.PARTIAL.value
+    assert scan2["status"] == ScanStatus.PARTIAL.value
+    assert scan2["risk_score"] is not None and scan2["risk_score"] > 0
+    assert scan2["risk_summary"]["assessment_status"] == "partial"
 
 
 def test_extraction_timeout_enforced(tmp_path: Path) -> None:

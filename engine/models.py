@@ -39,6 +39,7 @@ class ScanStatus(str, Enum):
     SCORING = "scoring"
     COMPLETED = "completed"
     PARTIAL = "partial"
+    INCONCLUSIVE = "inconclusive"
     FAILED = "failed"
     CANCELLED = "cancelled"
 
@@ -138,6 +139,7 @@ class ExtractionResult(BaseModel):
     # Extended extraction metadata (backward-compatible defaults)
     status: ExtractionStatus = Field(default=ExtractionStatus.EXTRACTED)
     status_reason: Optional[str] = None
+    has_usable_rootfs: bool = False
     firmware_format: str = "unknown"
     signatures: list[dict[str, Any]] = Field(default_factory=list)
     bootloader: Optional[str] = None
@@ -164,8 +166,10 @@ class ModuleExecutionRecord(BaseModel):
 class RiskSummary(BaseModel):
     """Output contract of M9 (scoring.py) consumed by API, Reports, and UI."""
 
-    score: int = Field(..., ge=0, le=100)
-    rating: Literal["Critical", "High", "Medium", "Low"]
+    score: Optional[int] = Field(default=None, ge=0, le=100)
+    rating: Literal["Critical", "High", "Medium", "Low", "Inconclusive", "Failed"]
+    assessment_status: Literal["complete", "partial", "inconclusive", "failed"] = "complete"
+    assessment_note: Optional[str] = None
     total_findings: int = Field(..., ge=0)
     severity_counts: dict[str, int] = Field(
         default_factory=lambda: {
