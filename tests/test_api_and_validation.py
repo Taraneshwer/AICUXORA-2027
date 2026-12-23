@@ -123,10 +123,16 @@ def test_api_key_guard_when_configured(tmp_path: Path, monkeypatch) -> None:
 
 
 def test_ground_truth_validation_runner_and_persistence(tmp_path: Path, monkeypatch) -> None:
+    import shutil
+
     test_db = ScanDatabase(tmp_path / "val.db")
     monkeypatch.setattr(api_main, "db", test_db)
 
-    run = run_validation_suite(db=test_db)
+    # Isolate base_dir so downloaded third-party binaries in git-ignored samples/ do not make unit tests non-deterministic
+    isolated_root = tmp_path / "repo"
+    shutil.copytree(MOCK_ROOTFS, isolated_root / "tests" / "fixtures" / "mock_rootfs")
+
+    run = run_validation_suite(base_dir=isolated_root, db=test_db)
     summary = run["summary"]
     assert summary["samples_executed"] >= 1
     assert summary["true_positives"] >= 8

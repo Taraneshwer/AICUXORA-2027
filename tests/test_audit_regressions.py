@@ -180,7 +180,12 @@ def test_elf_coverage_and_ml_inactive_rendered_in_html_report(tmp_path: Path, mo
 
 
 def test_validation_separates_synthetic_from_real_firmware_and_marks_skipped_null(tmp_path: Path) -> None:
-    run = run_validation_suite()
+    import shutil
+
+    isolated_root = tmp_path / "repo"
+    shutil.copytree(Path(__file__).parent / "fixtures" / "mock_rootfs", isolated_root / "tests" / "fixtures" / "mock_rootfs")
+
+    run = run_validation_suite(base_dir=isolated_root)
     summary = run["summary"]
     assert summary["synthetic_samples_executed"] >= 1
     assert summary["real_firmware_samples_executed"] == 0
@@ -396,4 +401,42 @@ def test_corrupt_tar_zlib_error_caught_cleanly(tmp_path: Path, monkeypatch) -> N
 
     monkeypatch.setattr(tarfile, "open", raise_zlib)
     assert extractor._safe_extract_tar(corrupt_tgz, tmp_path / "tar_out2", budget) is False
+
+
+def test_js_variable_assignments_not_flagged_but_quoted_js_passwords_detected(tmp_path: Path) -> None:
+    """Task 4 regression: unquoted JS variable assignments (Login.js, object.js) are not passwords; quoted literals are."""
+    from engine import secrets as sec_mod
+
+    rootfs = tmp_path / "rootfs"
+    (rootfs / "htdocs" / "web" / "js").mkdir(parents=True)
+    (rootfs / "etc").mkdir(parents=True)
+    (rootfs / "bin").mkdir(parents=True)
+    (rootfs / "etc" / "passwd").write_text("root:x:0:0:root:/root:/bin/sh\n", encoding="utf-8")
+    (rootfs / "bin" / "sh").write_text("sh", encoding="utf-8")
+
+    # Real D-Link DIR-868L false-positive lines (unquoted JS variables)
+    (rootfs / "htdocs" / "web" / "js" / "Login.js").write_text(
+        "function doLogin(Login_Passwd) {\n  setLogin.LoginPassword = Login_Passwd;\n}\n",
+        encoding="utf-8",
+    )
+    (rootfs / "htdocs" / "web" / "js" / "object.js").write_text(
+        "function RADIUS_SERVER(shared_secret) {\n  this.shared_secret = shared_secret;\n}\n",
+        encoding="utf-8",
+    )
+    # Real hardcoded quoted password in JS MUST still be detected
+    (rootfs / "htdocs" / "web" / "js" / "hardcoded.js").write_text(
+        'const cfg = {};\ncfg.admin_password = "SuperSecretAdmin99";\n',
+        encoding="utf-8",
+    )
+
+    ext = extractor.extract(str(rootfs), str(tmp_path / "ext"))
+    hits = sec_mod.scan(ext)
+    hit_files = {f.file for f in hits}
+    assert "/htdocs/web/js/Login.js" not in hit_files
+    assert "/htdocs/web/js/object.js" not in hit_files
+    assert "/htdocs/web/js/hardcoded.js" in hit_files
+    # Ensure secret value is redacted
+    for f in hits:
+        assert "SuperSecretAdmin99" not in f.evidence
+
 

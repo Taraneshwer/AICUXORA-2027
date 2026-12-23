@@ -66,6 +66,7 @@ _ASSIGNMENT_FILTER_RULE_IDS = {
     "jwt_signing_secret",
     "wifi_credentials",
 }
+_JS_CODE_EXTENSIONS = {".js", ".mjs", ".cjs", ".ts", ".jsx", ".tsx"}
 _WIFI_PATH_HINTS = ("wireless", "wpa_supplicant", "hostapd", "wifi", "wlan")
 _NON_SECRET_KEY_SUFFIXES = (
     "_file", "-file", ".file",
@@ -135,6 +136,24 @@ def _is_non_secret_value(value: str) -> bool:
     if len(set(low)) <= 2:
         return True
     return False
+
+
+def _is_unquoted_js_assignment(abs_path: Path, raw_match: str) -> bool:
+    """Return True when a JS/TS file assigns an unquoted variable/identifier rather than a string literal.
+
+    Prevents false positives on code like `setLogin.LoginPassword = Login_Passwd;` or
+    `this.shared_secret = shared_secret;` while still detecting real quoted secrets like
+    `setLogin.LoginPassword = "SuperSecret123";`.
+    """
+    if abs_path.suffix.lower() not in _JS_CODE_EXTENSIONS:
+        return False
+    parts = re.split(r"[:=]", raw_match, maxsplit=1)
+    if len(parts) < 2:
+        return False
+    rhs = parts[1].strip()
+    if not rhs:
+        return True
+    return rhs[0] not in ("'", '"', "`")
 
 _WEAK_CRYPTO_CONFIG_PATTERNS: list[tuple[str, re.Pattern[str], Severity, str, str]] = [
     (
@@ -430,7 +449,11 @@ def scan(
             for match in regex.finditer(active_text):
                 if rule_id in _ASSIGNMENT_FILTER_RULE_IDS and match.lastindex and match.lastindex >= 2:
                     key_name, val_str = match.group(1), match.group(2)
-                    if _is_metadata_key(key_name) or _is_non_secret_value(val_str):
+                    if (
+                        _is_metadata_key(key_name)
+                        or _is_non_secret_value(val_str)
+                        or _is_unquoted_js_assignment(abs_path, match.group(0))
+                    ):
                         continue
                 selected_match = match
                 break
@@ -506,7 +529,12 @@ def scan(
         # 3. Context-aware high-entropy secret assignment check
         for ent_match in _ENTROPY_ASSIGNMENT_RE.finditer(active_text):
             key_name, candidate_val = ent_match.group(1), ent_match.group(2)
-            if _is_metadata_key(key_name) or _is_non_secret_value(candidate_val) or _is_likely_placeholder(candidate_val):
+            if (
+                _is_metadata_key(key_name)
+                or _is_non_secret_value(candidate_val)
+                or _is_likely_placeholder(candidate_val)
+                or _is_unquoted_js_assignment(abs_path, ent_match.group(0))
+            ):
                 continue
             # Ignore pure lowercase hex checksums unless explicitly named api_key/secret/token
             if _HEX_ONLY_RE.match(candidate_val) and "key" not in key_name.lower() and "secret" not in key_name.lower():
