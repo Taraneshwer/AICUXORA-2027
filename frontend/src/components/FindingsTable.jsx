@@ -63,10 +63,13 @@ export default function FindingsTable({ findings = [] }) {
             className="rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-xs text-slate-100"
           >
             <option value="all">All Modules</option>
-            <option value="vuln_scanner">Vuln Scanner (M2)</option>
-            <option value="backdoor_detector">Backdoor Detector (M3)</option>
-            <option value="secret_scanner">Secret Scanner (M4)</option>
             <option value="extractor">Extractor (M1)</option>
+            <option value="vuln_scanner">Vuln Scanner (M2)</option>
+            <option value="yara_scanner">YARA Scanner (M3)</option>
+            <option value="binary_analyzer">Binary Analyzer (M4)</option>
+            <option value="backdoor_detector">Backdoor Auditor (M5)</option>
+            <option value="secret_scanner">Secret Scanner (M6)</option>
+            <option value="ml_triage">ML Triage (M7)</option>
           </select>
         </div>
       </div>
@@ -100,7 +103,14 @@ export default function FindingsTable({ findings = [] }) {
                         {item.severity}
                       </span>
                     </td>
-                    <td className="py-3 pr-3 align-top font-medium text-slate-100">{item.title}</td>
+                    <td className="py-3 pr-3 align-top font-medium text-slate-100">
+                      {item.title}
+                      {item.needs_verification && (
+                        <span className="ml-2 inline-block rounded border border-amber-500/40 bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-amber-300">
+                          Verify
+                        </span>
+                      )}
+                    </td>
                     <td className="py-3 pr-3 align-top text-xs text-slate-400">
                       <code>{item.module}</code>
                     </td>

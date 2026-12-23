@@ -5,6 +5,8 @@ const RATING_COLORS = {
   High: { stroke: "#f97316", badge: "bg-orange-500/20 text-orange-300 border-orange-500/40" },
   Medium: { stroke: "#eab308", badge: "bg-yellow-500/20 text-yellow-200 border-yellow-500/40" },
   Low: { stroke: "#22c55e", badge: "bg-emerald-500/20 text-emerald-300 border-emerald-500/40" },
+  Inconclusive: { stroke: "#d97706", badge: "bg-amber-500/20 text-amber-300 border-amber-500/40" },
+  Failed: { stroke: "#991b1b", badge: "bg-rose-500/20 text-rose-300 border-rose-500/40" },
 };
 
 const SEV_TILE = [
@@ -19,12 +21,21 @@ export default function RiskGauge({ scan }) {
   const summary = scan?.risk_summary;
   if (!summary) return null;
 
-  const score = summary.score ?? 0;
-  const rating = summary.rating || "Low";
-  const palette = RATING_COLORS[rating] || RATING_COLORS.Low;
+  const hasScore = typeof summary.score === "number";
+  const score = hasScore ? summary.score : null;
+  const rating = summary.rating || (hasScore ? "Low" : "Inconclusive");
+  const palette = RATING_COLORS[rating] || RATING_COLORS.Inconclusive;
   const radius = 64;
   const circumference = Math.PI * radius;
-  const dashOffset = circumference - (Math.min(100, Math.max(0, score)) / 100) * circumference;
+  const dashOffset = hasScore
+    ? circumference - (Math.min(100, Math.max(0, score)) / 100) * circumference
+    : circumference;
+
+  const ratingLabel = ["Critical", "High", "Medium", "Low"].includes(rating)
+    ? `${rating} Risk`
+    : rating === "Failed"
+    ? "Assessment Failed"
+    : "Inconclusive";
 
   return (
     <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
@@ -47,14 +58,14 @@ export default function RiskGauge({ scan }) {
             strokeDashoffset={dashOffset}
           />
           <text x="80" y="68" textAnchor="middle" className="fill-white text-3xl font-extrabold">
-            {score}
+            {hasScore ? score : "N/A"}
           </text>
           <text x="80" y="86" textAnchor="middle" className="fill-slate-400 text-[10px]">
-            OUT OF 100
+            {hasScore ? "OUT OF 100" : "UNAVAILABLE"}
           </text>
         </svg>
         <span className={`mt-2 rounded-full border px-3 py-1 text-xs font-bold uppercase ${palette.badge}`}>
-          {rating} Risk
+          {ratingLabel}
         </span>
       </div>
 

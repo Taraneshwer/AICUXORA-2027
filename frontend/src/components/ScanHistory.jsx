@@ -37,11 +37,13 @@ export default function ScanHistory({ scans, activeScanId, onSelect, onDelete })
               </div>
               <div className="mt-1 flex items-center justify-between text-xs text-slate-400">
                 <span className="uppercase">{item.status}</span>
-                {item.risk_score != null && (
+                {item.risk_score != null ? (
                   <span className="font-semibold text-slate-200">
                     {item.risk_score}/100 ({item.risk_rating})
                   </span>
-                )}
+                ) : item.risk_rating ? (
+                  <span className="font-semibold text-amber-300">{item.risk_rating}</span>
+                ) : null}
               </div>
             </div>
           );
