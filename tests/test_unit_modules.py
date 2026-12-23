@@ -246,6 +246,33 @@ def test_cve_opkg_manifest_and_backport_awareness(tmp_path: Path) -> None:
     assert db_info["valid"] is True and db_info["cve_count"] >= 20
 
 
+def test_cve_shared_library_abi_filenames_do_not_cause_false_positives(tmp_path: Path) -> None:
+    """Regression: SONAME/ABI versions in .so filenames must NEVER trigger false-positive CVEs."""
+    rootfs = tmp_path / "rootfs"
+    (rootfs / "etc").mkdir(parents=True)
+    (rootfs / "usr" / "lib").mkdir(parents=True)
+    (rootfs / "bin").mkdir(parents=True)
+    (rootfs / "etc" / "passwd").write_text("root:x:0:0:root:/root:/bin/sh\n", encoding="utf-8")
+
+    # Modern patched libraries whose ABI filenames previously caused false positives
+    (rootfs / "usr" / "lib" / "libcurl.so.4.8.0").write_bytes(b"\x00libcurl/8.5.0\x00")
+    (rootfs / "usr" / "lib" / "libsqlite3.so.0.8.6").write_bytes(b"\x00no-version-string\x00")
+    (rootfs / "usr" / "lib" / "libssl.so.1.1").write_bytes(b"\x00OpenSSL 1.1.1w  11 Sep 2023\x00")
+    (rootfs / "usr" / "lib" / "libssh.so.4.8.7").write_bytes(b"\x00no-version-string\x00")
+
+    extraction = extractor.extract(str(rootfs), str(tmp_path / "ext"))
+    findings, components = vuln_scanner.scan_with_inventory(extraction, include_elf_hardening=False)
+
+    # Zero false-positive CVEs!
+    assert findings == [], f"Unexpected false-positive CVEs: {[(f.cve, f.title, f.evidence) for f in findings]}"
+    comp_map = {c.name: c for c in components}
+    assert comp_map["curl"].version == "8.5.0"
+    assert comp_map["openssl"].version == "1.1.1w"
+    # ABI-only libraries tracked in inventory with version=None (not bogus 0.8.6 or 4.8.7)
+    assert comp_map["sqlite"].version is None and comp_map["sqlite"].detection_method == "shared_library_abi"
+    assert comp_map["libssh"].version is None and comp_map["libssh"].detection_method == "shared_library_abi"
+
+
 def test_yara_scanner_and_group_management(tmp_path: Path) -> None:
     rootfs = tmp_path / "rootfs"
     (rootfs / "etc").mkdir(parents=True)

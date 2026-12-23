@@ -58,13 +58,19 @@ COMPONENT_PATTERNS: list[tuple[str, re.Pattern[str], str]] = [
     ("musl", re.compile(r"musl libc[^\n]{0,30}Version (\d+\.\d+\.\d+)", re.IGNORECASE), "library"),
 ]
 
-# Shared library filename version extraction (e.g., libssl.so.1.0.2 -> openssl 1.0.2)
-_SHARED_LIB_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
+# Shared libraries whose filename encodes an ABI/SONAME (NOT an upstream release version).
+# Detected for component/SBOM inventory ONLY — NEVER matched against CVEs by ABI number.
+_SHARED_LIB_ABI_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
     ("openssl", re.compile(r"lib(?:ssl|crypto)\.so\.(\d+\.\d+(?:\.\d+[a-z]?)?)$", re.IGNORECASE)),
-    ("curl", re.compile(r"libcurl\.so\.(\d+\.\d+\.\d+)$", re.IGNORECASE)),
+    ("curl", re.compile(r"libcurl\.so\.(\d+(?:\.\d+)*)$", re.IGNORECASE)),
+    ("sqlite", re.compile(r"libsqlite3\.so\.(\d+(?:\.\d+)*)$", re.IGNORECASE)),
+    ("libssh", re.compile(r"libssh\.so\.(\d+(?:\.\d+)*)$", re.IGNORECASE)),
+]
+
+# Shared libraries whose full 3-part filename strictly reflects upstream release version
+# (still treated as lower-confidence and flagged needs_verification unless corroborated).
+_SHARED_LIB_RELEASE_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
     ("zlib", re.compile(r"libz\.so\.(\d+\.\d+\.\d+)$", re.IGNORECASE)),
-    ("sqlite", re.compile(r"libsqlite3\.so\.(\d+\.\d+\.\d+)$", re.IGNORECASE)),
-    ("libssh", re.compile(r"libssh\.so\.(\d+\.\d+\.\d+)$", re.IGNORECASE)),
 ]
 
 # Map distro package names to canonical CVE DB component names
@@ -273,11 +279,31 @@ def fingerprint_components(extraction: ExtractionResult) -> list[ComponentInfo]:
     for comp in _parse_os_release(rootfs, extraction.arch):
         _register(comp)
 
-    # 2. Binary strings & shared library filename fingerprinting
+    # 2. Binary strings & shared library fingerprinting
+    abi_only_detected: dict[str, ComponentInfo] = {}
+
     for rel_path, abs_path in iter_rootfs_files(rootfs, max_size_bytes=8 * 1024 * 1024):
         fname = abs_path.name
-        # Shared library versioned filename check
-        for comp_name, lib_re in _SHARED_LIB_PATTERNS:
+        # Shared libraries encoding ABI/SONAME (e.g. libcurl.so.4.8.0, libsqlite3.so.0.8.6, libssl.so.1.1):
+        # record presence for inventory ONLY (version=None) so ABI numbers never trigger false-positive CVEs.
+        for comp_name, lib_re in _SHARED_LIB_ABI_PATTERNS:
+            m = lib_re.match(fname)
+            if m and comp_name not in abi_only_detected:
+                abi_ver = m.group(1)
+                arch = detect_elf_arch(abs_path) or extraction.arch
+                abi_only_detected[comp_name] = ComponentInfo(
+                    name=comp_name,
+                    version=None,
+                    component_type="library",
+                    architecture=arch,
+                    source_file=rel_path,
+                    detection_method="shared_library_abi",
+                    confidence=0.60,
+                    package_release=f"abi:{abi_ver}",
+                )
+
+        # Shared libraries whose 3-part filename reliably encodes upstream version (e.g., libz.so.1.2.12)
+        for comp_name, lib_re in _SHARED_LIB_RELEASE_PATTERNS:
             m = lib_re.match(fname)
             if m:
                 ver = m.group(1)
@@ -290,7 +316,7 @@ def fingerprint_components(extraction: ExtractionResult) -> list[ComponentInfo]:
                         architecture=arch,
                         source_file=rel_path,
                         detection_method="shared_library_filename",
-                        confidence=0.85,
+                        confidence=0.60,
                         cpe=_build_cpe(comp_name, ver),
                         purl=f"pkg:generic/{comp_name}@{ver}",
                     )
@@ -323,7 +349,22 @@ def fingerprint_components(extraction: ExtractionResult) -> list[ComponentInfo]:
                         )
                     )
 
-    return sorted(by_key.values(), key=lambda c: (c.name, c.version or ""))
+    # Only include ABI-only entries when no actual release version was identified for that component
+    resolved_names = {c.name for c in by_key.values() if c.version is not None}
+    for comp_name, abi_comp in abi_only_detected.items():
+        if comp_name not in resolved_names:
+            _register(abi_comp)
+
+    # Prefer higher-fidelity manifest/binary_string detections over filename-only heuristics for the same component
+    strong_methods = {"package_manifest", "binary_string", "os_release"}
+    strong_names = {c.name for c in by_key.values() if c.detection_method in strong_methods and c.version}
+    filtered = [
+        c
+        for c in by_key.values()
+        if not (c.detection_method == "shared_library_filename" and c.name in strong_names)
+    ]
+
+    return sorted(filtered, key=lambda c: (c.name, c.version or ""))
 
 
 def _check_elf_hardening_lief(abs_path: Path) -> Optional[dict[str, bool]]:
@@ -429,7 +470,7 @@ def scan_with_inventory(
     )
 
     for comp in detected_components:
-        if not comp.version:
+        if not comp.version or comp.detection_method == "shared_library_abi":
             continue
         entries = components_db.get(comp.name, [])
         has_vendor_suffix = bool(
@@ -448,8 +489,12 @@ def scan_with_inventory(
             if cve_id not in comp.cves:
                 comp.cves.append(cve_id)
 
-            # Account for potential vendor backports when vendor revision or distro metadata exists
-            needs_verif = has_vendor_suffix or (comp.detection_method == "binary_string" and has_distro_release)
+            # Account for vendor backports and filename-only uncertainty
+            needs_verif = (
+                has_vendor_suffix
+                or comp.detection_method == "shared_library_filename"
+                or (comp.detection_method == "binary_string" and has_distro_release)
+            )
             classification = (
                 FindingClassification.REQUIRES_VERIFICATION.value
                 if needs_verif

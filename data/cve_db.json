@@ -95,6 +95,7 @@
       {
         "cve": "CVE-2022-0778",
         "cpe": "cpe:2.3:a:openssl:openssl:*:*:*:*:*:*:*:*",
+        "min_affected": "1.0.2",
         "max_affected": "1.1.1m",
         "fixed_version": "1.1.1n",
         "severity": "high",
@@ -274,6 +275,7 @@
       {
         "cve": "CVE-2019-3822",
         "cpe": "cpe:2.3:a:haxx:curl:*:*:*:*:*:*:*:*",
+        "min_affected": "7.36.0",
         "max_affected": "7.63.0",
         "fixed_version": "7.64.0",
         "severity": "high",
@@ -388,13 +390,14 @@
       {
         "cve": "CVE-2020-13630",
         "cpe": "cpe:2.3:a:sqlite:sqlite:*:*:*:*:*:*:*:*",
-        "max_affected": "3.32.0",
-        "fixed_version": "3.32.1",
+        "min_affected": "3.0.0",
+        "max_affected": "3.31.1",
+        "fixed_version": "3.32.0",
         "severity": "high",
         "cvss": 7.0,
         "title": "SQLite ext/fts3 use-after-free in fts3EvalNextRow",
         "vendor_advisory": "https://sqlite.org/changes.html",
-        "recommendation": "Upgrade SQLite to >= 3.32.3 or latest supported release."
+        "recommendation": "Upgrade SQLite to >= 3.32.0 or latest supported release."
       }
     ],
     "samba": [
