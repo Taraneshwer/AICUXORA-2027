@@ -361,6 +361,57 @@ def test_secret_pem_validation_cert_checks_and_redaction(tmp_path: Path) -> None
         assert raw_token not in f.evidence
 
 
+def test_secrets_ignore_config_syntax_paths_comments_and_code(tmp_path: Path) -> None:
+    """Regression: ordinary config syntax, UCI key paths, comments, and code expressions are NOT secrets."""
+    rootfs = tmp_path / "rootfs"
+    (rootfs / "etc" / "config").mkdir(parents=True)
+    (rootfs / "www" / "lua").mkdir(parents=True)
+    (rootfs / "bin").mkdir(parents=True)
+
+    # Non-wireless UCI config with `option key '/etc/uhttpd.key'` (previously false-positive wifi_credential)
+    (rootfs / "etc" / "config" / "uhttpd").write_text(
+        "config uhttpd 'main'\n"
+        "    option cert '/etc/uhttpd.crt'\n"
+        "    option key '/etc/uhttpd.key'\n"
+        "#   admin_password=commented_out_secret\n",
+        encoding="utf-8",
+    )
+    # Ordinary system config metadata & code expressions (previously false-positive confirmed_vulnerability)
+    (rootfs / "etc" / "service.conf").write_text(
+        "password_file=/etc/mosquitto/passwd\n"
+        "password_path=/var/run/secret.dat\n"
+        "password_hash=sha512\n"
+        "require_password=enabled\n"
+        "password_min_length=12\n"
+        "secret_mode=plaintext\n",
+        encoding="utf-8",
+    )
+    (rootfs / "www" / "lua" / "login.lua").write_text(
+        "local password = luci.http.formvalue('pw')\n"
+        "local api_key = request.headers['X-Key']\n"
+        "passwd = $USER_PASS\n"
+        "secret = this.secretField\n",
+        encoding="utf-8",
+    )
+    # Actual Wi-Fi PSK in wireless config SHOULD be detected (redacted, needs_verification=True)
+    (rootfs / "etc" / "config" / "wireless").write_text(
+        "config wifi-iface 'default'\n"
+        "    option encryption 'psk2'\n"
+        "    option key 'MyRouterSecretPass99'\n",
+        encoding="utf-8",
+    )
+
+    extraction = extractor.extract(str(rootfs), str(tmp_path / "ext"))
+    findings = secrets.scan(extraction)
+    # Only the real wireless PSK in /etc/config/wireless should match!
+    assert len(findings) == 1, f"Unexpected secret findings: {[(f.file, f.type, f.evidence) for f in findings]}"
+    assert findings[0].file == "/etc/config/wireless"
+    assert findings[0].type == "wifi_credential"
+    assert findings[0].needs_verification is True
+    assert findings[0].classification != FindingClassification.CONFIRMED_VULNERABILITY.value
+    assert "MyRouterSecretPass99" not in findings[0].evidence
+
+
 def test_ml_triage_training_prediction_and_graceful_fallback(tmp_path: Path) -> None:
     # 1. Graceful fallback when no model exists
     no_model_findings, no_model_summary = ml_triage.triage_binaries(

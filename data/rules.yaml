@@ -189,7 +189,7 @@ secret_rules:
     severity: high
     cvss: 7.4
     title: "Hardcoded Wi-Fi PSK / WPA passphrase found in firmware configuration"
-    pattern: "(?i)(?:option\\s+key|wpa_passphrase|psk)\\s*[:=\\s]+['\"]?([^\\s'\"#;]{8,63})['\"]?"
+    pattern: "(?i)^\\s*(option\\s+key|wpa_passphrase|psk)\\s*[:=\\s]+['\"]?([^\\s'\"#;]{8,63})['\"]?"
     recommendation: "Generate unique per-device Wi-Fi credentials at manufacturing rather than embedding a shared PSK in firmware."
 
   - id: hardcoded_config_password
@@ -197,5 +197,5 @@ secret_rules:
     severity: high
     cvss: 7.8
     title: "Hardcoded password or secret in configuration file"
-    pattern: "(?i)^\\s*[A-Za-z0-9_.-]*(password|passwd|secret|api_key|apikey|auth_token)[A-Za-z0-9_.-]*\\s*[:=]\\s*[\"']?([^\\s\"'#;]{6,})[\"']?"
+    pattern: "(?i)^\\s*([A-Za-z0-9_.-]*(?:password|passwd|secret|api_key|apikey|auth_token)[A-Za-z0-9_.-]*)\\s*[:=]\\s*[\"']?([^\\s\"'#;]{6,})[\"']?"
     recommendation: "Remove hardcoded secrets from firmware configs and provision unique credentials per device."

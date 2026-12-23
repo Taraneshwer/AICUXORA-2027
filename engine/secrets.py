@@ -43,13 +43,98 @@ _PEM_KEY_BLOCK_RE = re.compile(
 )
 
 _ENTROPY_ASSIGNMENT_RE = re.compile(
-    r"(?i)(secret|token|api[_-]?key|access[_-]?key|private[_-]?key|client[_-]?secret|signing[_-]?key)"
-    r"\s*[:=]\s*[\"']?([A-Za-z0-9+/=_\-]{20,128})[\"']?"
+    r"(?i)^\s*([A-Za-z0-9_.-]*(?:secret|token|api[_-]?key|access[_-]?key|private[_-]?key|client[_-]?secret|signing[_-]?key)[A-Za-z0-9_.-]*)"
+    r"\s*[:=]\s*[\"']?([A-Za-z0-9+/=_\-]{20,128})[\"']?",
+    re.MULTILINE,
 )
 _MIN_SECRET_ENTROPY = 4.3
 _UUID_RE = re.compile(r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
 _HEX_ONLY_RE = re.compile(r"^[0-9a-fA-F]{32,64}$")
 _PLACEHOLDER_SUBSTRINGS = ("example", "placeholder", "changeme", "your_", "dummy", "xxxxxx", "00000000")
+
+_HIGH_SPECIFICITY_RULE_IDS = {
+    "pem_private_key",
+    "aws_access_key",
+    "gcp_service_account_key",
+    "azure_storage_key",
+    "github_token",
+    "slack_token",
+    "jwt_token",
+}
+_ASSIGNMENT_FILTER_RULE_IDS = {
+    "hardcoded_config_password",
+    "jwt_signing_secret",
+    "wifi_credentials",
+}
+_WIFI_PATH_HINTS = ("wireless", "wpa_supplicant", "hostapd", "wifi", "wlan")
+_NON_SECRET_KEY_SUFFIXES = (
+    "_file", "-file", ".file",
+    "_path", "-path", ".path",
+    "_dir", "-dir",
+    "_type", "-type",
+    "_len", "_length", "-length",
+    "_min", "_max", "_timeout", "_expire", "_expiry", "_age",
+    "_hash", "_algo", "_alg", "_mode", "_format", "_encoding",
+    "_enabled", "_enable", "_disable", "_disabled", "_required", "_require",
+    "_prompt", "_label", "_msg", "_message", "_error", "_title", "_desc", "_description",
+    "_field", "_name", "_url", "_uri", "_header", "_param", "_option", "_var", "_env",
+    "_hint", "_placeholder", "_check", "_policy", "_retry", "_retries", "_count",
+)
+_NON_SECRET_ENUM_VALUES = {
+    "true", "false", "yes", "no", "on", "off", "enabled", "disabled",
+    "enable", "disable", "required", "optional", "none", "null", "nil",
+    "undefined", "plaintext", "plain", "clear", "cleartext", "encrypted",
+    "hashed", "md5", "sha1", "sha256", "sha512", "bcrypt", "scrypt",
+    "pbkdf2", "argon2", "default", "auto", "manual", "static", "dynamic",
+    "string", "integer", "boolean", "password", "passwd", "secret", "token",
+    "psk", "psk2", "psk2+ccmp", "psk-mixed", "sae", "wpa", "wpa2", "wpa3", "wep",
+}
+_CODE_EXPR_TOKENS = ("$(", "${", "->", "=>", "::", "==", "!=", "&&", "||", "(", ")", "[", "]", "{", "}")
+
+
+def _strip_comment_lines(text: str) -> str:
+    """Remove full-line shell/config/code comments (#, //, --) to avoid matching commented examples."""
+    kept = []
+    for line in text.splitlines():
+        stripped = line.lstrip()
+        if stripped.startswith(("#", "//", "--", "/*", "*")):
+            continue
+        kept.append(line)
+    return "\n".join(kept)
+
+
+def _is_metadata_key(key_name: str) -> bool:
+    low = key_name.strip().lower()
+    if any(low.endswith(suf) for suf in _NON_SECRET_KEY_SUFFIXES):
+        return True
+    if low in ("passwordauthentication", "permitemptypasswords", "passwd_file", "shadow_file"):
+        return True
+    return False
+
+
+def _is_non_secret_value(value: str) -> bool:
+    """Return True if a matched value is ordinary config syntax, path, boolean/enum, or code expression."""
+    val = value.strip().strip("\"'")
+    if not val:
+        return True
+    low = val.lower()
+    if low in _NON_SECRET_ENUM_VALUES:
+        return True
+    if val.isdigit():
+        return True
+    # Variable expansions, format strings, template placeholders
+    if val.startswith(("$", "%", "@", "<")) or any(tok in val for tok in _CODE_EXPR_TOKENS):
+        return True
+    # Filesystem paths and URLs
+    if val.startswith(("/", "./", "../", "~/", "http://", "https://", "file://")):
+        return True
+    # Common code property references (e.g. req.body.password, uci:get, self.password)
+    if re.match(r"^(?:this|self|req|request|ctx|uci|luci|document|window|config|opts|env|process)\.[A-Za-z0-9_.:-]+$", val, re.IGNORECASE):
+        return True
+    # Repeated single character or trivial pattern
+    if len(set(low)) <= 2:
+        return True
+    return False
 
 _WEAK_CRYPTO_CONFIG_PATTERNS: list[tuple[str, re.Pattern[str], Severity, str, str]] = [
     (
@@ -294,6 +379,7 @@ def scan(
 
         findings.extend(_inspect_x509_cert(rel_path, raw_bytes))
         text = raw_bytes.decode("utf-8", errors="ignore")
+        active_text = _strip_comment_lines(text)
 
         # 1. Pattern-based secret rules from data/rules.yaml
         for rule, regex in compiled_rules:
@@ -326,21 +412,41 @@ def scan(
                 )
                 continue
 
-            match = regex.search(text)
-            if not match:
+            # Scope Wi-Fi PSK rules strictly to wireless configuration files
+            if rule_id == "wifi_credentials" and not any(hint in rel_path.lower() for hint in _WIFI_PATH_HINTS):
+                continue
+
+            selected_match = None
+            for match in regex.finditer(active_text):
+                if rule_id in _ASSIGNMENT_FILTER_RULE_IDS and match.lastindex and match.lastindex >= 2:
+                    key_name, val_str = match.group(1), match.group(2)
+                    if _is_metadata_key(key_name) or _is_non_secret_value(val_str):
+                        continue
+                selected_match = match
+                break
+
+            if not selected_match:
                 continue
             key = (rule_id, rel_path)
             if key in seen:
                 continue
             seen.add(key)
 
-            raw_match = match.group(0).strip()
-            if match.lastindex and match.lastindex >= 2:
-                evidence = f"{match.group(1)}={redact_secret(match.group(2))}"
-            elif match.lastindex == 1:
-                evidence = redact_secret(match.group(1))
+            raw_match = selected_match.group(0).strip()
+            if selected_match.lastindex and selected_match.lastindex >= 2:
+                evidence = f"{selected_match.group(1)}={redact_secret(selected_match.group(2))}"
+            elif selected_match.lastindex == 1:
+                evidence = redact_secret(selected_match.group(1))
             else:
                 evidence = redact_secret(raw_match)
+
+            is_high_spec = rule_id in _HIGH_SPECIFICITY_RULE_IDS
+            classification = (
+                FindingClassification.CONFIRMED_VULNERABILITY.value
+                if is_high_spec
+                else FindingClassification.SUSPICIOUS_INDICATOR.value
+            )
+            confidence = 0.92 if is_high_spec else 0.72
 
             findings.append(
                 Finding(
@@ -352,16 +458,16 @@ def scan(
                     evidence=evidence,
                     cve=None,
                     cvss=rule.get("cvss"),
-                    confidence=0.88,
+                    confidence=confidence,
                     category="secret",
-                    classification=FindingClassification.CONFIRMED_VULNERABILITY.value,
+                    classification=classification,
+                    needs_verification=not is_high_spec,
                     cwe="CWE-798",
                     recommendation=rule.get("recommendation", "Remove embedded secret and provision securely."),
                 )
             )
 
         # 2. Weak cryptographic configurations in text configs
-        active_text = "\n".join(ln for ln in text.splitlines() if not ln.lstrip().startswith("#"))
         for cfg_id, cfg_re, sev, title, rec in _WEAK_CRYPTO_CONFIG_PATTERNS:
             m = cfg_re.search(active_text)
             if not m:
@@ -388,9 +494,9 @@ def scan(
             )
 
         # 3. Context-aware high-entropy secret assignment check
-        for ent_match in _ENTROPY_ASSIGNMENT_RE.finditer(text):
+        for ent_match in _ENTROPY_ASSIGNMENT_RE.finditer(active_text):
             key_name, candidate_val = ent_match.group(1), ent_match.group(2)
-            if _is_likely_placeholder(candidate_val):
+            if _is_metadata_key(key_name) or _is_non_secret_value(candidate_val) or _is_likely_placeholder(candidate_val):
                 continue
             # Ignore pure lowercase hex checksums unless explicitly named api_key/secret/token
             if _HEX_ONLY_RE.match(candidate_val) and "key" not in key_name.lower() and "secret" not in key_name.lower():
