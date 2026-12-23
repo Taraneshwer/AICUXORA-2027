@@ -53,10 +53,11 @@ def evaluate_sample(sample: ValidationSample, base_dir: Path) -> dict[str, Any]:
         return {
             "sample_id": sample.id,
             "name": sample.name,
+            "sample_origin": sample.sample_origin,
             "categories": list(sample.categories),
             "skipped": True,
             "reason": f"Sample path not present locally: {sample.path}",
-            "metrics": compute_classification_metrics(0, 0, 0, 0),
+            "metrics": None,
         }
 
     t0 = time.monotonic()
@@ -100,6 +101,7 @@ def evaluate_sample(sample: ValidationSample, base_dir: Path) -> dict[str, Any]:
     return {
         "sample_id": sample.id,
         "name": sample.name,
+        "sample_origin": sample.sample_origin,
         "categories": list(sample.categories),
         "skipped": False,
         "duration_s": duration_s,

@@ -358,6 +358,13 @@
         Evaluated {{ ml_triage.binaries_evaluated }} ELF binary/binaries; flagged {{ ml_triage.flagged_count }} for manual review.
       </p>
     </div>
+    {% elif ml_triage and ml_triage.status == "no_model_available" %}
+    <div class="card">
+      <h3>ML-Assisted Binary Triage — Inactive (No Trained Model Installed)</h3>
+      <p style="font-size: 13px; color: #475569; margin: 0;">
+        {{ ml_triage.note or "ML triage infrastructure is implemented, but no trained model artifact is loaded. All findings in this report originate from deterministic static analysis." }}
+      </p>
+    </div>
     {% endif %}
 
     <h2>Detailed Security Findings ({{ findings | length }})</h2>

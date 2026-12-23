@@ -32,12 +32,16 @@ class FindingMatcher(BaseModel):
     title_contains: Optional[str] = None
 
 
+SampleOrigin = Literal["synthetic", "real_firmware"]
+
+
 class ValidationSample(BaseModel):
     """A single labelled firmware image or rootfs directory in the validation manifest."""
 
     id: str
     name: str
     path: str
+    sample_origin: SampleOrigin = "real_firmware"
     categories: list[SampleCategory] = Field(default_factory=list)
     optional: bool = False
     expected_extraction_status: str = "extracted"
