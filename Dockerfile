@@ -16,14 +16,16 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 RUN git clone --depth 1 https://github.com/onekey-sec/sasquatch.git /tmp/sasquatch \
     && make -C /tmp/sasquatch/squashfs-tools CFLAGS="-O2 -fcommon" \
     && install -m 0755 /tmp/sasquatch/squashfs-tools/sasquatch /usr/local/bin/sasquatch \
-    || echo "[!] sasquatch build skipped; standard unsquashfs remains available"
+    && /usr/local/bin/sasquatch -version || true
 
 # Stage 2: Hardened, unprivileged runtime image
 FROM python:3.11-slim-bookworm
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
-    DEBIAN_FRONTEND=noninteractive
+    DEBIAN_FRONTEND=noninteractive \
+    HOME=/tmp \
+    TMPDIR=/tmp
 
 # Install core Linux firmware extraction & static binary analysis tools
 RUN apt-get update && apt-get install -y --no-install-recommends \
@@ -46,8 +48,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     liblzo2-2 \
     && rm -rf /var/lib/apt/lists/*
 
-# Copy sasquatch binary if built in stage 1
-COPY --from=tool-builder /usr/local/bin/ /usr/local/bin/
+# Copy sasquatch binary built in stage 1
+COPY --from=tool-builder /usr/local/bin/sasquatch /usr/local/bin/sasquatch
 
 # Create unprivileged analysis user
 RUN useradd --create-home --shell /bin/bash --uid 10001 aicuxora
@@ -57,7 +59,12 @@ WORKDIR /app
 COPY requirements.txt .
 RUN pip install --no-cache-dir --upgrade pip \
     && pip install --no-cache-dir -r requirements.txt \
-    && pip install --no-cache-dir jefferson ubi_reader || true
+    && pip install --no-cache-dir jefferson ubi_reader
+
+# Verify all required extraction utilities are present (fail build loudly if any are missing)
+RUN for tool in binwalk unsquashfs sasquatch jefferson ubireader_extract_files debugfs 7z cpio file strings; do \
+        command -v "$tool" >/dev/null 2>&1 || { echo "MISSING REQUIRED TOOL: $tool" >&2; exit 1; }; \
+    done
 
 COPY . .
 

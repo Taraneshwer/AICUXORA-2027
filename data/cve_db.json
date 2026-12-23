@@ -240,7 +240,12 @@
         "cpe": "cpe:2.3:o:linux:linux_kernel:*:*:*:*:*:*:*:*",
         "min_affected": "5.8.0",
         "max_affected": "5.16.10",
-        "fixed_version": "5.16.11",
+        "affected_branches": [
+          {"min_affected": "5.8.0", "max_affected": "5.10.101"},
+          {"min_affected": "5.11.0", "max_affected": "5.15.24"},
+          {"min_affected": "5.16.0", "max_affected": "5.16.10"}
+        ],
+        "fixed_version": "5.16.11 / 5.15.25 / 5.10.102",
         "severity": "high",
         "cvss": 7.8,
         "title": "Linux kernel Dirty Pipe local privilege escalation",

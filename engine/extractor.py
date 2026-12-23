@@ -56,7 +56,7 @@ class ExtractionLimits:
     """Hard security & resource caps enforced during firmware extraction."""
 
     max_extracted_bytes: int = 1024 * 1024 * 1024  # 1 GiB
-    max_file_size_bytes: int = 256 * 1024 * 1024  # 256 MiB
+    max_file_size_bytes: int = 512 * 1024 * 1024  # 512 MiB (accommodates sparse x86/ARM .img images like IoTGoat)
     max_file_count: int = 50000
     max_recursion_depth: int = 4
     min_free_disk_bytes: int = 100 * 1024 * 1024  # 100 MiB
@@ -557,6 +557,55 @@ def _safe_extract_cpio(archive_path: Path, out_dir: Path, budget: _ExtractionBud
     return extracted_any
 
 
+def _safe_decompress_gzip_stream(
+    src_path: Path,
+    dst_path: Path,
+    budget: _ExtractionBudget,
+) -> bool:
+    """Safely decompress a gzip stream, ignoring trailing vendor metadata (e.g., OpenWrt fwtool trailer)."""
+    import zlib
+
+    written = 0
+    decomp = zlib.decompressobj(16 + zlib.MAX_WBITS)
+    try:
+        with open(src_path, "rb") as src, open(dst_path, "wb") as dst:
+            while True:
+                if budget.check_timeout():
+                    break
+                raw_chunk = src.read(65536)
+                if not raw_chunk:
+                    break
+                out = decomp.decompress(raw_chunk, budget.limits.max_file_size_bytes - written + 1)
+                if out:
+                    written += len(out)
+                    if written > budget.limits.max_file_size_bytes or (
+                        budget.extracted_bytes + written > budget.limits.max_extracted_bytes
+                    ):
+                        budget.limit_hit = "Decompression bomb or max size limit exceeded"
+                        break
+                    dst.write(out)
+                if decomp.eof:
+                    # Stop cleanly at gzip EOF (ignores trailing OpenWrt/vendor signature metadata)
+                    break
+            if not budget.limit_hit:
+                tail = decomp.flush()
+                if tail:
+                    written += len(tail)
+                    if written > budget.limits.max_file_size_bytes or (
+                        budget.extracted_bytes + written > budget.limits.max_extracted_bytes
+                    ):
+                        budget.limit_hit = "Decompression bomb or max size limit exceeded"
+                    else:
+                        dst.write(tail)
+        if budget.limit_hit:
+            dst_path.unlink(missing_ok=True)
+            return False
+        return written > 0
+    except Exception:
+        dst_path.unlink(missing_ok=True)
+        return False
+
+
 def _safe_decompress_stream(
     src_path: Path,
     dst_path: Path,
@@ -564,6 +613,8 @@ def _safe_decompress_stream(
     budget: _ExtractionBudget,
 ) -> bool:
     """Safely decompress gzip/bzip2/xz stream with strict output size limits."""
+    if opener is gzip.open:
+        return _safe_decompress_gzip_stream(src_path, dst_path, budget)
     written = 0
     try:
         with opener(src_path, "rb") as src, open(dst_path, "wb") as dst:
@@ -754,8 +805,11 @@ def detect_architecture(rootfs_path: Path, fallback_arch: str = "unknown") -> st
     candidates: list[Path] = []
     for preferred in ("bin/busybox", "sbin/init", "bin/sh", "usr/bin/dropbear", "usr/sbin/uhttpd"):
         p = rootfs_path / preferred
-        if p.is_file() and not p.is_symlink():
-            candidates.append(p)
+        try:
+            if p.is_file() and not p.is_symlink():
+                candidates.append(p)
+        except OSError:
+            continue
 
     for bin_dir in ("bin", "sbin", "usr/bin", "usr/sbin", "lib", "usr/lib"):
         d = rootfs_path / bin_dir
@@ -765,8 +819,11 @@ def detect_architecture(rootfs_path: Path, fallback_arch: str = "unknown") -> st
             for item in sorted(d.iterdir()):
                 if len(candidates) >= 20:
                     break
-                if item.is_file() and not item.is_symlink() and is_elf_file(item):
-                    candidates.append(item)
+                try:
+                    if item.is_file() and not item.is_symlink() and is_elf_file(item):
+                        candidates.append(item)
+                except OSError:
+                    continue
         except OSError:
             continue
 
@@ -931,7 +988,9 @@ def _extract_recursive(
                 sq_out = out_dir / f"{sq_tool}-root"
                 cmd = [sq_tool, "-no-xattrs", "-d", str(sq_out), str(target_path)] if sq_tool == "unsquashfs" else [sq_tool, "-d", str(sq_out), str(target_path)]
                 rc, _, stderr = run_cmd(cmd, timeout=budget.limits.timeout)
-                if rc == 0 and sq_out.exists() and not _only_unextracted_blobs(sq_out):
+                # Note: unprivileged unsquashfs exits with rc=2 when skipping /dev/* character device nodes
+                # while successfully extracting all regular files.
+                if rc in (0, 2) and sq_out.exists() and not _only_unextracted_blobs(sq_out):
                     tool_used, extracted = sq_tool, True
                     _sanitize_extracted_tree(sq_out, budget)
                     break
@@ -1209,18 +1268,31 @@ def extract(
     budget = _ExtractionBudget(limits=eff_limits)
     extraction_tool, extracted_ok = _extract_recursive(fw_path, out_dir, budget, depth=0, signatures=signatures)
 
-    # Emit security warnings for blocked traversal/links/limits
+    # Emit security warnings for blocked traversal/links vs informational tool diagnostics
     for warn in budget.warnings[:10]:
+        is_sec_block = warn.startswith(("Blocked", "Removed escaping"))
         findings.append(
             Finding(
                 module=ModuleName.EXTRACTOR,
-                type="extraction_security_warning",
-                severity=Severity.MEDIUM if "Blocked" in warn else Severity.INFO,
-                title="Suspicious or unsafe archive entry blocked during extraction",
+                type="extraction_security_warning" if is_sec_block else "extraction_diagnostic",
+                severity=Severity.MEDIUM if is_sec_block else Severity.INFO,
+                title=(
+                    "Suspicious or unsafe archive entry blocked during extraction"
+                    if is_sec_block
+                    else "Firmware extraction tool diagnostic"
+                ),
                 file=fw_path.name,
                 evidence=warn,
-                classification=FindingClassification.SUSPICIOUS_INDICATOR.value,
-                recommendation="Inspect the firmware container for path traversal, symlink escape, or malformed archive structures.",
+                classification=(
+                    FindingClassification.SUSPICIOUS_INDICATOR.value
+                    if is_sec_block
+                    else FindingClassification.INFORMATIONAL.value
+                ),
+                recommendation=(
+                    "Inspect the firmware container for path traversal, symlink escape, or malformed archive structures."
+                    if is_sec_block
+                    else "Run inside Docker or WSL2 with full Linux extraction utilities (sasquatch, jefferson, ubi_reader, unsquashfs, binwalk)."
+                ),
             )
         )
 

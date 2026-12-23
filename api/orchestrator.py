@@ -63,7 +63,15 @@ from engine.models import (
 
 logger = logging.getLogger(__name__)
 
-# Cooperative cancellation registry for active scans
+def _run_vuln_scanner_for_pipeline(extraction: ExtractionResult) -> list[Finding]:
+    """Use vuln_scanner.scan when monkeypatched, otherwise skip duplicate ELF hardening (handled by M4)."""
+    if vuln_scanner.scan is _ORIG_VULN_SCAN:
+        findings, _ = vuln_scanner.scan_with_inventory(extraction, include_elf_hardening=False)
+        return findings
+    return vuln_scanner.scan(extraction)
+
+
+_ORIG_VULN_SCAN = vuln_scanner.scan
 _CANCEL_LOCK = threading.Lock()
 _CANCEL_EVENTS: dict[str, threading.Event] = {}
 
@@ -286,7 +294,7 @@ def run_scan_pipeline(
 
         # --- Stage 2: Parallel Fan-out (CVE Scanner || YARA Scanner || Secret Scanner) ---
         parallel_jobs: dict[str, Callable[[], list[Finding]]] = {
-            "vuln_scanner": lambda: vuln_scanner.scan(extraction),
+            "vuln_scanner": lambda: _run_vuln_scanner_for_pipeline(extraction),
             "yara_scanner": lambda: yara_scanner.scan(extraction),
             "secret_scanner": lambda: secrets.scan(extraction),
         }

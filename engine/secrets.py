@@ -274,7 +274,11 @@ def _inspect_x509_cert(rel_path: str, content_bytes: bytes) -> list[Finding]:
             )
 
         sig_algo = getattr(cert.signature_hash_algorithm, "name", "") if cert.signature_hash_algorithm else ""
-        if sig_algo.lower() in ("md5", "sha1"):
+        is_ca_bundle = Path(rel_path).name.lower() in ("ca-certificates.crt", "ca-bundle.crt", "ca-bundle.trust.crt")
+        is_self_signed_ca = is_ca_bundle or (
+            rel_path.startswith("/etc/ssl/certs/") and cert.issuer == cert.subject
+        )
+        if sig_algo.lower() in ("md5", "sha1") and not is_self_signed_ca:
             findings.append(
                 Finding(
                     module=ModuleName.SECRET_SCANNER,
@@ -318,6 +322,12 @@ def _check_binary_keystores(rel_path: str, abs_path: Path) -> Optional[Finding]:
         )
 
     if fname.startswith("dropbear_") and fname.endswith("_host_key"):
+        try:
+            if abs_path.stat().st_size == 0:
+                # 0-byte placeholder file shipped in stock OpenWrt (keys generated on first boot)
+                return None
+        except OSError:
+            return None
         return Finding(
             module=ModuleName.SECRET_SCANNER,
             type="embedded_ssh_host_key",

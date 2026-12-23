@@ -147,9 +147,21 @@ def _normalize_version(raw: str) -> Optional[Version]:
         return None
 
 
-def _is_version_affected(detected: str, min_affected: Optional[str], max_affected: Optional[str]) -> bool:
+def _is_version_affected(
+    detected: str,
+    min_affected: Optional[str],
+    max_affected: Optional[str],
+    affected_branches: Optional[list[dict[str, str]]] = None,
+) -> bool:
     v_det = _normalize_version(detected)
     if v_det is None:
+        return False
+    if affected_branches:
+        for branch in affected_branches:
+            b_min = _normalize_version(branch["min_affected"]) if branch.get("min_affected") else None
+            b_max = _normalize_version(branch["max_affected"]) if branch.get("max_affected") else None
+            if (b_min is None or v_det >= b_min) and (b_max is None or v_det <= b_max):
+                return True
         return False
     if min_affected:
         v_min = _normalize_version(min_affected)
@@ -223,7 +235,7 @@ def _parse_deb_or_opkg_status(rootfs: Path, rel_path: str, default_arch: str) ->
 def _parse_os_release(rootfs: Path, default_arch: str) -> list[ComponentInfo]:
     """Extract OS/firmware distribution info from /etc/os-release or /etc/openwrt_release."""
     components: list[ComponentInfo] = []
-    for rel_path in ("/etc/os-release", "/etc/openwrt_release"):
+    for rel_path in ("/etc/os-release", "/usr/lib/os-release", "/etc/openwrt_release"):
         fpath = safe_resolve_in_rootfs(rootfs, rel_path)
         if not fpath or not fpath.is_file():
             continue
@@ -478,7 +490,12 @@ def scan_with_inventory(
         )
 
         for entry in entries:
-            if not _is_version_affected(comp.version, entry.get("min_affected"), entry.get("max_affected")):
+            if not _is_version_affected(
+                comp.version,
+                entry.get("min_affected"),
+                entry.get("max_affected"),
+                entry.get("affected_branches"),
+            ):
                 continue
             cve_id = entry["cve"]
             key = (comp.name, cve_id)

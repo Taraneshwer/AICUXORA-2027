@@ -192,3 +192,61 @@ def test_validation_separates_synthetic_from_real_firmware_and_marks_skipped_nul
     assert len(skipped) >= 1
     for item in skipped:
         assert item["metrics"] is None
+
+
+def test_clean_openwrt_false_positive_regressions(tmp_path: Path) -> None:
+    """Regressions uncovered by real Clean OpenWrt 23.05.5 MIPS & x86_64 benchmarking."""
+    from engine import secrets as sec_mod
+    from engine import vuln_scanner, yara_scanner
+    from engine.binary_analyzer.strings_analyzer import _FORMAT_CMD_RE
+
+    rootfs = tmp_path / "rootfs"
+    (rootfs / "etc" / "dropbear").mkdir(parents=True)
+    (rootfs / "lib" / "modules" / "5.15.167").mkdir(parents=True)
+    (rootfs / "usr" / "lib" / "opkg").mkdir(parents=True)
+    (rootfs / "sbin").mkdir(parents=True)
+    (rootfs / "bin").mkdir(parents=True)
+
+    # 1. 0-byte Dropbear host key placeholder (stock OpenWrt) must NOT be flagged
+    (rootfs / "etc" / "dropbear" / "dropbear_rsa_host_key").write_bytes(b"")
+    # 2. Patched LTS kernel 5.15.167 must NOT falsely trigger Dirty Pipe CVE-2022-0847
+    (rootfs / "usr" / "lib" / "opkg" / "status").write_text(
+        "Package: kernel\nVersion: 5.15.167-1-abc\nArchitecture: mips_24kc\n\n",
+        encoding="utf-8",
+    )
+    # 3. Kernel .ko (ET_REL, e_type=1) module must NOT trigger userland missing_binary_hardening
+    ko_elf = _make_minimal_elf(8, elf_class=1, little_endian=False, e_type=1)
+    (rootfs / "lib" / "modules" / "5.15.167" / "xt_nat.ko").write_bytes(ko_elf)
+    # 4. Standard `chown root:root` script must NOT trigger YARA-CRED-001
+    (rootfs / "sbin" / "urandom_seed").write_text("#!/bin/sh\nchown root:root /etc/urandom.seed\n", encoding="utf-8")
+    # 5. ELF library containing PEM parser constants & CLI flag strings must NOT trigger YARA-KEY-001 / CRYPTO-002
+    fake_lib = _make_minimal_elf(62, elf_class=2, little_endian=True) + (
+        b"\x00-----BEGIN RSA PRIVATE KEY-----\x00-----END RSA PRIVATE KEY-----\x00--no-check-certificate\x00"
+    )
+    (rootfs / "usr" / "lib" / "libmbedcrypto.so.2.28.9").write_bytes(fake_lib)
+
+    extraction = extractor.extract(str(rootfs), str(tmp_path / "ext"))
+
+    # Verify zero false positives across secrets, CVE, YARA, and kernel-module hardening
+    assert sec_mod.scan(extraction) == []
+    cve_findings = vuln_scanner.scan(extraction)
+    assert not any(f.cve == "CVE-2022-0847" for f in cve_findings)
+    yara_findings = yara_scanner.scan(extraction)
+    assert yara_findings == [], f"Unexpected YARA FPs: {[(f.file, f.title) for f in yara_findings]}"
+    bin_findings = binary_analyzer.scan(extraction)
+    assert not any(f.file.endswith(".ko") and f.type == "missing_binary_hardening" for f in bin_findings)
+
+    # Verify vulnerable Dirty Pipe branch version (5.15.20) STILL matches accurately
+    assert vuln_scanner._is_version_affected(
+        "5.15.20", "5.8.0", "5.16.10",
+        [{"min_affected": "5.8.0", "max_affected": "5.10.101"}, {"min_affected": "5.11.0", "max_affected": "5.15.24"}],
+    ) is True
+    assert vuln_scanner._is_version_affected(
+        "5.15.167", "5.8.0", "5.16.10",
+        [{"min_affected": "5.8.0", "max_affected": "5.10.101"}, {"min_affected": "5.11.0", "max_affected": "5.15.24"}],
+    ) is False
+
+    # Verify diagnostic log strings do NOT trigger shell_command_format_string
+    assert _FORMAT_CMD_RE.search("%s: Failed to download %s, wget returned %d.") is None
+    assert _FORMAT_CMD_RE.search("can't initialize iptables table `%s': %s") is None
+    assert _FORMAT_CMD_RE.search("/bin/sh -c %s") is not None

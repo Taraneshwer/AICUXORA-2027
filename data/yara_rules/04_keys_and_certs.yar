@@ -5,8 +5,8 @@ rule Firmware_Embedded_Private_Key_Block
         category = "private_keys_and_certificates"
         severity = "critical"
         confidence = "0.95"
-        version = "1.0.0"
-        description = "Detects complete PEM-encoded private key blocks (header + footer) embedded in firmware files."
+        version = "1.1.0"
+        description = "Detects complete PEM-encoded private key blocks (header + footer) embedded in non-ELF firmware files."
         recommendation = "Remove static private keys from firmware images; generate device-unique keys during provisioning or store in hardware secure element."
     strings:
         $h_rsa = "-----BEGIN RSA PRIVATE KEY-----" ascii
@@ -18,7 +18,9 @@ rule Firmware_Embedded_Private_Key_Block
         $h_ssh = "-----BEGIN OPENSSH PRIVATE KEY-----" ascii
         $e_ssh = "-----END OPENSSH PRIVATE KEY-----" ascii
     condition:
-        ($h_rsa and $e_rsa) or ($h_ec and $e_ec) or ($h_pk8 and $e_pk8) or ($h_ssh and $e_ssh)
+        not (uint32(0) == 0x464c457f) and (
+            ($h_rsa and $e_rsa) or ($h_ec and $e_ec) or ($h_pk8 and $e_pk8) or ($h_ssh and $e_ssh)
+        )
 }
 
 rule Firmware_PKCS12_Or_JKS_Keystore
