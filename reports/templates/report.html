@@ -316,7 +316,13 @@
     {% endif %}
 
     {% if binary_analysis and binary_analysis.binaries %}
-    <h2>ELF Binary Hardening Summary ({{ binary_analysis.binaries | length }} analyzed)</h2>
+    {% set bin_agg = binary_analysis.aggregate or {} %}
+    <h2>ELF Binary Hardening Summary ({{ bin_agg.total_elf_binaries_analyzed or (binary_analysis.binaries | length) }} / {{ bin_agg.unique_elf_binaries_found or (binary_analysis.binaries | length) }} unique binaries analyzed{% if bin_agg.coverage_pct is defined %} &bull; {{ bin_agg.coverage_pct }}% coverage{% endif %})</h2>
+    {% if bin_agg.truncated %}
+    <div class="status-banner banner-partial">
+      <strong>ELF Analysis Coverage Limit:</strong> {{ bin_agg.truncation_reason }}. Skipped {{ bin_agg.skipped_count }} lower-priority binary/binaries.
+    </div>
+    {% endif %}
     <table class="data-table">
       <thead>
         <tr>
@@ -330,7 +336,7 @@
         </tr>
       </thead>
       <tbody>
-        {% for b in binary_analysis.binaries[:25] %}
+        {% for b in binary_analysis.binaries[:100] %}
         <tr>
           <td><code>{{ b.file }}</code></td>
           <td>{{ b.arch }} ({{ b.elf_class }})</td>

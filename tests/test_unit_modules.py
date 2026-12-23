@@ -189,6 +189,44 @@ def test_multi_arch_elf_parsing_and_hardening(tmp_path: Path) -> None:
     assert any(f.type == "missing_binary_hardening" for f in findings)
 
 
+def test_scalable_elf_analysis_exceeds_50_binaries_and_reports_coverage(tmp_path: Path) -> None:
+    """Regression: ELF analysis must analyze >50 binaries, prioritize daemons, and report truncation transparently."""
+    rootfs = tmp_path / "rootfs"
+    (rootfs / "etc").mkdir(parents=True)
+    (rootfs / "usr" / "sbin").mkdir(parents=True)
+    (rootfs / "usr" / "bin").mkdir(parents=True)
+    (rootfs / "etc" / "passwd").write_text("root:x:0:0:root:/root:/bin/sh\n", encoding="utf-8")
+
+    # Create 65 distinct ARM and MIPS ELF binaries (each uniquely padded so SHA-256 differs)
+    for i in range(60):
+        mach = 40 if i % 2 == 0 else 8
+        blob = _make_minimal_elf(mach, elf_class=1, little_endian=True) + f"unique_bin_{i:03d}".encode()
+        (rootfs / "usr" / "bin" / f"app_{i:03d}").write_bytes(blob)
+
+    # Late-alphabet critical daemons that the old alphabetical 50-binary cap would skip!
+    for daemon in ("uhttpd", "telnetd", "sshd", "miniupnpd", "pppd"):
+        blob = _make_minimal_elf(8, elf_class=1, little_endian=False) + f"daemon_{daemon}".encode()
+        (rootfs / "usr" / "sbin" / daemon).write_bytes(blob)
+
+    extraction = extractor.extract(str(rootfs), str(tmp_path / "ext"))
+
+    # Default cap (500) analyzes ALL 65 unique binaries with 100% coverage
+    _, reports_all, agg_all = binary_analyzer.analyze_firmware_binaries(extraction)
+    assert agg_all["unique_elf_binaries_found"] == 65
+    assert agg_all["total_elf_binaries_analyzed"] == 65
+    assert agg_all["coverage_pct"] == 100.0
+    assert agg_all["truncated"] is False
+
+    # Tight cap (20) must prioritize critical daemons first AND emit an explicit coverage notice (never silent!)
+    f_cap, reports_cap, agg_cap = binary_analyzer.analyze_firmware_binaries(extraction, max_binaries=20)
+    analyzed_files = {r["file"] for r in reports_cap}
+    assert "/usr/sbin/uhttpd" in analyzed_files
+    assert "/usr/sbin/telnetd" in analyzed_files
+    assert agg_cap["truncated"] is True
+    assert agg_cap["skipped_count"] == 45
+    assert any(f.type == "binary_analysis_coverage_limit" for f in f_cap)
+
+
 def test_function_analyzer_context_differentiation() -> None:
     from engine.binary_analyzer.elf_parser import ELFAnalysis
     from engine.binary_analyzer.function_analyzer import analyze_functions

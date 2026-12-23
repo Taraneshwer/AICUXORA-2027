@@ -515,7 +515,7 @@ def _is_suspicious_public_ip(ip_str: str) -> bool:
     return True
 
 
-def _audit_suspicious_binaries(rootfs: Path, backdoor_strings: list[dict], max_binaries: int = 40) -> list[Finding]:
+def _audit_suspicious_binaries(rootfs: Path, backdoor_strings: list[dict], max_binaries: int = 200) -> list[Finding]:
     """Inspect binaries for backdoor markers and context-aware hardcoded external IP addresses."""
     findings: list[Finding] = []
     compiled = [

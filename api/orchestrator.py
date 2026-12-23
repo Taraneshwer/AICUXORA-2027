@@ -26,8 +26,11 @@ from typing import Any, Callable, Optional
 
 from api.config import (
     CLEANUP_EXTRACTS_AFTER_SCAN,
+    ELF_ANALYSIS_TIME_BUDGET_S,
     EXTRACTION_TIMEOUT,
     EXTRACTS_DIR,
+    MAX_DEEP_ELF_BINARIES,
+    MAX_ELF_BINARIES,
     MAX_EXTRACTED_BYTES,
     MAX_EXTRACTED_FILES,
     MAX_RECURSION_DEPTH,
@@ -342,7 +345,12 @@ def run_scan_pipeline(
         db.update_scan(scan_id, progress=progress)
         _, bin_res, bin_ms, bin_err = _run_module_safely(
             "binary_analyzer",
-            lambda: binary_analyzer.analyze_firmware_binaries(extraction),
+            lambda: binary_analyzer.analyze_firmware_binaries(
+                extraction,
+                max_binaries=MAX_ELF_BINARIES,
+                max_deep_binaries=MAX_DEEP_ELF_BINARIES,
+                time_budget_s=float(ELF_ANALYSIS_TIME_BUDGET_S),
+            ),
         )
         binary_reports: list[dict[str, Any]] = []
         binary_aggregate: dict[str, Any] = {}
@@ -380,7 +388,11 @@ def run_scan_pipeline(
                     findings_count=len(validated_bin),
                     details={
                         "elf_found": binary_aggregate.get("total_elf_binaries_found", 0),
+                        "unique_elf_found": binary_aggregate.get("unique_elf_binaries_found", 0),
                         "elf_analyzed": binary_aggregate.get("total_elf_binaries_analyzed", 0),
+                        "deep_analyzed": binary_aggregate.get("deep_analyzed_count", 0),
+                        "coverage_pct": binary_aggregate.get("coverage_pct", 100.0),
+                        "truncated": binary_aggregate.get("truncated", False),
                     },
                 )
             )
