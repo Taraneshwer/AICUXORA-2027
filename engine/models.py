@@ -1,13 +1,14 @@
-"""Shared Pydantic data contracts for the Firmware Analyser.
+"""Shared Pydantic v2 data contracts for AICUXORA 2027 Firmware Security Analyser.
 
-ALL analysis modules (M1-M4), the backend orchestrator (M5), and the frontend (M6)
-rely on these models. Do not change field names or severity enums without team sign-off.
+All analysis modules, the backend orchestrator, API, and frontend rely on these
+models. Backward-compatible optional fields have defaults so existing callers
+and the React dashboard continue to work seamlessly.
 """
 
 from __future__ import annotations
 
 from enum import Enum
-from typing import Literal, Optional
+from typing import Any, Literal, Optional
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
@@ -25,6 +26,10 @@ class ModuleName(str, Enum):
     VULN_SCANNER = "vuln_scanner"
     BACKDOOR_DETECTOR = "backdoor_detector"
     SECRET_SCANNER = "secret_scanner"
+    YARA_SCANNER = "yara_scanner"
+    BINARY_ANALYZER = "binary_analyzer"
+    ML_TRIAGE = "ml_triage"
+    SBOM_GENERATOR = "sbom_generator"
 
 
 class ScanStatus(str, Enum):
@@ -33,7 +38,25 @@ class ScanStatus(str, Enum):
     SCANNING = "scanning"
     SCORING = "scoring"
     COMPLETED = "completed"
+    PARTIAL = "partial"
     FAILED = "failed"
+    CANCELLED = "cancelled"
+
+
+class ExtractionStatus(str, Enum):
+    QUEUED = "queued"
+    EXTRACTING = "extracting"
+    EXTRACTED = "extracted"
+    PARTIAL = "partial"
+    FAILED = "failed"
+
+
+class FindingClassification(str, Enum):
+    CONFIRMED_VULNERABILITY = "confirmed_vulnerability"
+    SECURITY_WEAKNESS = "security_weakness"
+    SUSPICIOUS_INDICATOR = "suspicious_indicator"
+    REQUIRES_VERIFICATION = "requires_verification"
+    INFORMATIONAL = "informational"
 
 
 class Finding(BaseModel):
@@ -51,6 +74,20 @@ class Finding(BaseModel):
     cvss: Optional[float] = Field(default=None, ge=0.0, le=10.0, description="Optional CVSS v3 score")
     recommendation: str = Field(..., min_length=1, description="Actionable remediation advice")
 
+    # Extended metadata fields (backward-compatible defaults)
+    confidence: float = Field(default=0.8, ge=0.0, le=1.0, description="Detection confidence (0.0-1.0)")
+    category: Optional[str] = Field(default=None, description="Logical finding category")
+    classification: Optional[str] = Field(
+        default=None,
+        description="confirmed_vulnerability|security_weakness|suspicious_indicator|requires_verification|informational",
+    )
+    needs_verification: bool = Field(
+        default=False,
+        description="True when vendor backports or contextual evidence require manual verification",
+    )
+    cwe: Optional[str] = Field(default=None, description="Optional CWE identifier")
+    metadata: dict[str, Any] = Field(default_factory=dict, description="Structured module-specific metadata")
+
     @field_validator("evidence")
     @classmethod
     def truncate_evidence(cls, value: str) -> str:
@@ -65,8 +102,27 @@ class Finding(BaseModel):
         return value.replace("\\", "/")
 
 
+class ComponentInfo(BaseModel):
+    """Fingerprinted software component discovered inside firmware."""
+
+    name: str
+    version: Optional[str] = None
+    component_type: str = "application"  # application | library | operating-system | firmware
+    architecture: str = "unknown"
+    source_file: str
+    detection_method: str = "string_pattern"
+    confidence: float = Field(default=0.75, ge=0.0, le=1.0)
+    cpe: Optional[str] = None
+    purl: Optional[str] = None
+    license: Optional[str] = None
+    package_release: Optional[str] = None
+    cves: list[str] = Field(default_factory=list)
+
+
 class ExtractionResult(BaseModel):
-    """Output contract of M1 (extractor.py) passed to M2, M3, M4, and M5."""
+    """Output contract of M1 (extractor.py) passed to downstream analyzers and orchestrator."""
+
+    model_config = ConfigDict(use_enum_values=True)
 
     firmware_path: str
     extract_dir: str
@@ -79,9 +135,34 @@ class ExtractionResult(BaseModel):
     extraction_tool: str = "none"
     findings: list[Finding] = Field(default_factory=list)
 
+    # Extended extraction metadata (backward-compatible defaults)
+    status: ExtractionStatus = Field(default=ExtractionStatus.EXTRACTED)
+    status_reason: Optional[str] = None
+    firmware_format: str = "unknown"
+    signatures: list[dict[str, Any]] = Field(default_factory=list)
+    bootloader: Optional[str] = None
+    kernel_info: Optional[dict[str, Any]] = None
+    entropy_sections: list[dict[str, Any]] = Field(default_factory=list)
+    total_extracted_bytes: int = 0
+    extraction_duration_s: float = 0.0
+    sha256: Optional[str] = None
+    warnings: list[str] = Field(default_factory=list)
+    file_permissions: dict[str, int] = Field(default_factory=dict)
+
+
+class ModuleExecutionRecord(BaseModel):
+    """Tracks execution status, timing, and diagnostics for a single pipeline module."""
+
+    module: str
+    status: Literal["pending", "running", "done", "skipped", "error"] = "pending"
+    duration_ms: float = 0.0
+    findings_count: int = 0
+    error: Optional[str] = None
+    details: dict[str, Any] = Field(default_factory=dict)
+
 
 class RiskSummary(BaseModel):
-    """Output contract of M4 (scoring.py) consumed by M5 API/Reports and M6 UI."""
+    """Output contract of M9 (scoring.py) consumed by API, Reports, and UI."""
 
     score: int = Field(..., ge=0, le=100)
     rating: Literal["Critical", "High", "Medium", "Low"]
@@ -97,3 +178,11 @@ class RiskSummary(BaseModel):
     )
     module_counts: dict[str, int] = Field(default_factory=dict)
     top_risks: list[str] = Field(default_factory=list)
+
+    # Extended explainable scoring outputs (backward-compatible defaults)
+    module_contributions: dict[str, float] = Field(default_factory=dict)
+    category_counts: dict[str, int] = Field(default_factory=dict)
+    explanation: list[str] = Field(default_factory=list)
+    prioritized_remediation: list[dict[str, Any]] = Field(default_factory=list)
+    deduplicated_count: int = 0
+    scoring_version: str = "2.0"

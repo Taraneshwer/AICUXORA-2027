@@ -1,0 +1,71 @@
+{
+  "version": "1.0.0",
+  "description": "AICUXORA 2027 Ground-Truth Validation Manifest. Clean OpenWrt images are NOT assumed to have zero vulnerabilities; only explicitly labelled expectations and forbidden false-positive rules are scored.",
+  "samples": [
+    {
+      "id": "mock_rootfs_seeded",
+      "name": "Synthetic Seeded Vulnerable RootFS (IoTGoat-style)",
+      "path": "tests/fixtures/mock_rootfs",
+      "categories": ["vulnerable", "custom_seeded"],
+      "optional": false,
+      "expected_extraction_status": "extracted",
+      "expected_findings": [
+        {"label": "BusyBox CVE-2021-42380", "cve": "CVE-2021-42380"},
+        {"label": "OpenSSL CVE-2018-0732", "cve": "CVE-2018-0732"},
+        {"label": "dnsmasq CVE-2020-25684", "cve": "CVE-2020-25684"},
+        {"label": "UID 0 Backdoor Account", "module": "backdoor_detector", "type": "extra_uid_zero"},
+        {"label": "Empty Shadow Password", "module": "backdoor_detector", "type": "empty_password"},
+        {"label": "Telnet Enabled", "module": "backdoor_detector", "file_contains": "/etc/init.d/telnet"},
+        {"label": "Embedded PEM Private Key", "type": "private_key", "file_contains": "device.key"},
+        {"label": "Hardcoded AWS Access Key", "module": "secret_scanner", "type": "cloud_credential"}
+      ],
+      "forbidden_findings": [
+        {"label": "No false positive on /usr/bin/README", "file_contains": "/usr/bin/README"}
+      ],
+      "notes": "Included in repository for deterministic offline regression & validation."
+    },
+    {
+      "id": "iotgoat_x86_sample",
+      "name": "OWASP IoTGoat (x86)",
+      "path": "samples/IoTGoat-x86.img",
+      "categories": ["vulnerable"],
+      "optional": true,
+      "expected_extraction_status": "extracted",
+      "expected_arch": "x86",
+      "expected_findings": [
+        {"label": "UID 0 Backdoor Account", "type": "extra_uid_zero"},
+        {"label": "Hardcoded or Weak Root Credential", "file_contains": "/etc/shadow"}
+      ],
+      "forbidden_findings": [],
+      "notes": "Optional external benchmark image; place under samples/IoTGoat-x86.img."
+    },
+    {
+      "id": "dvrf_mips_sample",
+      "name": "DVRF (Damn Vulnerable Router Firmware - MIPS)",
+      "path": "samples/DVRF_v03.bin",
+      "categories": ["vulnerable", "mips"],
+      "optional": true,
+      "expected_extraction_status": "extracted",
+      "expected_arch": "MIPSEL",
+      "expected_findings": [
+        {"label": "BusyBox CVE Match", "module": "vuln_scanner", "title_contains": "BusyBox"}
+      ],
+      "forbidden_findings": [],
+      "notes": "Optional external MIPS benchmark firmware; place under samples/DVRF_v03.bin."
+    },
+    {
+      "id": "openwrt_control_sample",
+      "name": "Stock OpenWrt Control Image",
+      "path": "samples/openwrt-control.bin",
+      "categories": ["clean"],
+      "optional": true,
+      "expected_extraction_status": "extracted",
+      "expected_findings": [],
+      "forbidden_findings": [
+        {"label": "No vendor xmhdipc backdoor in stock OpenWrt", "title_contains": "xmhdipc"},
+        {"label": "No extra UID 0 account in stock OpenWrt", "type": "extra_uid_zero"}
+      ],
+      "notes": "Stock OpenWrt may still carry upstream CVEs depending on release date; only backdoor false-positives are forbidden."
+    }
+  ]
+}

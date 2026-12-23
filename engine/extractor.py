@@ -1,33 +1,618 @@
-"""M1: Firmware Extraction Engine.
+"""M1: Advanced Firmware Extraction Engine.
 
-Unpacks firmware images using unblob (primary) or binwalk (fallback), locates the
-root filesystem, identifies CPU architecture, computes Shannon entropy, and lists files.
+Identifies firmware formats and embedded signatures, detects bootloaders and kernels,
+safely unpacks nested archives and embedded filesystems with strict security limits
+(path traversal, symlink/hardlink safety, archive-bomb protection, recursion depth,
+disk-space monitoring, and timeouts), locates rootfs, detects architecture, and
+produces structured extraction status and entropy analysis.
 """
 
 from __future__ import annotations
 
+import bz2
+import gzip
+import lzma
 import os
+import re
+import shutil
+import stat
+import struct
 import tarfile
+import time
 import zipfile
+from dataclasses import dataclass
 from pathlib import Path
-from typing import Optional
+from typing import Any, Optional
 
-from engine.models import ExtractionResult, Finding, ModuleName, Severity
+from engine.models import (
+    ExtractionResult,
+    ExtractionStatus,
+    Finding,
+    FindingClassification,
+    ModuleName,
+    Severity,
+)
 from engine.utils import (
+    block_entropy_profile,
+    check_disk_space,
     command_exists,
     detect_elf_arch,
-    file_entropy,
     is_elf_file,
     iter_rootfs_files,
     run_cmd,
+    sha256_file,
+    to_rootfs_relpath,
+    validate_path_within,
 )
 
 HIGH_ENTROPY_THRESHOLD = 7.5
+MAX_SCAN_SIGNATURES_BYTES = 16 * 1024 * 1024
+
+
+@dataclass
+class ExtractionLimits:
+    """Hard security & resource caps enforced during firmware extraction."""
+
+    max_extracted_bytes: int = 1024 * 1024 * 1024  # 1 GiB
+    max_file_size_bytes: int = 256 * 1024 * 1024  # 256 MiB
+    max_file_count: int = 50000
+    max_recursion_depth: int = 4
+    min_free_disk_bytes: int = 100 * 1024 * 1024  # 100 MiB
+    max_compression_ratio: float = 100.0
+    timeout: int = 120
+
+
+@dataclass
+class _ExtractionBudget:
+    limits: ExtractionLimits
+    extracted_bytes: int = 0
+    extracted_files: int = 0
+    limit_hit: Optional[str] = None
+    warnings: list[str] = None  # type: ignore[assignment]
+    file_permissions: dict[str, int] = None  # type: ignore[assignment]
+    start_time: float = 0.0
+
+    def __post_init__(self) -> None:
+        if self.warnings is None:
+            self.warnings = []
+        if self.file_permissions is None:
+            self.file_permissions = {}
+        if self.start_time == 0.0:
+            self.start_time = time.monotonic()
+
+    def check_timeout(self) -> bool:
+        if time.monotonic() - self.start_time > self.limits.timeout:
+            self.limit_hit = f"Extraction timed out after {self.limits.timeout}s"
+            return True
+        return False
+
+    def reserve_file(self, size: int) -> bool:
+        if self.extracted_files >= self.limits.max_file_count:
+            self.limit_hit = f"Maximum file count limit ({self.limits.max_file_count}) reached"
+            return False
+        if size > self.limits.max_file_size_bytes:
+            self.warnings.append(
+                f"Skipped oversized file ({size} bytes > {self.limits.max_file_size_bytes} bytes limit)"
+            )
+            return False
+        if self.extracted_bytes + size > self.limits.max_extracted_bytes:
+            self.limit_hit = f"Maximum extracted size limit ({self.limits.max_extracted_bytes} bytes) reached"
+            return False
+        return True
+
+    def record_file(self, size: int) -> None:
+        self.extracted_files += 1
+        self.extracted_bytes += max(0, size)
+
+
+# Known embedded firmware signatures: (name, magic_bytes, category)
+_SIGNATURES: list[tuple[str, bytes, str]] = [
+    ("SquashFS (LE)", b"hsqs", "filesystem"),
+    ("SquashFS (BE)", b"sqsh", "filesystem"),
+    ("SquashFS (LZMA/Non-std)", b"shsq", "filesystem"),
+    ("SquashFS (qshs)", b"qshs", "filesystem"),
+    ("CramFS (LE)", b"\x45\x3d\xcd\x28", "filesystem"),
+    ("CramFS (BE)", b"\x28\xcd\x3d\x45", "filesystem"),
+    ("UBI Erase Counter Header", b"UBI#", "filesystem"),
+    ("UBIFS Superblock", b"\x31\x18\x10\x06", "filesystem"),
+    ("JFFS2 Node (LE)", b"\x85\x19\x01\xe0", "filesystem"),
+    ("JFFS2 Node (BE)", b"\x19\x85\xe0\x01", "filesystem"),
+    ("U-Boot Legacy uImage", b"\x27\x05\x19\x56", "kernel_or_bootloader"),
+    ("Flattened Device Tree (FDT/FIT)", b"\xd0\x0d\xfe\xed", "bootloader_or_dtb"),
+    ("GZIP Archive", b"\x1f\x8b\x08", "archive"),
+    ("XZ Archive", b"\xfd\x37\x7a\x58\x5a\x00", "archive"),
+    ("BZIP2 Archive", b"BZh", "archive"),
+    ("ZIP Archive", b"PK\x03\x04", "archive"),
+    ("CPIO (newc)", b"070701", "archive"),
+    ("CPIO (crc)", b"070702", "archive"),
+    ("ELF Binary", b"\x7fELF", "binary"),
+]
+
+_BOOTLOADER_PATTERNS: list[tuple[str, re.Pattern[bytes]]] = [
+    ("U-Boot", re.compile(rb"U-Boot\s+(\d{4}\.\d{2}[^\x00\r\n]{0,40})")),
+    ("RedBoot", re.compile(rb"RedBoot(?:\(tm\))?[^\x00\r\n]{0,40}")),
+    ("Broadcom CFE", re.compile(rb"CFE version\s+[^\x00\r\n]{0,40}")),
+    ("Barebox", re.compile(rb"barebox\s+\d{4}\.\d{2}[^\x00\r\n]{0,40}")),
+    ("GRUB", re.compile(rb"GNU GRUB\s+version\s+[^\x00\r\n]{0,40}")),
+]
+
+_KERNEL_BANNER_RE = re.compile(rb"Linux version (\d+\.\d+\.\d+[^\x00\r\n]{0,80})")
+
+
+def identify_firmware_format(firmware_path: Path) -> str:
+    """Identify the primary container/filesystem format from file header magic bytes."""
+    if firmware_path.is_dir():
+        return "directory"
+    try:
+        with open(firmware_path, "rb") as handle:
+            head = handle.read(2048)
+    except OSError:
+        return "unknown"
+
+    if len(head) < 4:
+        return "raw_binary"
+
+    # Check exact header signatures first
+    if head[:4] in (b"hsqs", b"sqsh", b"shsq", b"qshs"):
+        return "squashfs"
+    if head[:4] == b"UBI#" or head[:4] == b"\x31\x18\x10\x06":
+        return "ubifs"
+    if head[:2] in (b"\x85\x19", b"\x19\x85"):
+        return "jffs2"
+    if head[:4] in (b"\x45\x3d\xcd\x28", b"\x28\xcd\x3d\x45"):
+        return "cramfs"
+    if len(head) >= 1082 and head[1080:1082] == b"\x53\xef":
+        return "ext_fs"
+    if head[:4] == b"PK\x03\x04":
+        return "zip"
+    if head[:3] == b"\x1f\x8b\x08":
+        return "gzip"
+    if head[:6] == b"\xfd\x37\x7a\x58\x5a\x00":
+        return "xz"
+    if head[:3] == b"BZh":
+        return "bzip2"
+    if head[:6] in (b"070701", b"070702", b"070707"):
+        return "cpio"
+    if len(head) >= 265 and head[257:262] == b"ustar":
+        return "tar"
+    if head[:4] == b"\x27\x05\x19\x56":
+        return "uimage"
+    if head[:4] == b"\xd0\x0d\xfe\xed":
+        return "fit_fdt"
+    if head[:4] == b"\x7fELF":
+        return "elf"
+
+    suffix = firmware_path.suffix.lower()
+    if suffix in (".tar", ".tgz", ".tbz2", ".txz"):
+        return "tar"
+    if suffix in (".bin", ".img", ".trx", ".chk", ".fw", ".rom"):
+        return f"raw_firmware ({suffix.lstrip('.')})"
+    return "raw_binary"
+
+
+def scan_firmware_signatures(firmware_path: Path) -> tuple[list[dict[str, Any]], Optional[str], Optional[dict[str, Any]]]:
+    """Scan firmware image for embedded headers, bootloaders, and Linux kernel metadata."""
+    if not firmware_path.is_file():
+        return [], None, None
+
+    try:
+        with open(firmware_path, "rb") as handle:
+            data = handle.read(MAX_SCAN_SIGNATURES_BYTES)
+    except OSError:
+        return [], None, None
+
+    signatures: list[dict[str, Any]] = []
+    seen_sig_types: dict[str, int] = {}
+
+    for sig_name, magic, category in _SIGNATURES:
+        pos = 0
+        hits_for_sig = 0
+        while hits_for_sig < 3:
+            idx = data.find(magic, pos)
+            if idx == -1:
+                break
+            # Filter noisy 3-byte matches (BZh, GZIP) unless plausible
+            if sig_name == "BZIP2 Archive" and (idx + 3 >= len(data) or data[idx + 3 : idx + 4] not in b"123456789"):
+                pos = idx + 1
+                continue
+            signatures.append(
+                {
+                    "offset": idx,
+                    "offset_hex": hex(idx),
+                    "type": sig_name,
+                    "category": category,
+                }
+            )
+            seen_sig_types[sig_name] = seen_sig_types.get(sig_name, 0) + 1
+            hits_for_sig += 1
+            pos = idx + max(len(magic), 512)
+
+    # Check EXT2/3/4 superblock magic at offset 1080
+    if len(data) >= 1082 and data[1080:1082] == b"\x53\xef":
+        signatures.append(
+            {
+                "offset": 1080,
+                "offset_hex": hex(1080),
+                "type": "EXT2/3/4 Filesystem Superblock",
+                "category": "filesystem",
+            }
+        )
+
+    signatures.sort(key=lambda s: s["offset"])
+
+    # Bootloader identification
+    bootloader: Optional[str] = None
+    for bl_name, pattern in _BOOTLOADER_PATTERNS:
+        m = pattern.search(data)
+        if m:
+            snippet = m.group(0).decode("ascii", errors="ignore").strip()
+            bootloader = f"{bl_name} ({snippet[:80]})"
+            break
+
+    # Kernel identification (uImage header or Linux version banner)
+    kernel_info: Optional[dict[str, Any]] = None
+    uimage_idx = data.find(b"\x27\x05\x19\x56")
+    if uimage_idx != -1 and uimage_idx + 64 <= len(data):
+        hdr = data[uimage_idx : uimage_idx + 64]
+        try:
+            _, _, timestamp, data_size, load_addr, ep_addr, _, os_id, arch_id, img_type, comp_id = struct.unpack(
+                ">IIIIIIIBBBB", hdr[:32]
+            )
+            img_name = hdr[32:64].split(b"\x00", 1)[0].decode("ascii", errors="ignore").strip()
+            uimage_arch_map = {2: "ARM", 5: "MIPS", 7: "PowerPC", 3: "x86", 22: "ARM64"}
+            uimage_type_map = {2: "kernel", 3: "ramdisk", 4: "multi", 5: "firmware"}
+            kernel_info = {
+                "format": "uImage",
+                "offset": uimage_idx,
+                "name": img_name or "uImage",
+                "data_size": data_size,
+                "arch": uimage_arch_map.get(arch_id, f"id_{arch_id}"),
+                "image_type": uimage_type_map.get(img_type, f"id_{img_type}"),
+                "load_address": hex(load_addr),
+                "entry_point": hex(ep_addr),
+                "compression_id": comp_id,
+                "timestamp": timestamp,
+            }
+        except struct.error:
+            pass
+
+    km = _KERNEL_BANNER_RE.search(data)
+    if km:
+        banner = km.group(0).decode("ascii", errors="ignore").strip()
+        version = km.group(1).decode("ascii", errors="ignore").split()[0]
+        if kernel_info is None:
+            kernel_info = {}
+        kernel_info["version"] = version
+        kernel_info["banner"] = banner[:160]
+
+    return signatures[:50], bootloader, kernel_info
+
+
+def _is_safe_member_name(name: str) -> bool:
+    """Reject absolute paths, Windows drive letters, null bytes, and path traversal."""
+    if not name or "\x00" in name:
+        return False
+    normalized = name.replace("\\", "/")
+    if normalized.startswith("/") or normalized.startswith("~"):
+        return False
+    # Windows drive letter like C:/...
+    if len(normalized) >= 2 and normalized[1] == ":" and normalized[0].isalpha():
+        return False
+    parts = [p for p in normalized.split("/") if p]
+    if any(part == ".." for part in parts):
+        return False
+    return True
+
+
+def _safe_extract_tar(archive_path: Path, out_dir: Path, budget: _ExtractionBudget) -> bool:
+    """Safely extract TAR (plain/gz/bz2/xz) enforcing traversal, symlink, and size caps."""
+    try:
+        with tarfile.open(archive_path, "r:*") as tf:
+            for member in tf.getmembers():
+                if budget.check_timeout() or budget.limit_hit:
+                    break
+                name = member.name.lstrip("./")
+                if not name:
+                    continue
+                if not _is_safe_member_name(name):
+                    budget.warnings.append(f"Blocked unsafe tar path: {member.name!r}")
+                    continue
+
+                dest = (out_dir / name).resolve()
+                if not validate_path_within(out_dir, dest):
+                    budget.warnings.append(f"Blocked escaping tar path: {member.name!r}")
+                    continue
+
+                if member.issym() or member.islnk():
+                    # Never materialize symlinks/hardlinks that could escape extraction sandbox
+                    link_target = member.linkname
+                    if link_target.startswith("/") or ".." in Path(link_target.replace("\\", "/")).parts:
+                        budget.warnings.append(
+                            f"Blocked unsafe link '{member.name}' -> '{link_target}'"
+                        )
+                    continue
+
+                if member.isdev() or member.ischr() or member.isblk() or member.isfifo():
+                    continue
+
+                if member.isdir():
+                    dest.mkdir(parents=True, exist_ok=True)
+                    continue
+
+                if not member.isfile():
+                    continue
+
+                if not budget.reserve_file(member.size):
+                    if budget.limit_hit:
+                        break
+                    continue
+
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                src = tf.extractfile(member)
+                if src is None:
+                    continue
+                written = 0
+                with src, open(dest, "wb") as dst:
+                    while True:
+                        chunk = src.read(65536)
+                        if not chunk:
+                            break
+                        written += len(chunk)
+                        if written > budget.limits.max_file_size_bytes or (
+                            budget.extracted_bytes + written > budget.limits.max_extracted_bytes
+                        ):
+                            budget.limit_hit = "Archive bomb or max extracted size exceeded during tar extraction"
+                            break
+                        dst.write(chunk)
+                if budget.limit_hit:
+                    try:
+                        dest.unlink(missing_ok=True)
+                    except OSError:
+                        pass
+                    break
+                budget.record_file(written)
+                # Preserve POSIX mode bits (SUID/SGID/world-writable) in metadata for permission auditing
+                rel_key = "/" + name.replace("\\", "/").lstrip("/")
+                budget.file_permissions[rel_key] = member.mode & 0o7777
+        return True
+    except (tarfile.TarError, OSError, EOFError, lzma.LZMAError, zlib_or_bz2_errors()):
+        return False
+
+
+def zlib_or_bz2_errors() -> tuple[type[BaseException], ...]:
+    import zlib
+
+    return (zlib.error, ValueError)
+
+
+def _safe_extract_zip(archive_path: Path, out_dir: Path, budget: _ExtractionBudget) -> bool:
+    """Safely extract ZIP archives with path traversal, symlink, and zip-bomb protection."""
+    try:
+        with zipfile.ZipFile(archive_path, "r") as zf:
+            for info in zf.infolist():
+                if budget.check_timeout() or budget.limit_hit:
+                    break
+                name = info.filename
+                if not name or name.endswith("/"):
+                    clean = name.rstrip("/")
+                    if clean and _is_safe_member_name(clean):
+                        dest_dir = (out_dir / clean).resolve()
+                        if validate_path_within(out_dir, dest_dir):
+                            dest_dir.mkdir(parents=True, exist_ok=True)
+                    continue
+
+                if not _is_safe_member_name(name):
+                    budget.warnings.append(f"Blocked unsafe zip path: {name!r}")
+                    continue
+
+                # Detect Unix symlink stored in zip external_attr
+                unix_mode = (info.external_attr >> 16) & 0o170000
+                if unix_mode == stat.S_IFLNK:
+                    budget.warnings.append(f"Blocked symlink entry in zip: {name!r}")
+                    continue
+
+                # Zip-bomb compression ratio check for large claimed uncompressed sizes
+                if info.compress_size > 0 and info.file_size > 10 * 1024 * 1024:
+                    ratio = info.file_size / info.compress_size
+                    if ratio > budget.limits.max_compression_ratio:
+                        budget.limit_hit = (
+                            f"Blocked potential zip bomb '{name}' (ratio {ratio:.1f}x > "
+                            f"{budget.limits.max_compression_ratio}x)"
+                        )
+                        break
+
+                if not budget.reserve_file(info.file_size):
+                    if budget.limit_hit:
+                        break
+                    continue
+
+                dest = (out_dir / name).resolve()
+                if not validate_path_within(out_dir, dest):
+                    budget.warnings.append(f"Blocked escaping zip path: {name!r}")
+                    continue
+
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                written = 0
+                with zf.open(info, "r") as src, open(dest, "wb") as dst:
+                    while True:
+                        chunk = src.read(65536)
+                        if not chunk:
+                            break
+                        written += len(chunk)
+                        if written > budget.limits.max_file_size_bytes or (
+                            budget.extracted_bytes + written > budget.limits.max_extracted_bytes
+                        ):
+                            budget.limit_hit = "Archive bomb or max extracted size exceeded during zip extraction"
+                            break
+                        dst.write(chunk)
+                if budget.limit_hit:
+                    try:
+                        dest.unlink(missing_ok=True)
+                    except OSError:
+                        pass
+                    break
+                budget.record_file(written)
+                perm_bits = (info.external_attr >> 16) & 0o7777
+                if perm_bits:
+                    rel_key = "/" + name.replace("\\", "/").lstrip("/")
+                    budget.file_permissions[rel_key] = perm_bits
+        return True
+    except (zipfile.BadZipFile, OSError, RuntimeError, ValueError):
+        return False
+
+
+def _safe_extract_cpio(archive_path: Path, out_dir: Path, budget: _ExtractionBudget) -> bool:
+    """Pure-Python safe CPIO (SVR4 newc 070701 / crc 070702) extractor."""
+    try:
+        data = archive_path.read_bytes()
+    except OSError:
+        return False
+
+    if len(data) < 110 or data[:6] not in (b"070701", b"070702"):
+        return False
+
+    pos = 0
+    extracted_any = False
+    while pos + 110 <= len(data):
+        if budget.check_timeout() or budget.limit_hit:
+            break
+        magic = data[pos : pos + 6]
+        if magic not in (b"070701", b"070702"):
+            break
+        try:
+            mode = int(data[pos + 14 : pos + 22], 16)
+            filesize = int(data[pos + 54 : pos + 62], 16)
+            namesize = int(data[pos + 94 : pos + 102], 16)
+        except ValueError:
+            break
+
+        name_start = pos + 110
+        name_end = name_start + namesize
+        if name_end > len(data):
+            break
+        raw_name = data[name_start:name_end].rstrip(b"\x00").decode("utf-8", errors="replace")
+
+        data_start = (name_end + 3) & ~3
+        data_end = data_start + filesize
+        if data_end > len(data):
+            break
+        pos = (data_end + 3) & ~3
+
+        if raw_name == "TRAILER!!!":
+            break
+        clean_name = raw_name.lstrip("./")
+        if not clean_name:
+            continue
+        if not _is_safe_member_name(clean_name):
+            budget.warnings.append(f"Blocked unsafe cpio path: {raw_name!r}")
+            continue
+
+        file_type = stat.S_IFMT(mode)
+        dest = (out_dir / clean_name).resolve()
+        if not validate_path_within(out_dir, dest):
+            budget.warnings.append(f"Blocked escaping cpio path: {raw_name!r}")
+            continue
+
+        if file_type == stat.S_IFDIR:
+            dest.mkdir(parents=True, exist_ok=True)
+            extracted_any = True
+            continue
+        if file_type == stat.S_IFLNK:
+            continue
+        if file_type != stat.S_IFREG and file_type != 0:
+            continue
+
+        if not budget.reserve_file(filesize):
+            if budget.limit_hit:
+                break
+            continue
+
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_bytes(data[data_start:data_end])
+        budget.record_file(filesize)
+        budget.file_permissions["/" + clean_name.replace("\\", "/").lstrip("/")] = mode & 0o7777
+        extracted_any = True
+
+    return extracted_any
+
+
+def _safe_decompress_stream(
+    src_path: Path,
+    dst_path: Path,
+    opener: Any,
+    budget: _ExtractionBudget,
+) -> bool:
+    """Safely decompress gzip/bzip2/xz stream with strict output size limits."""
+    written = 0
+    try:
+        with opener(src_path, "rb") as src, open(dst_path, "wb") as dst:
+            while True:
+                if budget.check_timeout():
+                    break
+                chunk = src.read(65536)
+                if not chunk:
+                    break
+                written += len(chunk)
+                if written > budget.limits.max_file_size_bytes or (
+                    budget.extracted_bytes + written > budget.limits.max_extracted_bytes
+                ):
+                    budget.limit_hit = "Decompression bomb or max size limit exceeded"
+                    break
+                dst.write(chunk)
+        if budget.limit_hit:
+            dst_path.unlink(missing_ok=True)
+            return False
+        return written > 0
+    except Exception:
+        dst_path.unlink(missing_ok=True)
+        return False
+
+
+def _sanitize_extracted_tree(root_dir: Path, budget: _ExtractionBudget) -> None:
+    """Remove escaping symlinks and verify file count/size caps after external tool extraction."""
+    total_files = 0
+    total_bytes = 0
+    for dirpath, dirnames, filenames in os.walk(root_dir, followlinks=False):
+        for d in list(dirnames):
+            dpath = Path(dirpath) / d
+            if dpath.is_symlink():
+                if not validate_path_within(root_dir, dpath):
+                    budget.warnings.append(f"Removed escaping symlink directory: {dpath.name}")
+                    try:
+                        dpath.unlink()
+                    except OSError:
+                        pass
+                dirnames.remove(d)
+        for f in filenames:
+            fpath = Path(dirpath) / f
+            if fpath.is_symlink():
+                if not validate_path_within(root_dir, fpath):
+                    budget.warnings.append(f"Removed escaping symlink file: {fpath.name}")
+                    try:
+                        fpath.unlink()
+                    except OSError:
+                        pass
+                continue
+            try:
+                sz = fpath.stat().st_size
+            except OSError:
+                continue
+            total_files += 1
+            total_bytes += sz
+            if total_files > budget.limits.max_file_count:
+                budget.limit_hit = f"Extracted file count exceeded limit ({budget.limits.max_file_count})"
+                return
+            if total_bytes > budget.limits.max_extracted_bytes:
+                budget.limit_hit = f"Extracted size exceeded limit ({budget.limits.max_extracted_bytes} bytes)"
+                return
+
+    budget.extracted_files = max(budget.extracted_files, total_files)
+    budget.extracted_bytes = max(budget.extracted_bytes, total_bytes)
 
 
 def _score_rootfs_candidate(directory: Path) -> int:
     """Score how likely a directory is to be a Linux/embedded root filesystem."""
-    markers = {"etc": 4, "bin": 3, "usr": 3, "sbin": 2, "lib": 2, "var": 1, "www": 1}
+    markers = {"etc": 4, "bin": 3, "usr": 3, "sbin": 2, "lib": 2, "var": 1, "www": 1, "dev": 1, "proc": 1}
     score = 0
     try:
         entries = {entry.name for entry in directory.iterdir() if entry.is_dir()}
@@ -36,7 +621,6 @@ def _score_rootfs_candidate(directory: Path) -> int:
     for marker, weight in markers.items():
         if marker in entries:
             score += weight
-    # Require at least /etc and one executable/system folder to reduce false hits
     if "etc" not in entries or not (entries & {"bin", "usr", "sbin"}):
         return 0
     return score
@@ -45,11 +629,9 @@ def _score_rootfs_candidate(directory: Path) -> int:
 def find_rootfs(search_root: Path) -> Optional[Path]:
     """Locate the most probable root filesystem directory inside an extraction tree."""
     best_dir: Optional[Path] = None
-    best_score = 0
-
-    if _score_rootfs_candidate(search_root) > 0:
+    best_score = _score_rootfs_candidate(search_root)
+    if best_score > 0:
         best_dir = search_root
-        best_score = _score_rootfs_candidate(search_root)
 
     for dirpath, dirnames, _ in os.walk(search_root, followlinks=False):
         dirnames[:] = [d for d in dirnames if not (Path(dirpath) / d).is_symlink()]
@@ -61,22 +643,21 @@ def find_rootfs(search_root: Path) -> Optional[Path]:
     return best_dir
 
 
-def detect_architecture(rootfs_path: Path) -> str:
-    """Detect firmware CPU architecture via `file` on busybox/ELFs with pure-Python ELF fallback."""
+def detect_architecture(rootfs_path: Path, fallback_arch: str = "unknown") -> str:
+    """Detect firmware CPU architecture via ELF headers with `file` CLI fallback."""
     candidates: list[Path] = []
-    for preferred in ("bin/busybox", "sbin/init", "bin/sh", "usr/bin/dropbear"):
+    for preferred in ("bin/busybox", "sbin/init", "bin/sh", "usr/bin/dropbear", "usr/sbin/uhttpd"):
         p = rootfs_path / preferred
         if p.is_file() and not p.is_symlink():
             candidates.append(p)
 
-    # Also inspect first few ELF executables in standard binary directories
-    for bin_dir in ("bin", "sbin", "usr/bin", "usr/sbin", "lib"):
+    for bin_dir in ("bin", "sbin", "usr/bin", "usr/sbin", "lib", "usr/lib"):
         d = rootfs_path / bin_dir
         if not d.is_dir():
             continue
         try:
-            for item in d.iterdir():
-                if len(candidates) >= 15:
+            for item in sorted(d.iterdir()):
+                if len(candidates) >= 20:
                     break
                 if item.is_file() and not item.is_symlink() and is_elf_file(item):
                     candidates.append(item)
@@ -91,60 +672,175 @@ def detect_architecture(rootfs_path: Path) -> str:
             rc, stdout, _ = run_cmd(["file", "-b", str(binary)], timeout=10)
             if rc == 0 and stdout:
                 lower = stdout.lower()
-                if "aarch64" in lower or "arm aarch64" in lower:
-                    return "AArch64"
+                if "aarch64" in lower or "arm64" in lower:
+                    return "ARM64"
                 if "arm" in lower:
                     return "ARM"
                 if "mips" in lower:
                     return "MIPSEL" if "lsb" in lower else "MIPS"
                 if "x86-64" in lower or "x86_64" in lower:
                     return "x86_64"
-                if "intel 80386" in lower or "x86" in lower:
+                if "intel 80386" in lower or "80386" in lower or "x86" in lower:
                     return "x86"
                 if "powerpc" in lower:
                     return "PowerPC"
 
-    return "unknown"
+    return fallback_arch
 
 
-def _try_standard_archive_extract(firmware_path: Path, out_dir: Path) -> Optional[str]:
-    """Fallback extractor for standard .tar/.tar.gz/.zip firmware bundles."""
+def _extract_recursive(
+    target_path: Path,
+    out_dir: Path,
+    budget: _ExtractionBudget,
+    depth: int = 0,
+) -> tuple[str, bool]:
+    """Attempt layered extraction using stdlib and available Linux firmware tools."""
+    if depth > budget.limits.max_recursion_depth or budget.check_timeout() or budget.limit_hit:
+        if depth > budget.limits.max_recursion_depth:
+            budget.warnings.append(f"Reached max recursion depth ({budget.limits.max_recursion_depth})")
+        return "none", False
+
+    fmt = identify_firmware_format(target_path)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    tool_used = "none"
+    extracted = False
+
+    # 1. Pure-Python safe handlers for standard archives & CPIO
+    if fmt == "zip" or zipfile.is_zipfile(target_path):
+        if _safe_extract_zip(target_path, out_dir, budget):
+            tool_used, extracted = "zipfile", True
+    elif fmt == "tar" or (fmt in ("gzip", "bzip2", "xz") and tarfile.is_tarfile(target_path)):
+        if _safe_extract_tar(target_path, out_dir, budget):
+            tool_used, extracted = "tarfile", True
+    elif fmt == "cpio":
+        if _safe_extract_cpio(target_path, out_dir, budget):
+            tool_used, extracted = "cpio_py", True
+    elif fmt in ("gzip", "bzip2", "xz"):
+        opener = {"gzip": gzip.open, "bzip2": bz2.open, "xz": lzma.open}[fmt]
+        inner_name = target_path.stem or "decompressed.bin"
+        inner_path = out_dir / inner_name
+        if _safe_decompress_stream(target_path, inner_path, opener, budget):
+            tool_used, extracted = f"{fmt}_py", True
+            if depth + 1 <= budget.limits.max_recursion_depth:
+                nested_dir = out_dir / "_nested"
+                sub_tool, sub_ok = _extract_recursive(inner_path, nested_dir, budget, depth + 1)
+                if sub_ok:
+                    tool_used = f"{tool_used}+{sub_tool}"
+
+    # 2. Filesystem-specific external tools (Linux / WSL2 / Docker)
+    if not extracted and fmt == "squashfs":
+        for sq_tool in ("unsquashfs", "sasquatch"):
+            if command_exists(sq_tool):
+                sq_out = out_dir / "squashfs-root"
+                rc, _, _ = run_cmd([sq_tool, "-d", str(sq_out), str(target_path)], timeout=budget.limits.timeout)
+                if rc == 0 and sq_out.exists():
+                    tool_used, extracted = sq_tool, True
+                    _sanitize_extracted_tree(sq_out, budget)
+                    break
+
+    if not extracted and fmt == "jffs2" and command_exists("jefferson"):
+        jf_out = out_dir / "jffs2-root"
+        rc, _, _ = run_cmd(["jefferson", "-d", str(jf_out), str(target_path)], timeout=budget.limits.timeout)
+        if rc == 0 and jf_out.exists():
+            tool_used, extracted = "jefferson", True
+            _sanitize_extracted_tree(jf_out, budget)
+
+    if not extracted and fmt == "ubifs" and command_exists("ubireader_extract_files"):
+        ubi_out = out_dir / "ubifs-root"
+        rc, _, _ = run_cmd(
+            ["ubireader_extract_files", "-o", str(ubi_out), str(target_path)],
+            timeout=budget.limits.timeout,
+        )
+        if rc == 0 and ubi_out.exists():
+            tool_used, extracted = "ubireader", True
+            _sanitize_extracted_tree(ubi_out, budget)
+
+    # 3. General-purpose firmware extractors (unblob -> binwalk -> 7z)
+    if not extracted and command_exists("unblob"):
+        unblob_out = out_dir / "unblob"
+        unblob_out.mkdir(parents=True, exist_ok=True)
+        rc, _, stderr = run_cmd(
+            ["unblob", "--extract-dir", str(unblob_out), str(target_path)],
+            timeout=budget.limits.timeout,
+        )
+        if rc == 0:
+            tool_used, extracted = "unblob", True
+            _sanitize_extracted_tree(unblob_out, budget)
+        elif rc == 124:
+            budget.limit_hit = stderr
+
+    if not extracted and command_exists("binwalk") and not budget.limit_hit:
+        binwalk_out = out_dir / "binwalk"
+        binwalk_out.mkdir(parents=True, exist_ok=True)
+        rc, _, stderr = run_cmd(
+            ["binwalk", "-Me", f"--depth={budget.limits.max_recursion_depth}", "-C", str(binwalk_out), str(target_path)],
+            timeout=budget.limits.timeout,
+        )
+        if rc == 0:
+            tool_used, extracted = "binwalk", True
+            _sanitize_extracted_tree(binwalk_out, budget)
+        elif rc == 124:
+            budget.limit_hit = stderr
+
+    if not extracted and command_exists("7z") and not budget.limit_hit:
+        sz_out = out_dir / "7z"
+        sz_out.mkdir(parents=True, exist_ok=True)
+        rc, _, _ = run_cmd(["7z", "x", "-y", f"-o{sz_out}", str(target_path)], timeout=budget.limits.timeout)
+        if rc == 0:
+            tool_used, extracted = "7z", True
+            _sanitize_extracted_tree(sz_out, budget)
+
+    # 4. Nested container extraction if rootfs not yet visible
+    if extracted and find_rootfs(out_dir) is None and depth + 1 <= budget.limits.max_recursion_depth and not budget.limit_hit:
+        nested_candidates: list[Path] = []
+        for _, fpath in iter_rootfs_files(out_dir, max_files=200):
+            inner_fmt = identify_firmware_format(fpath)
+            if inner_fmt in ("zip", "tar", "gzip", "bzip2", "xz", "cpio", "squashfs", "jffs2", "ubifs", "cramfs"):
+                nested_candidates.append(fpath)
+            if len(nested_candidates) >= 5:
+                break
+        for idx, nested_file in enumerate(nested_candidates):
+            if budget.limit_hit or budget.check_timeout():
+                break
+            nested_out = out_dir / f"_nested_{depth + 1}_{idx}"
+            sub_tool, sub_ok = _extract_recursive(nested_file, nested_out, budget, depth + 1)
+            if sub_ok and sub_tool != "none":
+                tool_used = f"{tool_used}+{sub_tool}"
+
+    return tool_used, extracted
+
+
+def _remap_permissions_to_rootfs(
+    raw_perms: dict[str, int],
+    extract_dir: Path,
+    rootfs: Path,
+) -> dict[str, int]:
+    """Normalize captured archive permissions to rootfs-relative POSIX paths."""
+    remapped: dict[str, int] = {}
     try:
-        if tarfile.is_tarfile(firmware_path):
-            with tarfile.open(firmware_path, "r:*") as tf:
-                # Filter unsafe absolute or traversal paths
-                safe_members = [
-                    m for m in tf.getmembers()
-                    if not m.name.startswith("/") and ".." not in Path(m.name).parts
-                ]
-                tf.extractall(path=out_dir, members=safe_members)
-            return "tarfile"
-        if zipfile.is_zipfile(firmware_path):
-            with zipfile.ZipFile(firmware_path, "r") as zf:
-                for info in zf.infolist():
-                    if not info.filename.startswith("/") and ".." not in Path(info.filename).parts:
-                        zf.extract(info, out_dir)
-            return "zipfile"
-    except Exception:
-        return None
-    return None
+        prefix = "/" + os.path.relpath(str(rootfs), str(extract_dir)).replace("\\", "/").strip("./")
+    except ValueError:
+        prefix = "/"
+    for rel_key, mode in raw_perms.items():
+        norm = "/" + rel_key.lstrip("/")
+        if prefix != "/" and norm.startswith(prefix + "/"):
+            remapped[norm[len(prefix) :]] = mode
+        else:
+            remapped[norm] = mode
+    return remapped
 
 
 def extract(
     firmware_path: str,
     output_dir: str,
     timeout: int = 120,
+    limits: Optional[ExtractionLimits] = None,
 ) -> ExtractionResult:
     """Extract a firmware image (or inspect an already-extracted rootfs directory).
 
-    Args:
-        firmware_path: Path to firmware image file OR pre-extracted directory.
-        output_dir: Working directory where extraction outputs are placed.
-        timeout: Hard timeout in seconds per extraction tool (default: 120).
-
-    Returns:
-        ExtractionResult conforming to engine.models.ExtractionResult.
+    Preserves the canonical M1 signature `extract(firmware_path, output_dir, timeout=120)`.
     """
+    t0 = time.monotonic()
     fw_path = Path(firmware_path).resolve()
     out_dir = Path(output_dir).resolve()
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -153,10 +849,19 @@ def extract(
     if not fw_path.exists():
         raise FileNotFoundError(f"Firmware target not found: {fw_path}")
 
+    eff_limits = limits or ExtractionLimits(timeout=timeout)
+    if limits is None:
+        eff_limits.timeout = timeout
+
     # Fast path: target is already a directory (e.g., tests/fixtures/mock_rootfs or manual unpack)
     if fw_path.is_dir():
         rootfs = find_rootfs(fw_path) or fw_path
-        file_list = [rel for rel, _ in iter_rootfs_files(rootfs)]
+        file_list = [rel for rel, _ in iter_rootfs_files(rootfs, max_files=eff_limits.max_file_count)]
+        total_bytes = sum(
+            (rootfs / rel.lstrip("/")).stat().st_size
+            for rel in file_list
+            if (rootfs / rel.lstrip("/")).is_file()
+        )
         arch = detect_architecture(rootfs)
         return ExtractionResult(
             firmware_path=str(fw_path),
@@ -169,75 +874,30 @@ def extract(
             is_encrypted_or_packed=False,
             extraction_tool="directory",
             findings=findings,
+            status=ExtractionStatus.EXTRACTED if file_list else ExtractionStatus.FAILED,
+            status_reason=None if file_list else "Directory contains no files.",
+            firmware_format="directory",
+            total_extracted_bytes=total_bytes,
+            extraction_duration_s=round(time.monotonic() - t0, 3),
         )
 
-    # 1. Measure firmware Shannon entropy (works cross-platform, no matplotlib dependency)
-    avg_entropy = file_entropy(fw_path)
-    is_high_entropy = avg_entropy >= HIGH_ENTROPY_THRESHOLD
-
-    # 2. Attempt extraction: unblob -> binwalk -> tar/zip fallback
-    # TODO (M1): Add binwalk -E section entropy parsing and multi-stage squashfs/jffs2 tuning.
-    extraction_tool = "none"
-    rootfs: Optional[Path] = None
-
-    if command_exists("unblob"):
-        unblob_out = out_dir / "unblob"
-        unblob_out.mkdir(parents=True, exist_ok=True)
-        rc, _, _ = run_cmd(
-            ["unblob", "--extract-dir", str(unblob_out), str(fw_path)],
-            timeout=timeout,
+    # Disk space safety check
+    has_space, free_bytes = check_disk_space(out_dir, eff_limits.min_free_disk_bytes)
+    if not has_space:
+        reason = (
+            f"Insufficient disk space ({free_bytes // (1024 * 1024)} MiB free; "
+            f"requires >= {eff_limits.min_free_disk_bytes // (1024 * 1024)} MiB)"
         )
-        if rc == 0:
-            extraction_tool = "unblob"
-            rootfs = find_rootfs(unblob_out)
-
-    if rootfs is None and command_exists("binwalk"):
-        binwalk_out = out_dir / "binwalk"
-        binwalk_out.mkdir(parents=True, exist_ok=True)
-        rc, _, _ = run_cmd(
-            ["binwalk", "-Me", "-C", str(binwalk_out), str(fw_path)],
-            timeout=timeout,
-        )
-        if rc == 0:
-            extraction_tool = "binwalk"
-            rootfs = find_rootfs(binwalk_out)
-
-    if rootfs is None:
-        archive_out = out_dir / "archive"
-        archive_out.mkdir(parents=True, exist_ok=True)
-        archive_tool = _try_standard_archive_extract(fw_path, archive_out)
-        if archive_tool:
-            extraction_tool = archive_tool
-            rootfs = find_rootfs(archive_out) or archive_out
-
-    # 3. Emit info finding if image appears encrypted/packed or could not be unpacked
-    if is_high_entropy:
         findings.append(
             Finding(
                 module=ModuleName.EXTRACTOR,
-                type="encrypted_or_packed_firmware",
+                type="extraction_failed",
                 severity=Severity.INFO,
-                title="High-entropy firmware image (possibly encrypted or compressed)",
+                title="Firmware extraction aborted due to low disk space",
                 file=fw_path.name,
-                evidence=f"Average Shannon entropy = {avg_entropy:.3f}/8.0 (threshold {HIGH_ENTROPY_THRESHOLD})",
-                cve=None,
-                cvss=None,
-                recommendation="Verify whether firmware is encrypted or packed with a proprietary header before static filesystem analysis.",
-            )
-        )
-
-    if rootfs is None:
-        findings.append(
-            Finding(
-                module=ModuleName.EXTRACTOR,
-                type="extraction_incomplete",
-                severity=Severity.INFO,
-                title="Root filesystem could not be automatically extracted",
-                file=fw_path.name,
-                evidence=f"Tried unblob/binwalk/archive tools (tool_used={extraction_tool}, entropy={avg_entropy:.3f})",
-                cve=None,
-                cvss=None,
-                recommendation="Run inside WSL2/Docker with unblob & binwalk installed, or inspect custom firmware headers manually.",
+                evidence=reason,
+                classification=FindingClassification.INFORMATIONAL.value,
+                recommendation="Free disk space in the workspace volume and retry the scan.",
             )
         )
         return ExtractionResult(
@@ -247,24 +907,197 @@ def extract(
             arch="unknown",
             file_count=0,
             file_list=[],
+            extraction_tool="none",
+            findings=findings,
+            status=ExtractionStatus.FAILED,
+            status_reason=reason,
+            firmware_format=identify_firmware_format(fw_path),
+            extraction_duration_s=round(time.monotonic() - t0, 3),
+        )
+
+    # 1. Identify format, hash, signatures, bootloader, kernel, and entropy profile
+    fw_sha256 = sha256_file(fw_path)
+    fw_format = identify_firmware_format(fw_path)
+    signatures, bootloader, kernel_info = scan_firmware_signatures(fw_path)
+    avg_entropy, entropy_sections = block_entropy_profile(fw_path)
+    is_high_entropy = avg_entropy >= HIGH_ENTROPY_THRESHOLD
+
+    # 2. Safe layered extraction
+    budget = _ExtractionBudget(limits=eff_limits)
+    extraction_tool, extracted_ok = _extract_recursive(fw_path, out_dir, budget, depth=0)
+
+    # Emit security warnings for blocked traversal/links/limits
+    for warn in budget.warnings[:10]:
+        findings.append(
+            Finding(
+                module=ModuleName.EXTRACTOR,
+                type="extraction_security_warning",
+                severity=Severity.MEDIUM if "Blocked" in warn else Severity.INFO,
+                title="Suspicious or unsafe archive entry blocked during extraction",
+                file=fw_path.name,
+                evidence=warn,
+                classification=FindingClassification.SUSPICIOUS_INDICATOR.value,
+                recommendation="Inspect the firmware container for path traversal, symlink escape, or malformed archive structures.",
+            )
+        )
+
+    if is_high_entropy:
+        findings.append(
+            Finding(
+                module=ModuleName.EXTRACTOR,
+                type="encrypted_or_packed_firmware",
+                severity=Severity.INFO,
+                title="High-entropy firmware image (possibly encrypted or compressed)",
+                file=fw_path.name,
+                evidence=f"Average Shannon entropy = {avg_entropy:.3f}/8.0 (threshold {HIGH_ENTROPY_THRESHOLD})",
+                classification=FindingClassification.INFORMATIONAL.value,
+                recommendation="Verify whether firmware is encrypted or packed with a proprietary header before static filesystem analysis.",
+            )
+        )
+
+    # 3. Locate rootfs and evaluate extraction integrity & status
+    rootfs = find_rootfs(out_dir) if extracted_ok else None
+    all_extracted = [rel for rel, _ in iter_rootfs_files(out_dir, max_files=eff_limits.max_file_count)]
+
+    if rootfs is not None:
+        file_list = [rel for rel, _ in iter_rootfs_files(rootfs, max_files=eff_limits.max_file_count)]
+        fallback_arch = (kernel_info or {}).get("arch", "unknown")
+        arch = detect_architecture(rootfs, fallback_arch=fallback_arch)
+        if budget.limit_hit:
+            status = ExtractionStatus.PARTIAL
+            status_reason = f"Root filesystem found, but extraction hit safety limit: {budget.limit_hit}"
+            findings.append(
+                Finding(
+                    module=ModuleName.EXTRACTOR,
+                    type="extraction_partial",
+                    severity=Severity.INFO,
+                    title="Firmware extraction completed partially due to resource limits",
+                    file=fw_path.name,
+                    evidence=status_reason,
+                    classification=FindingClassification.INFORMATIONAL.value,
+                    recommendation="Review extraction limits or inspect firmware image for archive bombs / recursive payloads.",
+                )
+            )
+        else:
+            status = ExtractionStatus.EXTRACTED
+            status_reason = None
+
+        perms = _remap_permissions_to_rootfs(budget.file_permissions, out_dir, rootfs)
+        return ExtractionResult(
+            firmware_path=str(fw_path),
+            extract_dir=str(out_dir),
+            rootfs_path=str(rootfs),
+            arch=arch,
+            file_count=len(file_list),
+            file_list=file_list,
             entropy_avg=avg_entropy,
             is_encrypted_or_packed=is_high_entropy,
             extraction_tool=extraction_tool,
             findings=findings,
+            status=status,
+            status_reason=status_reason,
+            firmware_format=fw_format,
+            signatures=signatures,
+            bootloader=bootloader,
+            kernel_info=kernel_info,
+            entropy_sections=entropy_sections,
+            total_extracted_bytes=budget.extracted_bytes,
+            extraction_duration_s=round(time.monotonic() - t0, 3),
+            sha256=fw_sha256,
+            warnings=budget.warnings,
+            file_permissions=perms,
         )
 
-    file_list = [rel for rel, _ in iter_rootfs_files(rootfs)]
-    arch = detect_architecture(rootfs)
+    # Partial case: files were extracted (e.g. raw binaries/configs) but no standard Linux rootfs found
+    if extracted_ok and all_extracted:
+        reason = (
+            budget.limit_hit
+            or "Files were extracted, but no standard Linux root filesystem (/etc + /bin|/sbin|/usr) was identified."
+        )
+        findings.append(
+            Finding(
+                module=ModuleName.EXTRACTOR,
+                type="extraction_incomplete",
+                severity=Severity.INFO,
+                title="No standard root filesystem identified (partial extraction)",
+                file=fw_path.name,
+                evidence=f"Extracted {len(all_extracted)} file(s) via {extraction_tool}; format={fw_format}; {reason}",
+                classification=FindingClassification.INFORMATIONAL.value,
+                recommendation="Inspect extracted blobs manually or run inside Linux/WSL2/Docker with squashfs-tools, unblob, and binwalk.",
+            )
+        )
+        arch = detect_architecture(out_dir, fallback_arch=(kernel_info or {}).get("arch", "unknown"))
+        return ExtractionResult(
+            firmware_path=str(fw_path),
+            extract_dir=str(out_dir),
+            rootfs_path=str(out_dir),
+            arch=arch,
+            file_count=len(all_extracted),
+            file_list=all_extracted,
+            entropy_avg=avg_entropy,
+            is_encrypted_or_packed=is_high_entropy,
+            extraction_tool=extraction_tool,
+            findings=findings,
+            status=ExtractionStatus.PARTIAL,
+            status_reason=reason,
+            firmware_format=fw_format,
+            signatures=signatures,
+            bootloader=bootloader,
+            kernel_info=kernel_info,
+            entropy_sections=entropy_sections,
+            total_extracted_bytes=budget.extracted_bytes,
+            extraction_duration_s=round(time.monotonic() - t0, 3),
+            sha256=fw_sha256,
+            warnings=budget.warnings,
+            file_permissions=budget.file_permissions,
+        )
 
+    # Failed case: nothing usable extracted
+    if budget.limit_hit:
+        reason = budget.limit_hit
+    elif is_high_entropy:
+        reason = (
+            f"Firmware image appears encrypted or strongly compressed (entropy={avg_entropy:.3f}/8.0) "
+            f"and could not be extracted (format={fw_format})."
+        )
+    else:
+        reason = (
+            f"No usable root filesystem or extractable container found (format={fw_format}, "
+            f"tool_used={extraction_tool}). Linux extraction utilities (unblob/binwalk/unsquashfs) may be required."
+        )
+
+    findings.append(
+        Finding(
+            module=ModuleName.EXTRACTOR,
+            type="extraction_incomplete",
+            severity=Severity.INFO,
+            title="Root filesystem could not be automatically extracted",
+            file=fw_path.name,
+            evidence=reason,
+            classification=FindingClassification.INFORMATIONAL.value,
+            recommendation="Run inside WSL2/Docker with unblob, binwalk, and squashfs-tools installed, or check whether the firmware is encrypted.",
+        )
+    )
     return ExtractionResult(
         firmware_path=str(fw_path),
         extract_dir=str(out_dir),
-        rootfs_path=str(rootfs),
-        arch=arch,
-        file_count=len(file_list),
-        file_list=file_list,
+        rootfs_path=None,
+        arch=(kernel_info or {}).get("arch", "unknown"),
+        file_count=0,
+        file_list=[],
         entropy_avg=avg_entropy,
         is_encrypted_or_packed=is_high_entropy,
         extraction_tool=extraction_tool,
         findings=findings,
+        status=ExtractionStatus.FAILED,
+        status_reason=reason,
+        firmware_format=fw_format,
+        signatures=signatures,
+        bootloader=bootloader,
+        kernel_info=kernel_info,
+        entropy_sections=entropy_sections,
+        total_extracted_bytes=0,
+        extraction_duration_s=round(time.monotonic() - t0, 3),
+        sha256=fw_sha256,
+        warnings=budget.warnings,
     )

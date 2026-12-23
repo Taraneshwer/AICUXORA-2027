@@ -7,11 +7,20 @@ services:
       - "8000:8000"
     volumes:
       - ./data:/app/data
-      - ./samples:/app/samples
+      - ./samples:/app/samples:ro
       - ./workspace:/app/workspace
     environment:
       - EXTRACTION_TIMEOUT=120
       - MAX_UPLOAD_MB=200
+      - MAX_EXTRACTED_MB=1024
+      - MAX_EXTRACTED_FILES=50000
+      - MAX_RECURSION_DEPTH=4
+      - SCAN_MAX_WORKERS=4
+      - CLEANUP_EXTRACTS_AFTER_SCAN=true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
 
   frontend:
     image: node:20-alpine

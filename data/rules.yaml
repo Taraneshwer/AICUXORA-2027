@@ -1,5 +1,5 @@
-# Editable detection rules for M3 (backdoor.py) and M4 (secrets.py)
-# Keep rules concise, explainable, and low false-positive for live demos.
+# Editable detection rules for M5 (backdoor.py) and M6 (secrets.py)
+# Keep rules concise, explainable, and low false-positive.
 
 default_passwords:
   - admin
@@ -50,6 +50,14 @@ service_rules:
     pattern: "^\\s*(PermitEmptyPasswords\\s+yes|PermitRootLogin\\s+yes)"
     recommendation: "Set PermitEmptyPasswords no and PermitRootLogin prohibit-password in sshd_config."
 
+  - id: ftp_server_enabled
+    type: insecure_service
+    severity: medium
+    cvss: 6.5
+    title: "Cleartext FTP service configured in startup/service files"
+    pattern: "\\b(vsftpd|proftpd|pure-ftpd|bftpd|tcpsvd[^\\n]*ftpd)\\b"
+    recommendation: "Disable cleartext FTP and use SFTP or authenticated HTTPS for file transfer."
+
   - id: tftp_server_enabled
     type: insecure_service
     severity: medium
@@ -57,6 +65,22 @@ service_rules:
     title: "Unauthenticated TFTP service enabled"
     pattern: "\\b(tftpd|in\\.tftpd|atftpd)\\b"
     recommendation: "Disable TFTP in production firmware unless strictly isolated to a provisioning VLAN."
+
+  - id: debug_gdbserver_enabled
+    type: debug_service
+    severity: high
+    cvss: 8.1
+    title: "Remote debugging service (gdbserver) enabled in startup configuration"
+    pattern: "\\bgdbserver\\b"
+    recommendation: "Strip gdbserver and remote debugging hooks from production firmware images."
+
+  - id: unauthenticated_console_shell
+    type: debug_service
+    severity: high
+    cvss: 7.8
+    title: "Unauthenticated root console shell spawned in inittab"
+    pattern: "^[^#\\n]*(::askfirst:-/bin/(ba|a|da)?sh|::respawn:-/bin/(ba|a|da)?sh|autologin\\s+root)"
+    recommendation: "Require authentication (login) on console/serial TTYs in production firmware."
 
 backdoor_strings:
   - id: xmhdipc_backdoor
@@ -104,6 +128,22 @@ secret_rules:
     pattern: "\\bAKIA[0-9A-Z]{16}\\b"
     recommendation: "Revoke the exposed AWS key immediately and use short-lived per-device IoT certificates."
 
+  - id: gcp_service_account_key
+    type: cloud_credential
+    severity: critical
+    cvss: 9.0
+    title: "Embedded Google Cloud service account private key JSON found"
+    pattern: "\"type\"\\s*:\\s*\"service_account\"[\\s\\S]{0,400}\"private_key_id\""
+    recommendation: "Revoke the GCP service account key immediately and use workload/device identity certificates."
+
+  - id: azure_storage_key
+    type: cloud_credential
+    severity: critical
+    cvss: 9.0
+    title: "Hardcoded Azure Storage Account connection key found"
+    pattern: "AccountKey=([A-Za-z0-9+/=]{40,100})"
+    recommendation: "Rotate the Azure Storage Account key and provision time-limited SAS tokens."
+
   - id: github_token
     type: api_token
     severity: high
@@ -111,6 +151,14 @@ secret_rules:
     title: "Hardcoded GitHub personal access token found"
     pattern: "\\b(ghp_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,})\\b"
     recommendation: "Revoke the GitHub token and strip build/CI credentials from firmware artifacts."
+
+  - id: slack_token
+    type: api_token
+    severity: high
+    cvss: 7.5
+    title: "Hardcoded Slack API token found"
+    pattern: "\\bxox[baprs]-[0-9A-Za-z-]{20,}\\b"
+    recommendation: "Revoke the exposed Slack token immediately."
 
   - id: jwt_token
     type: api_token
@@ -120,6 +168,14 @@ secret_rules:
     pattern: "\\beyJ[A-Za-z0-9_-]{10,}\\.eyJ[A-Za-z0-9_-]{10,}\\.[A-Za-z0-9_-]{10,}\\b"
     recommendation: "Remove static JWTs from firmware and issue expiring tokens dynamically."
 
+  - id: jwt_signing_secret
+    type: hardcoded_secret
+    severity: high
+    cvss: 8.0
+    title: "Hardcoded JWT signing secret found in configuration"
+    pattern: "(?i)(jwt[_-]?secret|jwt[_-]?signing[_-]?key)\\s*[:=]\\s*[\"']?([^\\s\"'#;]{8,})[\"']?"
+    recommendation: "Generate unique per-device or runtime-injected JWT signing secrets."
+
   - id: snmp_default_community
     type: default_credential
     severity: medium
@@ -128,10 +184,18 @@ secret_rules:
     pattern: "(?i)(snmp[^\\n=:\\s]*|rocommunity|rwcommunity)\\s*[=:\\s]+[\"']?(public|private)[\"']?\\b"
     recommendation: "Disable SNMPv1/v2c or replace default community strings; prefer SNMPv3 with authentication and encryption."
 
+  - id: wifi_credentials
+    type: wifi_credential
+    severity: high
+    cvss: 7.4
+    title: "Hardcoded Wi-Fi PSK / WPA passphrase found in firmware configuration"
+    pattern: "(?i)(?:option\\s+key|wpa_passphrase|psk)\\s*[:=\\s]+['\"]?([^\\s'\"#;]{8,63})['\"]?"
+    recommendation: "Generate unique per-device Wi-Fi credentials at manufacturing rather than embedding a shared PSK in firmware."
+
   - id: hardcoded_config_password
     type: hardcoded_secret
     severity: high
     cvss: 7.8
     title: "Hardcoded password or secret in configuration file"
-    pattern: "(?i)^\\s*[A-Za-z0-9_.-]*(password|passwd|secret|api_key|apikey|auth_token|psk)[A-Za-z0-9_.-]*\\s*[:=]\\s*[\"']?([^\\s\"'#;]{6,})[\"']?"
+    pattern: "(?i)^\\s*[A-Za-z0-9_.-]*(password|passwd|secret|api_key|apikey|auth_token)[A-Za-z0-9_.-]*\\s*[:=]\\s*[\"']?([^\\s\"'#;]{6,})[\"']?"
     recommendation: "Remove hardcoded secrets from firmware configs and provision unique credentials per device."

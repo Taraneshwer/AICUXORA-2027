@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Firmware Security Report — {{ scan.filename }}</title>
+  <title>AICUXORA 2027 — Firmware Security Report — {{ scan.filename }}</title>
   <style>
     :root {
       --bg: #0f172a;
@@ -26,7 +26,7 @@
       color: #0f172a;
       line-height: 1.5;
     }
-    .container { max-width: 1080px; margin: 0 auto; }
+    .container { max-width: 1120px; margin: 0 auto; }
     .header {
       display: flex;
       justify-content: space-between;
@@ -51,14 +51,22 @@
       display: grid;
       grid-template-columns: 240px 1fr;
       gap: 20px;
-      margin-bottom: 28px;
+      margin-bottom: 24px;
+    }
+    .two-col {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+      margin-bottom: 24px;
     }
     .card {
       background: #fff;
       border: 1px solid #e2e8f0;
       border-radius: 10px;
       padding: 20px;
+      margin-bottom: 20px;
     }
+    .grid .card, .two-col .card { margin-bottom: 0; }
     .score-box { text-align: center; }
     .score-val { font-size: 52px; font-weight: 800; line-height: 1.1; }
     .rating-pill {
@@ -76,8 +84,8 @@
     .rating-Medium { background: var(--medium); color: #0f172a; }
     .rating-Low { background: #16a34a; }
     .meta-table { width: 100%; border-collapse: collapse; font-size: 13px; }
-    .meta-table td { padding: 6px 8px; border-bottom: 1px solid #f1f5f9; }
-    .meta-table td:first-child { font-weight: 600; color: #475569; width: 160px; }
+    .meta-table td { padding: 5px 8px; border-bottom: 1px solid #f1f5f9; }
+    .meta-table td:first-child { font-weight: 600; color: #475569; width: 175px; }
     .sev-bar { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 24px; }
     .sev-chip {
       flex: 1;
@@ -96,7 +104,7 @@
     .sev-medium { border-top-color: var(--medium); }
     .sev-low { border-top-color: var(--low); }
     .sev-info { border-top-color: var(--info); }
-    table.findings {
+    table.data-table {
       width: 100%;
       border-collapse: collapse;
       background: #fff;
@@ -104,8 +112,9 @@
       border-radius: 10px;
       overflow: hidden;
       font-size: 13px;
+      margin-bottom: 24px;
     }
-    table.findings th {
+    table.data-table th {
       background: #0f172a;
       color: #fff;
       text-align: left;
@@ -114,7 +123,7 @@
       text-transform: uppercase;
       letter-spacing: 0.04em;
     }
-    table.findings td {
+    table.data-table td {
       padding: 10px 12px;
       border-bottom: 1px solid #e2e8f0;
       vertical-align: top;
@@ -133,6 +142,17 @@
     .badge-medium { background: var(--medium); color: #0f172a; }
     .badge-low { background: var(--low); }
     .badge-info { background: var(--info); }
+    .pill-verify {
+      display: inline-block;
+      margin-left: 6px;
+      padding: 1px 6px;
+      border-radius: 4px;
+      font-size: 10px;
+      font-weight: 700;
+      background: #fef3c7;
+      color: #92400e;
+      border: 1px solid #f59e0b;
+    }
     code {
       font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
       font-size: 12px;
@@ -143,10 +163,13 @@
     }
     .evidence { color: #334155; font-size: 12px; margin-top: 4px; }
     .rec { color: #0f766e; font-size: 12px; margin-top: 4px; }
+    .submeta { color: #64748b; font-size: 11px; margin-top: 4px; }
+    h2 { font-size: 18px; margin: 22px 0 10px; }
+    h3 { font-size: 15px; margin: 0 0 10px; }
     @media print {
       body { padding: 0; background: #fff; }
       .print-btn { display: none; }
-      .card, table.findings { break-inside: avoid; }
+      .card, table.data-table { break-inside: avoid; }
     }
   </style>
 </head>
@@ -156,9 +179,11 @@
       <div>
         <h1>Firmware Security Assessment Report</h1>
         <div class="meta">
+          Platform: <strong>AICUXORA 2027</strong> &bull;
           Scan ID: <code>{{ scan.id }}</code> &bull;
           File: <strong>{{ scan.filename }}</strong> &bull;
-          Generated: {{ scan.completed_at or scan.created_at }}
+          Timestamp: {{ scan.completed_at or scan.created_at }}
+          {% if scan.duration_seconds is not none %} &bull; Duration: {{ scan.duration_seconds }}s{% endif %}
         </div>
       </div>
       <button class="print-btn" onclick="window.print()">Print / Save as PDF</button>
@@ -169,16 +194,19 @@
         <div style="font-size: 12px; text-transform: uppercase; color: #64748b; font-weight: 700;">Overall Risk Score</div>
         <div class="score-val">{{ summary.score }}<span style="font-size: 20px; color: #94a3b8;">/100</span></div>
         <div class="rating-pill rating-{{ summary.rating }}">{{ summary.rating }} Risk</div>
+        <div class="submeta" style="margin-top: 10px;">
+          Scan Status: <strong>{{ scan.status | upper }}</strong>
+        </div>
       </div>
 
       <div class="card">
         <table class="meta-table">
           <tr><td>Firmware Image</td><td><code>{{ scan.filename }}</code> ({{ scan.file_size }} bytes)</td></tr>
-          <tr><td>SHA-256</td><td><code>{{ scan.sha256 }}</code></td></tr>
-          <tr><td>CPU Architecture</td><td><strong>{{ scan.arch }}</strong></td></tr>
-          <tr><td>Extracted Files</td><td>{{ scan.file_count }} (via <code>{{ scan.extraction_tool }}</code>)</td></tr>
-          <tr><td>Average Entropy</td><td>{{ scan.entropy_avg if scan.entropy_avg is not none else "N/A" }} / 8.0</td></tr>
-          <tr><td>Total Findings</td><td><strong>{{ summary.total_findings }}</strong></td></tr>
+          <tr><td>SHA-256 Digest</td><td><code>{{ scan.sha256 }}</code></td></tr>
+          <tr><td>Format / Architecture</td><td><code>{{ scan.firmware_format or "unknown" }}</code> &bull; <strong>{{ scan.arch }}</strong></td></tr>
+          <tr><td>Extraction Status</td><td><strong>{{ (scan.extraction_status or scan.status) | upper }}</strong> ({{ scan.file_count }} files via <code>{{ scan.extraction_tool }}</code>)</td></tr>
+          <tr><td>Average Entropy</td><td>{{ scan.entropy_avg if scan.entropy_avg is not none else "N/A" }} / 8.0{% if scan.is_encrypted_or_packed %} <strong>(High entropy / possibly encrypted)</strong>{% endif %}</td></tr>
+          <tr><td>Total Findings</td><td><strong>{{ summary.total_findings }}</strong>{% if summary.deduplicated_count %} ({{ summary.deduplicated_count }} overlapping findings correlated){% endif %}</td></tr>
         </table>
       </div>
     </div>
@@ -192,34 +220,136 @@
       {% endfor %}
     </div>
 
-    {% if summary.top_risks %}
-    <div class="card" style="margin-bottom: 24px;">
-      <h2 style="margin-top: 0; font-size: 16px;">Top Key Risks</h2>
-      <ul style="margin: 0; padding-left: 20px;">
-        {% for risk in summary.top_risks %}
-        <li>{{ risk }}</li>
+    <div class="two-col">
+      <div class="card">
+        <h3>Risk Score Explanation</h3>
+        {% if summary.explanation %}
+        <ul style="margin: 0; padding-left: 18px; font-size: 13px;">
+          {% for line in summary.explanation %}
+          <li>{{ line }}</li>
+          {% endfor %}
+        </ul>
+        {% else %}
+        <p style="font-size: 13px; color: #64748b;">No scoring adjustments recorded.</p>
+        {% endif %}
+      </div>
+
+      <div class="card">
+        <h3>Prioritized Remediation</h3>
+        {% if summary.prioritized_remediation %}
+        <ol style="margin: 0; padding-left: 18px; font-size: 13px;">
+          {% for item in summary.prioritized_remediation[:5] %}
+          <li style="margin-bottom: 6px;">
+            <span class="badge badge-{{ item.severity }}">{{ item.severity }}</span>
+            <strong>{{ item.title }}</strong>: {{ item.recommendation }}
+          </li>
+          {% endfor %}
+        </ol>
+        {% elif summary.top_risks %}
+        <ul style="margin: 0; padding-left: 18px; font-size: 13px;">
+          {% for risk in summary.top_risks %}<li>{{ risk }}</li>{% endfor %}
+        </ul>
+        {% else %}
+        <p style="font-size: 13px; color: #64748b;">No immediate remediations required.</p>
+        {% endif %}
+      </div>
+    </div>
+
+    {% if components %}
+    <h2>Software Component Inventory / SBOM ({{ components | length }})</h2>
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Component</th>
+          <th>Version</th>
+          <th>Type</th>
+          <th>Arch</th>
+          <th>Source File</th>
+          <th>Confidence</th>
+          <th>Associated CVEs</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for c in components %}
+        <tr>
+          <td><strong>{{ c.name }}</strong></td>
+          <td><code>{{ c.version or "unknown" }}</code>{% if c.package_release %} <span class="submeta">({{ c.package_release }})</span>{% endif %}</td>
+          <td>{{ c.component_type }}</td>
+          <td>{{ c.architecture }}</td>
+          <td><code>{{ c.source_file }}</code></td>
+          <td>{{ (c.confidence * 100) | round(0) | int }}%</td>
+          <td>{{ c.cves | join(", ") if c.cves else "None matched" }}</td>
+        </tr>
         {% endfor %}
-      </ul>
+      </tbody>
+    </table>
+    {% endif %}
+
+    {% if binary_analysis and binary_analysis.binaries %}
+    <h2>ELF Binary Hardening Summary ({{ binary_analysis.binaries | length }} analyzed)</h2>
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Binary</th>
+          <th>Arch / Class</th>
+          <th>NX</th>
+          <th>PIE</th>
+          <th>Canary</th>
+          <th>RELRO</th>
+          <th>Max Entropy</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for b in binary_analysis.binaries[:25] %}
+        <tr>
+          <td><code>{{ b.file }}</code></td>
+          <td>{{ b.arch }} ({{ b.elf_class }})</td>
+          <td>{{ "Yes" if b.hardening.nx else "No" }}</td>
+          <td>{{ "Yes" if b.hardening.pie else "No" }}</td>
+          <td>{{ "Yes" if b.hardening.canary else "No" }}</td>
+          <td>{{ b.hardening.relro }}</td>
+          <td>{{ b.max_section_entropy }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% endif %}
+
+    {% if ml_triage and ml_triage.status == "completed" %}
+    <div class="card">
+      <h3>ML-Assisted Binary Triage (Model {{ ml_triage.algorithm }} v{{ ml_triage.model_version }})</h3>
+      <p style="font-size: 13px; margin: 0 0 8px;">
+        Evaluated {{ ml_triage.binaries_evaluated }} ELF binary/binaries; flagged {{ ml_triage.flagged_count }} for manual review.
+      </p>
     </div>
     {% endif %}
 
-    <h2 style="font-size: 18px; margin-bottom: 12px;">Detailed Findings ({{ findings | length }})</h2>
-    <table class="findings">
+    <h2>Detailed Security Findings ({{ findings | length }})</h2>
+    <table class="data-table">
       <thead>
         <tr>
-          <th style="width: 90px;">Severity</th>
-          <th style="width: 130px;">Module</th>
+          <th style="width: 95px;">Severity</th>
+          <th style="width: 145px;">Module</th>
           <th>Finding, Evidence &amp; Remediation</th>
-          <th style="width: 180px;">Location / CVE</th>
+          <th style="width: 195px;">Location / CVE</th>
         </tr>
       </thead>
       <tbody>
         {% for f in findings %}
         <tr>
-          <td><span class="badge badge-{{ f.severity }}">{{ f.severity }}</span></td>
-          <td><code>{{ f.module }}</code></td>
+          <td>
+            <span class="badge badge-{{ f.severity }}">{{ f.severity }}</span>
+            {% if f.confidence is defined and f.confidence is not none %}
+            <div class="submeta">Conf: {{ (f.confidence * 100) | round(0) | int }}%</div>
+            {% endif %}
+          </td>
+          <td>
+            <code>{{ f.module }}</code>
+            {% if f.category %}<div class="submeta">{{ f.category }}</div>{% endif %}
+          </td>
           <td>
             <strong>{{ f.title }}</strong>
+            {% if f.needs_verification %}<span class="pill-verify">Verify</span>{% endif %}
             <div class="evidence"><strong>Evidence:</strong> <code>{{ f.evidence }}</code></div>
             <div class="rec"><strong>Remediation:</strong> {{ f.recommendation }}</div>
           </td>
@@ -227,7 +357,10 @@
             <code>{{ f.file }}</code>
             {% if f.cve %}
             <div style="margin-top: 6px;"><strong>{{ f.cve }}</strong>{% if f.cvss %} (CVSS {{ f.cvss }}){% endif %}</div>
+            {% elif f.cvss %}
+            <div class="submeta">CVSS {{ f.cvss }}</div>
             {% endif %}
+            {% if f.cwe %}<div class="submeta">{{ f.cwe }}</div>{% endif %}
           </td>
         </tr>
         {% else %}

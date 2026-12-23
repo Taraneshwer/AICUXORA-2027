@@ -1,246 +1,110 @@
-# Firmware Analyser — Base Architecture Blueprint (Approved)
+# AICUXORA 2027 — System Architecture
 
-> **Project:** Lightweight IoT / Embedded Firmware Security Analyser (inspired by EMBA & FACT)
-> **Timeline:** 3.5-Day Sprint (Dec 21 → Dec 24)
-> **Team Size:** 6 Members (M1–M6)
-> **Status:** Approved with Adjustments — Base Architecture Active
+## 1. Architectural Overview
 
----
-
-## 1. Executive Summary & Design Principles
-
-This architecture establishes a modular, contract-first base so all 6 team members can develop independently on Days 1–2 and integrate cleanly on Day 3.
-
-### Core Architectural Principles
-1. **Single Shared Contract (Day-1 Priority):** Every analysis module returns a validated list of `Finding` objects using one canonical Pydantic schema (`engine/models.py`). The orchestrator validates every finding before persistence.
-2. **Linux-Native Analysis Toolchain:** Firmware unpacking and binary inspection tools (`unblob`, `binwalk`, `file`, `strings`, `lief`, `radare2`) run inside **WSL2 (Ubuntu)** or **Docker**. The codebase degrades gracefully on native Windows/dev hosts and safely quotes all paths.
-3. **Offline-First & Demo-Deterministic:** CVE matching uses a pre-seeded local `data/cve_db.json` specifically verified to cover components present in **OWASP IoTGoat** and **DVRF** (BusyBox, OpenSSL, Dropbear, dnsmasq, lighttpd, Linux kernel, uHTTPd, miniupnpd, curl, hostapd), and backdoor/secret detection uses an editable `data/rules.yaml`.
-4. **Fault-Isolated Parallel Pipeline:** After extraction (M1), vulnerability scanning (M2), backdoor detection (M3), and secret scanning (M4) execute concurrently in isolated wrappers so a failure in one module never aborts the entire scan.
-5. **HTML-First Reporting (Zero GTK Friction):** Reports are generated as clean, standalone, print-styled HTML (`@media print` + built-in "Print / Save as PDF" button) via Jinja2. Server-side PDF export (WeasyPrint) is strictly optional/stretch.
-6. **Test-Ready From Hour 1:** A lightweight synthetic root filesystem fixture (`tests/fixtures/mock_rootfs/`) enables contract and end-to-end verification in under 2 seconds before any real firmware is downloaded.
-
----
-
-## 2. Rebalanced 6-Member Team Split
-
-| # | Primary Ownership | Secondary / Handoff Support | Core Deliverables |
-|---|---|---|---|
-| **M1** | Extraction engine (`engine/extractor.py`) | Early Docker/WSL setup (unblocks team) + assists M5 with HTML report styling (`reports/templates/report.html`) once extraction works | `extractor.py`, sample firmware set (IoTGoat, DVRF, clean OpenWrt), WSL/Docker verification |
-| **M2** | Vulnerability scanner (`engine/vuln_scanner.py`) | Maintains offline `data/cve_db.json` (ensuring deterministic IoTGoat/DVRF hits) | `vuln_scanner.py`, `data/cve_db.json` |
-| **M3** | Backdoor & weak-config detector (`engine/backdoor.py`) | Maintains `data/rules.yaml` service/backdoor patterns | `backdoor.py`, `data/rules.yaml` |
-| **M4** | Secret scanner + risk scoring (`engine/secrets.py`, `engine/scoring.py`) | Maintains `data/rules.yaml` secret patterns + feature list | `secrets.py`, `scoring.py` |
-| **M5** | Backend API, orchestrator & SQLite (`api/`) | Owns integration on Day 3 + `README.md` | FastAPI service, parallel orchestrator, SQLite store, report endpoints |
-| **M6** | Frontend dashboard (`frontend/` — React + Vite + Tailwind JSX) | Drives live demo UI & captures demo screenshots | Working dashboard UI |
-| **All-Hands (Day 4)** | Docs, PPT, demo video, QA (`docs/`) | Whoever finishes their module first starts drafting slides/docs on Day 3 | Architecture slides, demo video, final QA |
-
-> **Path Tip:** Every script in this repo quotes file paths properly, so spaces work, but teammates cloning the repo are encouraged to clone into a space-free folder name (e.g., `git clone <url> aicuxora-2027`) to avoid quoting friction in WSL/PowerShell.
-
----
-
-## 3. High-Level System Architecture
+AICUXORA 2027 is an offline-first, static IoT and embedded firmware security analysis platform built around a canonical Pydantic v2 data contract (`engine/models.py`), fault-isolated parallel analysis stages, a modular SQLite persistence layer (`BaseScanRepository`), and a FastAPI REST backend independent of the frontend UI.
 
 ```mermaid
 flowchart TB
-    User["User / Judge Browser"] --> UI["M6: Frontend Dashboard (React + Vite + Tailwind JSX)"]
+    Client["Client / React UI / Future Figma UI"] <-->|"REST JSON + Multipart Upload"| API["FastAPI Backend (api/main.py)"]
 
-    subgraph Backend["M5: FastAPI Backend & Orchestrator"]
-        API["REST API (api/main.py)"]
-        Orch["Pipeline Orchestrator (api/orchestrator.py)"]
-        DB[("SQLite Store (data/scans.db)")]
-        RepGen["Report Generator (Jinja2 Print-Ready HTML + JSON)"]
+    API --> DB[("SQLite Repository (api/database.py)")]
+    API --> Orch["Pipeline Orchestrator (api/orchestrator.py)"]
+    API --> Rep["Report Generator (HTML / JSON / PDF / SBOM)"]
+
+    Orch --> M1["M1: Extraction Engine (engine/extractor.py)"]
+    M1 -->|"RootFS + Metadata"| Par
+
+    subgraph Par["Parallel Static Analysis"]
+        M2["M2: CVE & Fingerprinter (engine/vuln_scanner.py)"]
+        M3["M3: YARA Engine (engine/yara_scanner.py)"]
+        M6["M6: Secret & Crypto Scanner (engine/secrets.py)"]
     end
 
-    UI <-->|"HTTP JSON / Multipart Upload"| API
-    API --> DB
-    API --> Orch
-    API --> RepGen
-    RepGen --> DB
+    Par --> M4["M4: ELF Binary Analyzer (engine/binary_analyzer/)"]
+    M4 --> M5["M5: Backdoor & Config Auditor (engine/backdoor.py)"]
+    M5 --> M7["M7: ML Binary Triage (engine/ml_triage/)"]
+    M7 --> M8["M8: CycloneDX SBOM (engine/sbom/)"]
+    M8 --> Corr["Finding Correlator (engine/correlator.py)"]
+    Corr --> M9["M9: Explainable Risk Scorer (engine/scoring.py)"]
+    M9 --> DB
 
-    subgraph Engine["Analysis Engine (Linux / WSL2 / Docker)"]
-        M1["M1: Extraction Engine (engine/extractor.py)"]
-        M2["M2: Vulnerability Scanner (engine/vuln_scanner.py)"]
-        M3["M3: Backdoor Detector (engine/backdoor.py)"]
-        M4S["M4: Secret Scanner (engine/secrets.py)"]
-        M4R["M4: Risk Scoring (engine/scoring.py)"]
-    end
-
-    subgraph Data["Local Knowledge Base"]
+    subgraph KB["Offline Local Knowledge Base"]
         CVE[("data/cve_db.json")]
+        YARA[("data/yara_rules/*.yar")]
         Rules[("data/rules.yaml")]
+        MLMod[("data/models/ml_triage/")]
     end
-
-    Orch -->|"1. Unpack Firmware"| M1
-    M1 -->|"2. Extracted RootFS + Metadata"| M2
-    M1 -->|"2. Extracted RootFS + Metadata"| M3
-    M1 -->|"2. Extracted RootFS + Metadata"| M4S
 
     CVE -.-> M2
-    Rules -.-> M3
-    Rules -.-> M4S
-
-    M2 -->|"Findings[]"| M4R
-    M3 -->|"Findings[]"| M4R
-    M4S -->|"Findings[]"| M4R
-    M1 -->|"Info Findings[]"| M4R
-
-    M4R -->|"Risk Summary + All Findings"| Orch
-    Orch -->|"Persist Results"| DB
+    YARA -.-> M3
+    Rules -.-> M5
+    Rules -.-> M6
+    MLMod -.-> M7
 ```
 
 ---
 
-## 4. Scan Pipeline Lifecycle
+## 2. Security Design Controls
 
-```mermaid
-sequenceDiagram
-    actor User
-    participant UI as Frontend (M6)
-    participant API as FastAPI (M5)
-    participant DB as SQLite
-    participant M1 as Extractor (M1)
-    participant Scanners as M2 / M3 / M4 Parallel
-    participant Score as Risk Scorer (M4)
-
-    User->>UI: Upload firmware (.bin / .img / .squashfs)
-    UI->>API: POST /api/scans (multipart file)
-    API->>DB: Insert scan (status: queued)
-    API-->>UI: 202 Accepted {scan_id}
-
-    API->>DB: Update status: extracting
-    API->>M1: extract(firmware_path, work_dir)
-    M1-->>API: ExtractionResult (rootfs_path, arch, files, info findings)
-
-    API->>DB: Update status: scanning
-    par Concurrent Analysis
-        API->>Scanners: M2 vuln_scanner.scan(extraction)
-        API->>Scanners: M3 backdoor.scan(extraction)
-        API->>Scanners: M4 secrets.scan(extraction)
-    end
-    Scanners-->>API: Validated Finding[] lists
-
-    API->>DB: Update status: scoring
-    API->>Score: calculate_risk(all_findings)
-    Score-->>API: RiskSummary (score, rating, counts)
-
-    API->>DB: Save findings + summary (status: completed)
-
-    loop Poll every 2s until completed/failed
-        UI->>API: GET /api/scans/{scan_id}
-        API-->>UI: Status, progress, findings, risk summary
-    end
-
-    User->>UI: Open / Download HTML Report (or Print to PDF)
-    UI->>API: GET /api/scans/{scan_id}/report?format=html
-    API-->>UI: Standalone print-ready HTML report
-```
+1. **Static Analysis Only:** Extracted firmware binaries are never executed, emulated on the host, or invoked via shell commands.
+2. **Safe Subprocess Execution:** External tools run via `subprocess.run(list_args, shell=False, timeout=...)`.
+3. **Extraction Sandboxing (`engine/extractor.py`):**
+   - Path traversal (`..`, absolute paths, Windows drive letters, null bytes) is blocked before writing.
+   - Escaping symlinks and hardlinks are rejected during archive extraction and pruned after external tool runs.
+   - Resource limits enforce max extracted bytes, max single file size, max file count, max recursion depth, compression ratio cap, minimum free disk space, and wall-clock timeout.
+   - Temporary extraction directories are cleaned up automatically after scan completion.
+4. **Honest Failure Semantics:** If extraction yields `FAILED` (no usable rootfs / encrypted / corrupt), the scan terminates with `status="failed"` rather than reporting a misleading 0-risk completed scan. Partial extractions without a standard rootfs are flagged `status="partial"`.
+5. **Secret Redaction:** Every secret finding and YARA credential/key match redacts raw secret interiors before persistence, logging, API responses, and HTML/JSON/PDF report rendering.
+6. **Container Hardening:** The Docker image runs as unprivileged user `aicuxora` (UID 10001) with `cap_drop: ALL` and `no-new-privileges:true`.
 
 ---
 
-## 5. Repository Structure
+## 3. Repository Layout
 
 ```text
-<repo-root>/
-├── CLAUDE.md                     # Shared team & AI coding contract
-├── README.md                     # Setup, WSL2/Docker instructions, quickstart
-├── ARCHITECTURE.md               # This approved architecture blueprint
-├── requirements.txt              # Python backend & engine dependencies
-├── Dockerfile                    # Reproducible Linux container with firmware tools
-├── docker-compose.yml            # One-command stack (API + Frontend)
-├── .gitignore
-│
-├── engine/                       # Core firmware analysis library
-│   ├── __init__.py
-│   ├── models.py                 # Shared Pydantic contracts (Finding, ExtractionResult, RiskSummary)
-│   ├── utils.py                  # Safe subprocess runner, path sandboxing, ELF helpers, entropy
-│   ├── cli.py                    # Standalone CLI runner for testing individual/all modules
-│   ├── extractor.py              # M1: unblob/binwalk extraction, rootfs discovery, arch, entropy
-│   ├── vuln_scanner.py           # M2: component fingerprinting, local CVE matching, ELF hardening
-│   ├── backdoor.py               # M3: passwd/shadow audit, insecure services, suspicious binaries
-│   ├── secrets.py                # M4: regex & entropy secret detection, key/cert inspection
-│   └── scoring.py                # M4: weighted risk scoring & rating aggregation
-│
-├── api/                          # M5: FastAPI service & orchestration
-│   ├── __init__.py
-│   ├── main.py                   # FastAPI app, routes, CORS
-│   ├── config.py                 # Paths, limits, timeouts
-│   ├── database.py               # SQLite schema & CRUD repository
-│   ├── orchestrator.py           # Background scan pipeline (M1 -> parallel M2/M3/M4 -> scoring)
-│   └── report_gen.py             # Jinja2 HTML (+ optional WeasyPrint PDF) & JSON report builder
-│
-├── reports/
-│   └── templates/
-│       └── report.html           # Print-ready HTML security assessment report
-│
-├── frontend/                     # M6: React + Vite + Tailwind (plain JSX) dashboard
-│   ├── package.json
-│   ├── vite.config.js            # Dev proxy /api -> http://localhost:8000
-│   ├── index.html
-│   └── src/
-│       ├── main.jsx
-│       ├── App.jsx
-│       ├── index.css
-│       ├── api/client.js         # API client matching backend endpoints
-│       └── components/
-│           ├── UploadPanel.jsx       # Drag-and-drop firmware uploader
-│           ├── ScanProgress.jsx      # Pipeline stage & per-module progress tracker
-│           ├── RiskGauge.jsx         # Visual 0-100 risk gauge + severity counters
-│           ├── FindingsTable.jsx     # Filterable, severity-grouped findings explorer
-│           └── ScanHistory.jsx       # Recent scans list + report download triggers
-│
+AICUXORA 2027/
+├── api/
+│   ├── config.py                  # Environment configuration & security limits
+│   ├── database.py                # BaseScanRepository + SQLite ScanDatabase with auto-migration
+│   ├── main.py                    # FastAPI REST API + OpenAPI docs
+│   ├── orchestrator.py            # Fault-isolated pipeline, timing, cancellation, cleanup
+│   └── report_gen.py              # HTML, JSON, SBOM, and optional WeasyPrint PDF renderer
+├── engine/
+│   ├── models.py                  # Canonical Pydantic v2 contracts (Finding, ExtractionResult, RiskSummary, ...)
+│   ├── utils.py                   # Safe subprocess, ELF arch, entropy profile, path sandbox, redaction
+│   ├── extractor.py               # M1: Format/signature/bootloader/kernel detection & safe extraction
+│   ├── vuln_scanner.py            # M2: Multi-source component fingerprinting & CVE correlation
+│   ├── cve_updater.py             # M2: Offline CVE DB validator + optional NVD v2.0 updater
+│   ├── yara_scanner.py            # M3: Categorized YARA scanner & rule manager
+│   ├── binary_analyzer/           # M4: elf_parser, architecture, hardening, function, strings, dependency
+│   ├── backdoor.py                # M5: Accounts, services, persistence, permissions, network indicators
+│   ├── secrets.py                 # M6: PEM key validation, X.509 cert inspection, weak crypto, entropy
+│   ├── ml_triage/                 # M7: feature_extractor, classifier, model_manager, evaluation, predictor
+│   ├── sbom/                      # M8: CycloneDX 1.5 JSON SBOM generator
+│   ├── correlator.py              # Cross-module deduplication and finding corroboration
+│   ├── scoring.py                 # M9: Explainable 0-100 risk scoring & prioritized remediation
+│   ├── validation/                # M13: Ground-truth manifest, metrics (TP/FP/TN/FN/F1), benchmark runner
+│   └── cli.py                     # Standalone CLI runner
 ├── data/
-│   ├── cve_db.json               # M2: Local offline CVE database (IoTGoat & DVRF covered)
-│   └── rules.yaml                # M3 & M4: Editable backdoor, service, and secret rules
-│
-├── scripts/
-│   └── setup_wsl.sh              # One-shot WSL2 Ubuntu tool & Python environment installer
-│
-├── tests/
-│   ├── fixtures/
-│   │   └── mock_rootfs/          # Lightweight fake embedded rootfs for instant testing
-│   ├── test_contracts.py         # Schema compliance tests for all modules
-│   └── test_pipeline.py          # End-to-end orchestrator & API smoke tests
-│
-├── samples/                      # Git-ignored test firmware (IoTGoat, DVRF, clean OpenWrt)
-├── workspace/                    # Git-ignored runtime uploads & extracted temp directories
-└── docs/                         # Day-4 all-hands docs, PPT, demo assets
+│   ├── cve_db.json                # Offline local CVE dataset (v2.0.0)
+│   ├── rules.yaml                 # Service, backdoor, password, and secret regex rules
+│   ├── yara_rules/                # 10 categorized .yar rule files
+│   └── validation_manifest.json   # Documented ground-truth validation manifest
+├── reports/templates/report.html  # Print-ready standalone HTML report template
+├── frontend/                      # Existing React + Vite dashboard (preserved intact)
+├── scripts/setup_wsl.sh           # WSL2 Ubuntu toolchain setup script
+├── tests/                         # Contract, pipeline, unit, security, API, and validation suites
+├── Dockerfile                     # Unprivileged Linux container with firmware extraction toolchain
+└── docker-compose.yml             # Backend + Frontend compose stack
 ```
 
 ---
 
-## 6. Shared Data Contracts (`engine/models.py`)
+## 4. Data Contracts & Database Extensibility
 
-### 6.1 Canonical Finding Contract
-Every analyzer (`extractor`, `vuln_scanner`, `backdoor_detector`, `secret_scanner`) emits `list[Finding]`:
-
-```json
-{
-  "module": "backdoor_detector",
-  "type": "hardcoded_credential",
-  "severity": "critical",
-  "title": "Root account with weak password hash",
-  "file": "/etc/shadow",
-  "evidence": "root:$1$abc... (truncated)",
-  "cve": null,
-  "cvss": 9.8,
-  "recommendation": "Remove default root password; force change on first boot"
-}
-```
-
-- `module`: `"extractor" | "vuln_scanner" | "backdoor_detector" | "secret_scanner"`
-- `severity`: `"critical" | "high" | "medium" | "low" | "info"`
-- `evidence`: truncated to ≤ 300 chars; secrets redacted.
-
-### 6.2 Fixed Module Function Signatures
-- **M1:** `extract(firmware_path: str, output_dir: str, timeout: int = 120) -> ExtractionResult`
-- **M2:** `scan(extraction: ExtractionResult, cve_db_path: str | None = None) -> list[Finding]`
-- **M3:** `scan(extraction: ExtractionResult, rules_path: str | None = None) -> list[Finding]`
-- **M4 (Secrets):** `scan(extraction: ExtractionResult, rules_path: str | None = None) -> list[Finding]`
-- **M4 (Scoring):** `calculate_risk(findings: list[Finding]) -> RiskSummary`
-
-### 6.3 REST API Endpoints
-- `GET /api/health` — Service & Linux toolchain status
-- `POST /api/scans` — Multipart firmware upload (returns `202 Accepted` + scan metadata)
-- `GET /api/scans` — Scan history list
-- `GET /api/scans/{scan_id}` — Poll live status, module progress, `risk_summary`, and `findings` (optional `?severity=` / `?module=` filters)
-- `GET /api/scans/{scan_id}/report?format=html|json|pdf` — Primary standalone print-ready HTML report (plus JSON; optional PDF if WeasyPrint installed)
-- `DELETE /api/scans/{scan_id}` — Delete scan record and workspace files
+- **Canonical `Finding` Schema (`engine/models.py`):** Preserves all original fields (`module`, `type`, `severity`, `title`, `file`, `evidence`, `cve`, `cvss`, `recommendation`) and adds backward-compatible optional fields (`confidence`, `category`, `classification`, `needs_verification`, `cwe`, `metadata`).
+- **Database Migration & PostgreSQL Readiness (`api/database.py`):**
+  - `ScanDatabase` implements `BaseScanRepository` and auto-migrates legacy `scans.db` tables via `ALTER TABLE`.
+  - Tables: `scans`, `findings`, `module_executions`, `validation_runs` with indexes on `scans(sha256)`, `scans(created_at)`, `findings(scan_id)`, `findings(severity)`, `findings(module)`, and `module_executions(scan_id)`.
+  - Future PostgreSQL support requires only adding a `PostgresScanRepository(BaseScanRepository)` without modifying the engine or routes.

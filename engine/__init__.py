@@ -1,8 +1,12 @@
-"""Firmware Analyser core analysis engine."""
+"""AICUXORA 2027 core firmware analysis engine."""
 
 from engine.models import (
+    ComponentInfo,
     ExtractionResult,
+    ExtractionStatus,
     Finding,
+    FindingClassification,
+    ModuleExecutionRecord,
     ModuleName,
     RiskSummary,
     ScanStatus,
@@ -10,8 +14,12 @@ from engine.models import (
 )
 
 __all__ = [
+    "ComponentInfo",
     "ExtractionResult",
+    "ExtractionStatus",
     "Finding",
+    "FindingClassification",
+    "ModuleExecutionRecord",
     "ModuleName",
     "RiskSummary",
     "ScanStatus",

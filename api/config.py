@@ -1,4 +1,4 @@
-"""Central configuration for the FastAPI backend and scan pipeline."""
+"""Central configuration for AICUXORA 2027 FastAPI backend and analysis pipeline."""
 
 from __future__ import annotations
 
@@ -16,6 +16,20 @@ DB_PATH = Path(os.getenv("FIRMWARE_DB_PATH", str(DATA_DIR / "scans.db")))
 EXTRACTION_TIMEOUT = int(os.getenv("EXTRACTION_TIMEOUT", "120"))
 MAX_UPLOAD_MB = int(os.getenv("MAX_UPLOAD_MB", "200"))
 MAX_UPLOAD_BYTES = MAX_UPLOAD_MB * 1024 * 1024
+MAX_EXTRACTED_MB = int(os.getenv("MAX_EXTRACTED_MB", "1024"))
+MAX_EXTRACTED_BYTES = MAX_EXTRACTED_MB * 1024 * 1024
+MAX_EXTRACTED_FILES = int(os.getenv("MAX_EXTRACTED_FILES", "50000"))
+MAX_RECURSION_DEPTH = int(os.getenv("MAX_RECURSION_DEPTH", "4"))
+MAX_WORKERS = max(1, min(8, int(os.getenv("SCAN_MAX_WORKERS", "4"))))
+CLEANUP_EXTRACTS_AFTER_SCAN = os.getenv("CLEANUP_EXTRACTS_AFTER_SCAN", "true").lower() in ("1", "true", "yes")
+
+# Optional deployment access control (unset = open for local development)
+API_KEY = os.getenv("AICUXORA_API_KEY", "").strip() or None
+CORS_ALLOW_ORIGINS = [
+    origin.strip()
+    for origin in os.getenv("CORS_ALLOW_ORIGINS", "*").split(",")
+    if origin.strip()
+]
 
 
 def ensure_runtime_dirs() -> None:

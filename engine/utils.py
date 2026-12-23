@@ -1,4 +1,4 @@
-"""Shared safety, subprocess, ELF, entropy, and path utilities for M1-M5."""
+"""Shared safety, subprocess, ELF, entropy, and path utilities for AICUXORA 2027."""
 
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ import struct
 import subprocess
 from collections import Counter
 from pathlib import Path
-from typing import Iterator, Optional
+from typing import Any, Iterator, Optional
 
 ELF_MAGIC = b"\x7fELF"
 
@@ -23,11 +23,12 @@ _ELF_MACHINE_MAP = {
     21: "PowerPC64",
     40: "ARM",
     62: "x86_64",
-    183: "AArch64",
+    183: "ARM64",
     243: "RISC-V",
 }
 
 _PRINTABLE_RE = re.compile(rb"[\x20-\x7e]{4,}")
+_SAFE_FILENAME_RE = re.compile(r"[^A-Za-z0-9._-]")
 
 
 def command_exists(binary: str) -> bool:
@@ -36,21 +37,39 @@ def command_exists(binary: str) -> bool:
 
 
 def detect_available_tools() -> dict[str, bool]:
-    """Inspect host/container for external firmware analysis binaries and optional Python libs."""
-    tools = {
+    """Inspect host/container for external firmware analysis binaries and Python libraries."""
+    tools: dict[str, bool] = {
         "unblob": command_exists("unblob"),
         "binwalk": command_exists("binwalk"),
+        "unsquashfs": command_exists("unsquashfs"),
+        "sasquatch": command_exists("sasquatch"),
+        "jefferson": command_exists("jefferson"),
+        "ubireader": command_exists("ubireader_extract_files"),
+        "cpio": command_exists("cpio"),
+        "debugfs": command_exists("debugfs"),
+        "7z": command_exists("7z"),
         "file": command_exists("file"),
         "strings": command_exists("strings"),
         "checksec": command_exists("checksec"),
         "r2": command_exists("r2") or command_exists("radare2"),
+        "ghidra": command_exists("analyzeHeadless"),
     }
-    for pkg in ("lief", "cryptography", "weasyprint"):
+    python_pkgs = {
+        "lief": "lief",
+        "pyelftools": "elftools",
+        "yara": "yara",
+        "cryptography": "cryptography",
+        "scikit_learn": "sklearn",
+        "xgboost": "xgboost",
+        "r2pipe": "r2pipe",
+        "weasyprint": "weasyprint",
+    }
+    for label, mod_name in python_pkgs.items():
         try:
-            __import__(pkg)
-            tools[pkg] = True
+            __import__(mod_name)
+            tools[label] = True
         except Exception:
-            tools[pkg] = False
+            tools[label] = False
     return tools
 
 
@@ -77,6 +96,40 @@ def run_cmd(
         return 124, "", f"Command timed out after {timeout}s: {' '.join(cmd)}"
     except Exception as exc:
         return 1, "", str(exc)
+
+
+def sanitize_filename(filename: str, fallback: str = "firmware.bin") -> str:
+    """Return a safe basename stripped of directory components and unsafe characters."""
+    base = Path(filename.replace("\\", "/")).name.strip()
+    if not base or base in (".", ".."):
+        return fallback
+    cleaned = _SAFE_FILENAME_RE.sub("_", base).lstrip(".")
+    if not cleaned:
+        return fallback
+    return cleaned[:180]
+
+
+def validate_path_within(base_dir: Path, target: Path) -> bool:
+    """Return True iff target resolves strictly within base_dir."""
+    try:
+        base_resolved = base_dir.resolve()
+        target_resolved = target.resolve()
+        target_resolved.relative_to(base_resolved)
+        return True
+    except (ValueError, OSError):
+        return False
+
+
+def check_disk_space(path: str | Path, min_free_bytes: int = 100 * 1024 * 1024) -> tuple[bool, int]:
+    """Check whether sufficient free disk space is available at path."""
+    target = Path(path)
+    while not target.exists() and target != target.parent:
+        target = target.parent
+    try:
+        usage = shutil.disk_usage(target)
+        return usage.free >= min_free_bytes, usage.free
+    except OSError:
+        return True, 0
 
 
 def sha256_file(path: str | Path) -> str:
@@ -114,6 +167,51 @@ def file_entropy(path: str | Path, max_bytes: int = 16 * 1024 * 1024) -> float:
     return round(sum(entropies) / len(entropies), 3)
 
 
+def block_entropy_profile(
+    path: str | Path,
+    num_sections: int = 16,
+    max_bytes: int = 32 * 1024 * 1024,
+) -> tuple[float, list[dict[str, Any]]]:
+    """Compute average entropy and a compact section-by-section entropy profile."""
+    file_path = Path(path)
+    size = file_path.stat().st_size
+    if size == 0:
+        return 0.0, []
+
+    scan_size = min(size, max_bytes)
+    section_size = max(4096, math.ceil(scan_size / max(1, num_sections)))
+    sections: list[dict[str, Any]] = []
+    offset = 0
+
+    with open(file_path, "rb") as handle:
+        while offset < scan_size:
+            chunk = handle.read(min(section_size, scan_size - offset))
+            if not chunk:
+                break
+            ent = round(shannon_entropy(chunk), 3)
+            classification = (
+                "high_entropy_encrypted_or_compressed"
+                if ent >= 7.5
+                else "compressed_or_code"
+                if ent >= 6.0
+                else "structured_data_or_text"
+                if ent >= 2.0
+                else "padding_or_sparse"
+            )
+            sections.append(
+                {
+                    "offset": offset,
+                    "size": len(chunk),
+                    "entropy": ent,
+                    "classification": classification,
+                }
+            )
+            offset += len(chunk)
+
+    avg = round(sum(s["entropy"] for s in sections) / len(sections), 3) if sections else 0.0
+    return avg, sections
+
+
 def is_elf_file(path: str | Path) -> bool:
     """Return True if path is a regular file starting with the ELF magic header."""
     try:
@@ -131,6 +229,8 @@ def detect_elf_arch(path: str | Path) -> Optional[str]:
         if len(header) < 20 or header[:4] != ELF_MAGIC:
             return None
         ei_data = header[5]  # 1 = little-endian, 2 = big-endian
+        if ei_data not in (1, 2):
+            return None
         endian = "<" if ei_data == 1 else ">"
         e_machine = struct.unpack(f"{endian}H", header[18:20])[0]
         arch = _ELF_MACHINE_MAP.get(e_machine)
@@ -199,8 +299,8 @@ def iter_rootfs_files(
     count = 0
     for dirpath, dirnames, filenames in os.walk(root, followlinks=False):
         # Prune symlinked directories to avoid traversal loops
-        dirnames[:] = [d for d in dirnames if not (Path(dirpath) / d).is_symlink()]
-        for fname in filenames:
+        dirnames[:] = sorted(d for d in dirnames if not (Path(dirpath) / d).is_symlink())
+        for fname in sorted(filenames):
             fpath = Path(dirpath) / fname
             if fpath.is_symlink() or not fpath.is_file():
                 continue
@@ -221,5 +321,6 @@ def redact_secret(value: str, visible_prefix: int = 6, visible_suffix: int = 4) 
     """Redact the interior of a secret token while preserving enough context for proof."""
     cleaned = value.strip()
     if len(cleaned) <= visible_prefix + visible_suffix + 4:
-        return cleaned[:4] + "**** (redacted)"
+        prefix = cleaned[: min(3, len(cleaned))]
+        return f"{prefix}**** (redacted)"
     return f"{cleaned[:visible_prefix]}...****...{cleaned[-visible_suffix:]} (redacted)"
