@@ -150,7 +150,11 @@ def _parse_with_pyelftools(rel_path: str, abs_path: Path) -> Optional[ELFAnalysi
                 arch = "MIPSEL"
             analysis.arch = arch
 
-            # Segments
+            imported: set[str] = set()
+            exported: set[str] = set()
+            libs: list[str] = []
+
+            # Segments (also parse PT_DYNAMIC tags & dynsym directly so `sstrip`'d ELFs with e_shnum==0 work!)
             for seg in elf.iter_segments():
                 p_type = str(seg["p_type"])
                 p_flags = int(seg["p_flags"])
@@ -172,10 +176,51 @@ def _parse_with_pyelftools(rel_path: str, abs_path: Path) -> Optional[ELFAnalysi
                             analysis.interpreter = interp
                     except Exception:
                         pass
-
-            imported: set[str] = set()
-            exported: set[str] = set()
-            libs: list[str] = []
+                elif p_type == "PT_DYNAMIC":
+                    try:
+                        for tag in seg.iter_tags():
+                            t_name = tag.entry.d_tag
+                            if t_name == "DT_NEEDED":
+                                val = getattr(tag, "needed", None)
+                                if val and val not in libs:
+                                    libs.append(val)
+                            elif t_name == "DT_RPATH":
+                                val = getattr(tag, "rpath", None)
+                                if val:
+                                    for p in val.split(":"):
+                                        if p and p not in analysis.rpath:
+                                            analysis.rpath.append(p)
+                            elif t_name == "DT_RUNPATH":
+                                val = getattr(tag, "runpath", None)
+                                if val:
+                                    for p in val.split(":"):
+                                        if p and p not in analysis.runpath:
+                                            analysis.runpath.append(p)
+                            elif t_name == "DT_BIND_NOW":
+                                analysis.has_bind_now = True
+                            elif t_name == "DT_FLAGS" and (int(tag.entry.d_val) & 0x8):
+                                analysis.has_bind_now = True
+                            elif t_name == "DT_FLAGS_1":
+                                val_int = int(tag.entry.d_val)
+                                if val_int & 0x1:  # DF_1_NOW
+                                    analysis.has_bind_now = True
+                                if val_int & 0x08000000:  # DF_1_PIE
+                                    analysis.has_pie_flag = True
+                    except Exception:
+                        pass
+                    try:
+                        for sym in seg.iter_symbols():
+                            name = sym.name
+                            if not name:
+                                continue
+                            shndx = sym["st_shndx"]
+                            bind = sym["st_info"]["bind"]
+                            if shndx == "SHN_UNDEF":
+                                imported.add(name)
+                            elif bind in ("STB_GLOBAL", "STB_WEAK"):
+                                exported.add(name)
+                    except Exception:
+                        pass
 
             # Sections
             for sec in elf.iter_sections():
@@ -232,11 +277,15 @@ def _parse_with_pyelftools(rel_path: str, abs_path: Path) -> Optional[ELFAnalysi
                         elif t_name == "DT_RPATH":
                             val = getattr(tag, "rpath", None)
                             if val:
-                                analysis.rpath.extend(p for p in val.split(":") if p)
+                                for p in val.split(":"):
+                                    if p and p not in analysis.rpath:
+                                        analysis.rpath.append(p)
                         elif t_name == "DT_RUNPATH":
                             val = getattr(tag, "runpath", None)
                             if val:
-                                analysis.runpath.extend(p for p in val.split(":") if p)
+                                for p in val.split(":"):
+                                    if p and p not in analysis.runpath:
+                                        analysis.runpath.append(p)
                         elif t_name == "DT_BIND_NOW":
                             analysis.has_bind_now = True
                         elif t_name == "DT_FLAGS" and (int(tag.entry.d_val) & 0x8):
