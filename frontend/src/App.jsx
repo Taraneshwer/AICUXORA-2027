@@ -7,6 +7,7 @@ import {
   getReportUrl,
   uploadFirmware,
 } from "./api/client.js";
+import CompareView from "./components/CompareView.jsx";
 import FindingsTable from "./components/FindingsTable.jsx";
 import RiskGauge from "./components/RiskGauge.jsx";
 import ScanHistory from "./components/ScanHistory.jsx";
@@ -20,6 +21,7 @@ export default function App() {
   const [health, setHealth] = useState(null);
   const [scans, setScans] = useState([]);
   const [activeScan, setActiveScan] = useState(null);
+  const [viewMode, setViewMode] = useState("dashboard");
   const [isUploading, setIsUploading] = useState(false);
   const [error, setError] = useState("");
 
@@ -94,6 +96,30 @@ export default function App() {
             </p>
           </div>
           <div className="flex items-center gap-3 text-xs">
+            <nav className="flex rounded-lg border border-slate-700 bg-slate-950 p-0.5">
+              <button
+                type="button"
+                onClick={() => setViewMode("dashboard")}
+                className={`rounded-md px-3 py-1 font-semibold transition ${
+                  viewMode === "dashboard"
+                    ? "bg-cyan-500 text-slate-950"
+                    : "text-slate-300 hover:text-white"
+                }`}
+              >
+                Dashboard
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewMode("compare")}
+                className={`rounded-md px-3 py-1 font-semibold transition ${
+                  viewMode === "compare"
+                    ? "bg-cyan-500 text-slate-950"
+                    : "text-slate-300 hover:text-white"
+                }`}
+              >
+                Compare Scans
+              </button>
+            </nav>
             <span
               className={`rounded-full border px-3 py-1 font-medium ${
                 health?.status === "ok"
@@ -112,7 +138,10 @@ export default function App() {
           <ScanHistory
             scans={scans}
             activeScanId={activeScan?.id}
-            onSelect={loadScan}
+            onSelect={(id) => {
+              setViewMode("dashboard");
+              loadScan(id);
+            }}
             onDelete={handleDelete}
           />
         </aside>
@@ -124,58 +153,66 @@ export default function App() {
             </div>
           )}
 
-          <UploadPanel onUpload={handleUpload} isUploading={isUploading} />
-
-          {activeScan && (
+          {viewMode === "compare" ? (
+            <CompareView scans={scans} />
+          ) : (
             <>
-              <ScanProgress scan={activeScan} />
+              <UploadPanel onUpload={handleUpload} isUploading={isUploading} />
 
-              {RESULT_STATUSES.has(activeScan.status) && (
+              {activeScan && (
                 <>
-                  {activeScan.status !== "completed" && (
-                    <div
-                      className={`rounded-lg border px-4 py-3 text-xs ${
-                        activeScan.status === "failed"
-                          ? "border-rose-700 bg-rose-950/60 text-rose-200"
-                          : activeScan.status === "inconclusive"
-                          ? "border-amber-600/70 bg-amber-950/50 text-amber-200"
-                          : "border-cyan-600/60 bg-cyan-950/40 text-cyan-200"
-                      }`}
-                    >
-                      <strong className="uppercase">{activeScan.status} Assessment: </strong>
-                      {activeScan.risk_summary?.assessment_note ||
-                        activeScan.error_message ||
-                        "Firmware extraction or analysis was incomplete. Do not assume this device is safe."}
-                    </div>
+                  <ScanProgress scan={activeScan} />
+
+                  {RESULT_STATUSES.has(activeScan.status) && (
+                    <>
+                      {activeScan.status !== "completed" && (
+                        <div
+                          className={`rounded-lg border px-4 py-3 text-xs ${
+                            activeScan.status === "failed"
+                              ? "border-rose-700 bg-rose-950/60 text-rose-200"
+                              : "border-amber-500/70 bg-amber-950/60 text-amber-100"
+                          }`}
+                        >
+                          <strong className="uppercase">
+                            {activeScan.status === "partial"
+                              ? "Partial Scan Warning — Cannot Decide Release: "
+                              : `${activeScan.status} Assessment — Cannot Decide Release: `}
+                          </strong>
+                          {activeScan.risk_summary?.assessment_note ||
+                            activeScan.error_message ||
+                            "Firmware extraction or analysis was incomplete. Do not treat this firmware as safe."}
+                        </div>
+                      )}
+
+                      <div className="flex flex-wrap items-center justify-end gap-2">
+                        <a
+                          href={getReportUrl(activeScan.id, "html")}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="rounded-lg bg-cyan-500 px-4 py-2 text-xs font-semibold text-slate-950 hover:bg-cyan-400"
+                        >
+                          Open HTML Report (Print / Save PDF)
+                        </a>
+                        <a
+                          href={getReportUrl(activeScan.id, "json")}
+                          className="rounded-lg border border-slate-700 bg-slate-900 px-4 py-2 text-xs font-semibold text-slate-200 hover:bg-slate-800"
+                        >
+                          Download JSON
+                        </a>
+                        {activeScan.sbom && (
+                          <a
+                            href={getReportUrl(activeScan.id, "sbom")}
+                            className="rounded-lg border border-slate-700 bg-slate-900 px-4 py-2 text-xs font-semibold text-slate-200 hover:bg-slate-800"
+                          >
+                            Download SBOM
+                          </a>
+                        )}
+                      </div>
+
+                      <RiskGauge scan={activeScan} />
+                      <FindingsTable findings={activeScan.findings || []} />
+                    </>
                   )}
-
-                  <div className="flex flex-wrap items-center justify-end gap-2">
-                    <a
-                      href={getReportUrl(activeScan.id, "html")}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="rounded-lg bg-cyan-500 px-4 py-2 text-xs font-semibold text-slate-950 hover:bg-cyan-400"
-                    >
-                      Open HTML Report (Print / Save PDF)
-                    </a>
-                    <a
-                      href={getReportUrl(activeScan.id, "json")}
-                      className="rounded-lg border border-slate-700 bg-slate-900 px-4 py-2 text-xs font-semibold text-slate-200 hover:bg-slate-800"
-                    >
-                      Download JSON
-                    </a>
-                    {activeScan.sbom && (
-                      <a
-                        href={getReportUrl(activeScan.id, "sbom")}
-                        className="rounded-lg border border-slate-700 bg-slate-900 px-4 py-2 text-xs font-semibold text-slate-200 hover:bg-slate-800"
-                      >
-                        Download SBOM
-                      </a>
-                    )}
-                  </div>
-
-                  <RiskGauge scan={activeScan} />
-                  <FindingsTable findings={activeScan.findings || []} />
                 </>
               )}
             </>

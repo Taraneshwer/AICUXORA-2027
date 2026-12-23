@@ -1,4 +1,5 @@
 import React from "react";
+import { getReleaseDecision } from "../utils/releaseDecision.js";
 
 export default function ScanHistory({ scans, activeScanId, onSelect, onDelete }) {
   return (
@@ -9,6 +10,9 @@ export default function ScanHistory({ scans, activeScanId, onSelect, onDelete })
       <div className="space-y-2 max-h-[520px] overflow-y-auto pr-1">
         {scans.map((item) => {
           const active = item.id === activeScanId;
+          const isPartial = item.status === "partial";
+          const isFinished = ["completed", "partial", "inconclusive", "failed"].includes(item.status);
+          const decision = isFinished ? getReleaseDecision(item) : null;
           return (
             <div
               key={item.id}
@@ -16,6 +20,8 @@ export default function ScanHistory({ scans, activeScanId, onSelect, onDelete })
               className={`cursor-pointer rounded-lg border p-3 transition ${
                 active
                   ? "border-cyan-500 bg-cyan-950/30"
+                  : isPartial
+                  ? "border-amber-600/50 bg-amber-950/15 hover:border-amber-500/70"
                   : "border-slate-800 bg-slate-950/60 hover:border-slate-700"
               }`}
             >
@@ -36,8 +42,14 @@ export default function ScanHistory({ scans, activeScanId, onSelect, onDelete })
                 </button>
               </div>
               <div className="mt-1 flex items-center justify-between text-xs text-slate-400">
-                <span className="uppercase">{item.status}</span>
-                {item.risk_score != null ? (
+                <span className={`uppercase ${isPartial ? "font-semibold text-amber-300" : ""}`}>
+                  {item.status}
+                </span>
+                {isPartial ? (
+                  <span className="font-semibold text-amber-300">
+                    {item.risk_score != null ? `${item.risk_score}/100 (Partial)` : "Partial"}
+                  </span>
+                ) : item.risk_score != null ? (
                   <span className="font-semibold text-slate-200">
                     {item.risk_score}/100 ({item.risk_rating})
                   </span>
@@ -45,6 +57,13 @@ export default function ScanHistory({ scans, activeScanId, onSelect, onDelete })
                   <span className="font-semibold text-amber-300">{item.risk_rating}</span>
                 ) : null}
               </div>
+              {decision && (
+                <div className="mt-1.5">
+                  <span className={`inline-block rounded-full border px-2 py-0.5 text-[10px] font-semibold ${decision.badgeClass}`}>
+                    {decision.label}
+                  </span>
+                </div>
+              )}
             </div>
           );
         })}
