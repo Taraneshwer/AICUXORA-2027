@@ -48,7 +48,7 @@ flowchart TB
 | Container | Contents | Mounts |
 |---|---|---|
 | `backend` | Python 3.11, FastAPI, extraction tools. Limits: 2 CPUs, 2 GB memory, 256 processes | `./data` to `/app/data`; `./samples` (read-only) to `/app/samples`; named volume `workspace` to `/app/workspace` |
-| `frontend` | Node 20, Vite development server | `./frontend` to `/app` |
+| `frontend` | Node 20, Vite development server, packages installed with `npm ci` | `./frontend` to `/app`; named volume `frontend_node_modules` to `/app/node_modules` |
 
 Uploads and the scan database (`/app/workspace/scans.db`) live in the `workspace` volume. `docker compose down -v` removes it and deletes all saved scans.
 
@@ -63,9 +63,10 @@ Uploads and the scan database (`/app/workspace/scans.db`) live in the `workspace
    - Escaping symlinks and hardlinks are rejected during archive extraction and pruned after external tool runs.
    - Resource limits enforce max extracted bytes, max single file size, max file count, max recursion depth, compression ratio cap, minimum free disk space, and wall-clock timeout.
    - Temporary extraction directories are cleaned up automatically after scan completion.
-4. **Honest Failure Semantics:** If extraction yields `FAILED` (no usable rootfs / encrypted / corrupt), the scan terminates with `status="failed"` rather than reporting a misleading 0-risk completed scan. Partial extractions without a standard rootfs are flagged `status="partial"`.
-5. **Secret Redaction:** Every secret finding and YARA credential/key match redacts raw secret interiors before persistence, logging, API responses, and HTML and JSON report rendering.
+4. **Honest Failure Semantics:** If extraction yields `FAILED` (no usable rootfs / encrypted / corrupt), the scan terminates with `status="failed"` rather than reporting a misleading 0-risk completed scan. Partial extractions without a standard rootfs are flagged `status="partial"`. A password-protected ZIP entry, a damaged SquashFS file system or a crashed analysis module (including missing or unloadable detection rules) gives a partial scan, and the decision is **Cannot decide**.
+5. **Secret Redaction:** Every secret finding and YARA credential/key match redacts raw secret interiors before persistence, logging, API responses, and HTML and JSON report rendering. Password hashes and inline credentials are also masked in backdoor and account evidence.
 6. **Container Hardening:** The backend container runs as unprivileged user `aicuxora` (UID 10001) with a read-only root file system, `cap_drop: ALL` and `no-new-privileges:true`.
+7. **Local access only:** Docker publishes ports 8000 and 5173 on `127.0.0.1` only, so the dashboard and API open only on the computer that runs them.
 
 ---
 

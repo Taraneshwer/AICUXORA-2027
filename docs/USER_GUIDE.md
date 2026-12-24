@@ -11,19 +11,25 @@ docker compose up --build
 - **FirmScope Dashboard:** `http://localhost:5173`
 - **REST API & Swagger Docs:** `http://localhost:8000/docs`
 
+Docker publishes ports 8000 and 5173 on `127.0.0.1` only, so the dashboard and API open only on the computer that runs them.
+
 In Docker, uploads and the scan database are kept in the named volume `workspace` (database at `/app/workspace/scans.db` in the backend container). `docker compose down` keeps them. **`docker compose down -v` deletes all saved scans.** To back up:
 
 ```bash
 docker compose stop backend
-docker compose cp backend:/app/workspace ./firmscope-backup
+docker compose cp backend:/app/workspace/. ../firmscope-backup
 docker compose start backend
 ```
 
 To restore:
 
 ```bash
-docker compose run --rm --no-deps -v "${PWD}/firmscope-backup:/backup:ro" backend cp -r /backup/. /app/workspace/
+docker compose stop backend
+docker compose run --rm --no-deps -v "${PWD}/../firmscope-backup:/backup:ro" backend cp -r /backup/. /app/workspace/
+docker compose start backend
 ```
+
+Keep backups outside the repository folder: they can contain firmware.
 
 ### Local Development (Python Backend + React Frontend)
 ```bash
@@ -45,7 +51,7 @@ cd frontend && npm install && npm run dev
    ![Scan result page](images/scan.png)
 
 3. **History:** search saved scans, filter by status or release decision, start a comparison or delete a scan.
-4. **Compare:** choose an original and an updated scan. FirmScope reuses the saved results and lists **New**, **Unconfirmed**, **Remaining** and **Resolved** findings, component version changes and the score change. A missing CVE is Unconfirmed when the component is still present but its version cannot be read. A renamed program can still be missed.
+4. **Compare:** choose an original and an updated scan. FirmScope reuses the saved results and lists **New**, **Unconfirmed**, **Remaining** and **Resolved** findings, component version changes and the score change. **Resolved** means the finding is no longer detected in the updated firmware, not that the fix has been verified. A missing CVE is Unconfirmed when the component is still present but no copy has a readable version. A renamed program, or a second copy whose version cannot be read, can still show a missing CVE as Resolved.
 
    ![Comparison page](images/comparison.png)
 
@@ -62,6 +68,8 @@ cd frontend && npm install && npm run dev
    ![System page](images/system.png)
 
 ## 3. Release Decision Criteria
+
+A password-protected ZIP entry, a damaged SquashFS file system or a crashed analysis module (including missing or unloadable detection rules) gives a partial scan, and the decision is **Cannot decide**.
 
 | Decision | Condition |
 |---|---|

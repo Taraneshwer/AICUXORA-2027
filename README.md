@@ -38,7 +38,7 @@ Objectives:
 | Backdoor and configuration audit | Accounts and password hashes, startup scripts, Telnet and other services, file permissions, hardcoded IP addresses |
 | Secrets scan | Private keys, tokens, passwords and weak TLS settings, with the values masked |
 | Risk score and release decision | 0 to 100 with reasons; Ready to release, Release with fixes, Hold release or Cannot decide |
-| Version comparison | Resolved, New, Remaining and Unconfirmed findings, plus component changes |
+| Version comparison | Resolved (no longer detected), New, Remaining and Unconfirmed findings, plus component changes |
 | Reports | HTML, JSON and a CycloneDX 1.5 component list (SBOM). The PDF option returns printable HTML in the Docker image |
 | Web dashboard and REST API | Upload, progress, results, history, comparison, components, reports and system status |
 
@@ -60,7 +60,7 @@ Upload -> Extraction -> [ CVE | YARA | Secrets ]  (in parallel)
        -> Component list (SBOM) -> Merge duplicates and score -> Save -> Release decision
 ```
 
-If one engine fails, the error is recorded and the others still run. If the firmware cannot be unpacked, the scan has no score. Details: [ARCHITECTURE.md](ARCHITECTURE.md).
+If one engine fails, the error is recorded and the others still run. A password-protected ZIP entry, a damaged SquashFS file system or a crashed analysis module (including missing or unloadable detection rules) gives a partial scan, and the decision is **Cannot decide**. If the firmware cannot be unpacked, the scan has no score. Details: [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ## Setup
 
@@ -75,6 +75,8 @@ docker compose up --build
 - Dashboard: http://localhost:5173
 - API documentation: http://localhost:8000/docs
 
+Docker publishes ports 8000 and 5173 on `127.0.0.1` only, so the dashboard and API open only on the computer that runs them. The frontend container installs packages with `npm ci` and keeps `node_modules` in its own volume.
+
 ### Saved data: where it is, backup and reset
 
 In Docker, uploads and the scan database are kept in a named volume called `workspace` (Compose prefixes it with the project folder name). The database is at `/app/workspace/scans.db` inside the backend container.
@@ -83,19 +85,21 @@ In Docker, uploads and the scan database are kept in a named volume called `work
 # Stop the containers; saved scans are kept
 docker compose down
 
-# Back up uploads and the database to a folder on your computer
+# Back up uploads and the database to a folder next to the repository
 docker compose stop backend
-docker compose cp backend:/app/workspace ./firmscope-backup
+docker compose cp backend:/app/workspace/. ../firmscope-backup
 docker compose start backend
 
 # Restore that backup
-docker compose run --rm --no-deps -v "${PWD}/firmscope-backup:/backup:ro" backend cp -r /backup/. /app/workspace/
+docker compose stop backend
+docker compose run --rm --no-deps -v "${PWD}/../firmscope-backup:/backup:ro" backend cp -r /backup/. /app/workspace/
+docker compose start backend
 
 # Reset: THIS DELETES ALL SAVED SCANS, comparisons and uploads
 docker compose down -v
 ```
 
-Keep backups out of Git: they can contain firmware.
+Keep backups outside the repository folder: they can contain firmware.
 
 ### Run without Docker (development)
 
@@ -118,17 +122,17 @@ Docker on WSL2, container limit 2 CPUs and 2 GB, 24 December 2026.
 
 | Firmware | Processor | Files | Score | Critical / High / Medium / Low / Info | Scan time |
 |---|---|---|---|---|---|
-| OWASP IoTGoat, x86 | x86 | 1,031 | 100 | 3 / 11 / 63 / 22 / 1 | 16.6 s |
-| OWASP IoTGoat, Raspberry Pi 2 | ARM | 1,011 | 100 | 3 / 12 / 65 / 22 / 0 | 15.9 s |
-| D-Link DIR-868L rev B | ARM | 2,099 | 100 | 3 / 8 / 151 / 91 / 1 | 29.3 s |
-| DVRF v03 | MIPSEL | 235 | 58 | 0 / 5 / 113 / 53 / 1 | 18.1 s |
-| OpenWrt 23.05.5, x86-64 | x86_64 | 1,069 | 53 | 1 / 0 / 23 / 25 / 1 | 13.9 s |
-| OpenWrt 22.03.7, Archer C7 v2 | MIPS | 1,046 | 83 | 1 / 2 / 23 / 24 / 1 | 17.6 s |
-| OpenWrt 23.05.5, Archer C7 v2 | MIPS | 1,051 | 53 | 1 / 0 / 21 / 23 / 1 | 18.5 s |
+| OWASP IoTGoat, x86 | x86 | 1,031 | 100 | 3 / 11 / 63 / 22 / 1 | 16.4 s |
+| OWASP IoTGoat, Raspberry Pi 2 | ARM | 1,011 | 100 | 3 / 12 / 65 / 22 / 0 | 15.1 s |
+| D-Link DIR-868L rev B | ARM | 2,099 | 100 | 3 / 8 / 151 / 91 / 1 | 31.7 s |
+| DVRF v03 | MIPSEL | 235 | 58 | 0 / 5 / 113 / 53 / 1 | 19.5 s |
+| OpenWrt 23.05.5, x86-64 | x86_64 | 1,069 | 53 | 1 / 0 / 23 / 25 / 1 | 14.8 s |
+| OpenWrt 22.03.7, Archer C7 v2 | MIPS | 1,046 | 83 | 1 / 2 / 23 / 24 / 1 | 19.8 s |
+| OpenWrt 23.05.5, Archer C7 v2 | MIPS | 1,051 | 53 | 1 / 0 / 21 / 23 / 1 | 19.5 s |
 
-Scan time was about 14 to 29 seconds in our tests.
+Scan time was about 15 to 32 seconds in our tests.
 
-**Comparison, same router model (OpenWrt 22.03.7 to 23.05.5, Archer C7 v2):** score 83 to 53; 5 resolved, 0 new, 45 remaining, 0 unconfirmed. The resolved items include CVE-2022-30065 (BusyBox) and CVE-2023-28450 (dnsmasq). Both were matched by package version and carry a "verify backport" note. Both versions stay on Hold release because stock OpenWrt has an empty root password until first setup.
+**Comparison, same router model (OpenWrt 22.03.7 to 23.05.5, Archer C7 v2):** score 83 to 53; 5 resolved, 0 new, 45 remaining, 0 unconfirmed. The resolved items include CVE-2022-30065 (BusyBox) and CVE-2023-28450 (dnsmasq). Both were matched by package version and carry a "verify backport" note. Both versions stay on Hold release because stock OpenWrt has an empty root password until first setup. **Resolved** means the finding is no longer detected in the updated firmware, not that the fix has been verified. A renamed program, or a second copy whose version cannot be read, can still show a missing CVE as Resolved.
 
 **Backdoor indicator:** rule `YARA-BD-003` flags `/usr/bin/shellback` in both IoTGoat images. It is a suspicious indicator that needs manual checking.
 
@@ -136,7 +140,7 @@ Scan time was about 14 to 29 seconds in our tests.
 
 **Ground-truth validation** ([results](docs/validation_results.json)): 4 samples (1 synthetic, 3 real images), all 4 unpacked; 10 of 10 expected issues found; 0 of 3 forbidden findings triggered. This set is too small for an accuracy percentage, and no false-positive rate can be claimed from it.
 
-**Tests:** 57 of 57 pass, on Windows and inside the Docker container.
+**Tests:** 84 of 84 pass, on Windows and inside the Docker container.
 
 ## Using the API
 
@@ -176,7 +180,7 @@ Scans use only local files: `data/cve_db.json`, `data/yara_rules/` and `data/rul
 - Static analysis cannot see runtime behaviour. A low score is not proof that firmware is secure.
 - Encrypted firmware cannot be unpacked; the scan gets no score.
 - The CVE database is small. Version-based matches cannot always see backported fixes.
-- In a comparison, a missing CVE is shown as Unconfirmed when the component is still present but its version cannot be read. A renamed program can still be missed.
+- In a comparison, Resolved means no longer detected, not verified as fixed. A missing CVE is shown as Unconfirmed when the component is still present but no copy has a readable version. A renamed program, or a second copy whose version cannot be read, can still show a missing CVE as Resolved.
 - ML triage has code but no trained model, so it is inactive.
 
 More in [docs/LIMITATIONS.md](docs/LIMITATIONS.md).
