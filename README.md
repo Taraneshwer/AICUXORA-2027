@@ -1,198 +1,192 @@
-# FirmScope — Intelligent IoT Firmware Security Assessment & Comparative Analysis Platform
+# FirmScope
 
-**FirmScope** *(built on the AICUXORA 2027 offline static analysis engine)* is an offline-first IoT and embedded firmware security platform that identifies vulnerabilities, suspicious backdoor indicators, exposed credentials, insecure configurations, vulnerable software components, and cross-version security regressions.
+**Automated IoT Firmware Vulnerability Discovery and Hidden Backdoor Analyser**
+AicuXora 2027, Cybersecurity domain, problem statement 6 (engine name in the code: AICUXORA 2027)
 
-Supported target categories: **CCTV cameras, DVR/NVR systems, routers, IP cameras, IoT devices, and embedded Linux systems.**
+Team: [TEAM NAME] - [MEMBER 1], [MEMBER 2], [MEMBER 3], [MEMBER 4] - [INSTITUTION]
 
-> **Security invariant:** FirmScope performs **static analysis only** and **never executes extracted firmware binaries** on the host machine. Suspicious indicators and upstream CVE version matches are explicitly labeled when manual verification is required.
+FirmScope checks a firmware file for security problems before it reaches a device. You upload the file; FirmScope unpacks it, analyses it without running it, and returns a risk score from 0 to 100, a release decision, a list of findings with fixes, and reports. It can also compare two versions of a firmware and show what was resolved, what is new, what remains and what cannot be confirmed.
 
----
+It works on the firmware file, not on the device: no hardware, no remote access to the device and, once built, no internet connection are needed for a scan.
 
-## Core Modules
+> **Static analysis only.** FirmScope never executes programs taken from a firmware image. Use it only on firmware you are allowed to analyse.
 
-| Module | Path | Capabilities |
-|---|---|---|
-| **M1 — Firmware Extraction** | `engine/extractor.py` | Format & magic identification, embedded signature scanning, bootloader & kernel detection, entropy profiling, safe nested extraction (`unblob`, `binwalk`, `unsquashfs`, `sasquatch`, `jefferson`, `ubireader`, `tar`, `zip`, `cpio`, `gzip`, `bzip2`, `xz`), path traversal/symlink/archive-bomb/timeout/disk caps, `EXTRACTED`/`PARTIAL`/`FAILED` statuses |
-| **M2 — Vulnerability Scanner & CVE DB** | `engine/vuln_scanner.py`, `engine/cve_updater.py`, `data/cve_db.json` | Multi-source fingerprinting (strings, shared libs, `opkg`/`dpkg`/`os-release` manifests), semantic version & OpenSSL suffix matching, vendor backport verification awareness, offline CVE DB validator + optional NVD v2.0 updater |
-| **M3 — YARA Detection Engine** | `engine/yara_scanner.py`, `data/yara_rules/` | 10 categorized rule groups (backdoors, command execution, credentials, keys/certs, suspicious ELF, debug interfaces, webshells, network indicators, weak crypto, persistence), rule validation, fault isolation, group enable/disable |
-| **M4 — ELF & Binary Analysis** | `engine/binary_analyzer/` | Multi-architecture ELF parsing (`ARM`, `ARM64`, `MIPS`, `MIPSEL`, `x86`, `x86_64`, `PowerPC`, `RISC-V`) via `pyelftools`/`lief`, NX/PIE/Canary/RELRO/RPATH/W+X checks, contextual function analysis, strings & dependency mapping, optional Radare2/Ghidra hooks |
-| **M5 — Backdoor & Config Auditing** | `engine/backdoor.py`, `data/rules.yaml` | `/etc/passwd` & `/etc/shadow` auditing (UID 0, empty/default/weak hashes), service auditing (Telnet/FTP/TFTP/Dropbear/SSH/gdbserver), persistence (`/etc/init.d`, `/etc/rc*`, `inittab`, `cron*`), permission auditing (world-writable sensitive files, SUID/SGID), context-aware external IP checks |
-| **M6 — Secret & Crypto Analysis** | `engine/secrets.py` | Structurally validated PEM private keys, PKCS#12/JKS/SSH host keys, X.509 expiry/key-size/signature checks, weak TLS/cipher config detection, cloud/API/JWT/SNMP/Wi-Fi credentials, context-aware entropy detection, strict secret redaction |
-| **M7 — ML-Assisted Binary Triage** | `engine/ml_triage/` | 20-feature ELF extractor, `StandardScaler` + Random Forest / Isolation Forest / optional XGBoost training & evaluation, versioned model persistence, explainable predictions, clean degradation when no trained model is installed |
-| **M8 — CycloneDX SBOM** | `engine/sbom/` | CycloneDX 1.5 JSON SBOM with component inventory, CPE/PURL metadata, licenses (only when explicitly found), and CVE-to-component mapping |
-| **M9 — Correlation & Risk Scoring** | `engine/correlator.py`, `engine/scoring.py` | Cross-module deduplication/correlation, configurable severity/CVSS/confidence weighting, exploitability bonuses, 0–100 score, Release Decision (`READY TO RELEASE`, `RELEASE WITH FIXES`, `HOLD RELEASE`, `CANNOT DECIDE`), score explanation, prioritized remediation |
-| **Comparative Vulnerability Analysis** | `engine/compare.py` | Compares two persisted firmware scans without re-extracting firmware; classifies findings as `RESOLVED`, `NEW`, `REMAINING`, or `UNCONFIRMED`; diffs components; blocks false `RESOLVED` on incomplete scans; generates comparison HTML/JSON reports |
-| **M10–M12 — Orchestrator, API & Reports** | `api/`, `reports/templates/` | Fault-isolated pipeline, cancellation, SQLite repository (`BaseScanRepository`), FastAPI REST API, FirmScope HTML/JSON/SBOM/optional PDF and Comparison reports |
-| **M13 — Validation & Benchmarking** | `engine/validation/`, `data/validation_manifest.json` | Ground-truth TP/FP/TN/FN, Precision, Recall, F1, extraction success rate, scan duration, and per-module stats |
+## Problem and objectives
 
----
+Routers, cameras and controllers often ship with hardcoded passwords, old open-source components, weak or exposed keys and undisclosed debug access. Checking an image by hand is slow and needs specialist skills.
 
-## Installation Guide
+Objectives:
 
-### Option 1 — Docker Compose (Recommended for Full Linux Extraction Toolchain)
+1. Unpack common firmware formats automatically and safely.
+2. Find known vulnerabilities, exposed secrets, weak settings and signs of backdoors.
+3. Analyse ARM, MIPS and x86 programs without running them.
+4. Give one explained score, a release decision and a fix for each finding.
+5. Keep firmware private by working offline.
+6. Report what was measured, and say "cannot decide" when the evidence is missing.
 
-Works identically on Windows, macOS, and Linux with zero host dependency setup and runs the backend inside an unprivileged container (`aicuxora`, `cap_drop: ALL`, `no-new-privileges: true`):
+**Target users:** router and camera makers (release check), internet providers (check before a fleet update), enterprise and government buyers (check before purchase), test labs and security researchers (first pass).
+
+## Features
+
+| Feature | What it does |
+|---|---|
+| Upload | Files up to 200 MB by default; records the SHA-256 hash |
+| Extraction | SquashFS (including vendor variants), JFFS2, CPIO, ZIP, TAR, compressed archives, disk images and vendor containers, with guards against path traversal, unsafe links and archive bombs |
+| CVE matching | Component names and versions checked against a local database of 34 CVEs in 16 components |
+| YARA rules | 20 rules in 10 groups (backdoors, command execution, credentials, keys, suspicious ELF, debug interfaces, web shells, network indicators, weak crypto, persistence) |
+| ELF analysis | NX, PIE, stack canary, RELRO, risky functions, strings and dependencies |
+| Backdoor and configuration audit | Accounts and password hashes, startup scripts, Telnet and other services, file permissions, hardcoded IP addresses |
+| Secrets scan | Private keys, tokens, passwords and weak TLS settings, with the values masked |
+| Risk score and release decision | 0 to 100 with reasons; Ready to release, Release with fixes, Hold release or Cannot decide |
+| Version comparison | Resolved, New, Remaining and Unconfirmed findings, plus component changes |
+| Reports | HTML, JSON and a CycloneDX 1.5 component list (SBOM). The PDF option returns printable HTML in the Docker image |
+| Web dashboard and REST API | Upload, progress, results, history, comparison, components, reports and system status |
+
+## Dashboard
+
+![Overview page: release decision, risk score, what to fix first and the scanned firmware](docs/images/overview.png)
+
+![Scan result for IoTGoat x86: Hold release, score 100, finding counts and fixes](docs/images/scan.png)
+
+![Comparison of OpenWrt 22.03.7 and 23.05.5: 5 resolved, 0 new, 45 remaining](docs/images/comparison.png)
+
+The pages are Overview, Scans, History, Compare, Components, Reports and System. The dashboard uses React 18, Vite 5, Tailwind CSS 3, Radix UI and TanStack Table (JavaScript with JSX), with the IBM Plex fonts bundled locally.
+
+## How a scan works
+
+```text
+Upload -> Extraction -> [ CVE | YARA | Secrets ]  (in parallel)
+       -> ELF analysis -> Backdoor and configuration audit
+       -> Component list (SBOM) -> Merge duplicates and score -> Save -> Release decision
+```
+
+If one engine fails, the error is recorded and the others still run. If the firmware cannot be unpacked, the scan has no score. Details: [ARCHITECTURE.md](ARCHITECTURE.md).
+
+## Setup
+
+Requirements: Git and Docker with Docker Compose. The first build needs an internet connection (it downloads packages and builds the `sasquatch` extractor from source).
 
 ```bash
+git clone https://github.com/Taraneshwer/AICUXORA-2027.git
+cd AICUXORA-2027
 docker compose up --build
 ```
-- Backend API & Swagger Docs: `http://localhost:8000/docs`
-- Frontend Dashboard (existing UI preserved): `http://localhost:5173`
 
-### Option 2 — Windows (Native Python 3.11+)
+- Dashboard: http://localhost:5173
+- API documentation: http://localhost:8000/docs
 
-Native Windows runs all Python-based analyzers (`pyelftools`, `lief`, `yara-python`, `cryptography`, `scikit-learn`, `tar`/`zip`/`cpio`/`gzip`/`bz2`/`xz` extraction, API, reports, validation, and tests). For SquashFS/JFFS2/UBIFS/raw router `.bin` unpacking, use **WSL2** or **Docker**.
+### Saved data: where it is, backup and reset
 
-```powershell
+In Docker, uploads and the scan database are kept in a named volume called `workspace` (Compose prefixes it with the project folder name). The database is at `/app/workspace/scans.db` inside the backend container.
+
+```bash
+# Stop the containers; saved scans are kept
+docker compose down
+
+# Back up uploads and the database to a folder on your computer
+docker compose stop backend
+docker compose cp backend:/app/workspace ./firmscope-backup
+docker compose start backend
+
+# Restore that backup
+docker compose run --rm --no-deps -v "${PWD}/firmscope-backup:/backup:ro" backend cp -r /backup/. /app/workspace/
+
+# Reset: THIS DELETES ALL SAVED SCANS, comparisons and uploads
+docker compose down -v
+```
+
+Keep backups out of Git: they can contain firmware.
+
+### Run without Docker (development)
+
+Unpacking SquashFS, JFFS2, UBIFS and most router images needs Linux tools, so use Docker, Linux or WSL2 for real firmware. `bash scripts/setup_wsl.sh` sets up an Ubuntu environment.
+
+```bash
 python -m venv .venv
-.\.venv\Scripts\Activate.ps1
+source .venv/bin/activate        # Windows PowerShell: .\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
-pytest -q
-uvicorn api.main:app --reload --host 0.0.0.0 --port 8000
+uvicorn api.main:app --host 127.0.0.1 --port 8000
+# second terminal
+cd frontend && npm install && npm run dev
 ```
 
-### Option 3 — WSL2 (Ubuntu) / Native Linux
+Without Docker, data is kept in `./workspace` and the database at `data/scans.db`.
 
-```bash
-bash scripts/setup_wsl.sh
-source .venv/bin/activate
-pytest -q
-uvicorn api.main:app --reload --host 0.0.0.0 --port 8000
-```
+## Measured results
 
-### Starting the FirmScope Frontend (React 18 + Vite + Tailwind CSS)
+Docker on WSL2, container limit 2 CPUs and 2 GB, 24 December 2026.
 
-```bash
-cd frontend
-npm install
-npm run dev
-```
+| Firmware | Processor | Files | Score | Critical / High / Medium / Low / Info | Scan time |
+|---|---|---|---|---|---|
+| OWASP IoTGoat, x86 | x86 | 1,031 | 100 | 3 / 11 / 63 / 22 / 1 | 16.6 s |
+| OWASP IoTGoat, Raspberry Pi 2 | ARM | 1,011 | 100 | 3 / 12 / 65 / 22 / 0 | 15.9 s |
+| D-Link DIR-868L rev B | ARM | 2,099 | 100 | 3 / 8 / 151 / 91 / 1 | 29.3 s |
+| DVRF v03 | MIPSEL | 235 | 58 | 0 / 5 / 113 / 53 / 1 | 18.1 s |
+| OpenWrt 23.05.5, x86-64 | x86_64 | 1,069 | 53 | 1 / 0 / 23 / 25 / 1 | 13.9 s |
+| OpenWrt 22.03.7, Archer C7 v2 | MIPS | 1,046 | 83 | 1 / 2 / 23 / 24 / 1 | 17.6 s |
+| OpenWrt 23.05.5, Archer C7 v2 | MIPS | 1,051 | 53 | 1 / 0 / 21 / 23 / 1 | 18.5 s |
 
-The FirmScope dashboard runs on `http://localhost:5173` and provides 7 connected views: **Overview**, **Firmware Scans**, **Scan History**, **Firmware Comparison**, **Components / SBOM**, **Reports**, and **System Health**.
+Scan time was about 14 to 29 seconds in our tests.
 
----
+**Comparison, same router model (OpenWrt 22.03.7 to 23.05.5, Archer C7 v2):** score 83 to 53; 5 resolved, 0 new, 45 remaining, 0 unconfirmed. The resolved items include CVE-2022-30065 (BusyBox) and CVE-2023-28450 (dnsmasq). Both were matched by package version and carry a "verify backport" note. Both versions stay on Hold release because stock OpenWrt has an empty root password until first setup.
 
-## Required & Optional Dependencies
+**Backdoor indicator:** rule `YARA-BD-003` flags `/usr/bin/shellback` in both IoTGoat images. It is a suspicious indicator that needs manual checking.
 
-- **Python dependencies (`requirements.txt`):** `fastapi`, `uvicorn`, `python-multipart`, `pydantic`, `PyYAML`, `Jinja2`, `packaging`, `passlib`, `pyelftools`, `yara-python`, `cryptography`, `lief`, `scikit-learn`, `numpy`, `joblib`, `pytest`, `httpx`.
-- **External Linux extraction utilities (for raw `.bin`/SquashFS/JFFS2/UBIFS/EXT images):** `binwalk`, `squashfs-tools` (`unsquashfs`), `mtd-utils`, `e2fsprogs` (`debugfs`), `p7zip-full`, `cpio`, `file`, `binutils` (`strings`), optionally `unblob`, `sasquatch`, `jefferson`, `ubi_reader`.
-- **Optional Python/RE enhancers (never mandatory):** `weasyprint` (server-side PDF export; falls back cleanly to print-styled HTML), `xgboost`, `r2pipe` + `radare2`, `analyzeHeadless` (Ghidra).
+**Unreadable input:** a file of random bytes ended as failed and a truncated image as inconclusive, both with no score.
 
----
+**Ground-truth validation** ([results](docs/validation_results.json)): 4 samples (1 synthetic, 3 real images), all 4 unpacked; 10 of 10 expected issues found; 0 of 3 forbidden findings triggered. This set is too small for an accuracy percentage, and no false-positive rate can be claimed from it.
 
-## Offline Operation & Optional Intelligence Updates
+**Tests:** 57 of 57 pass, on Windows and inside the Docker container.
 
-All scanning operates 100% offline using:
-- `data/cve_db.json` (offline CVE dataset)
-- `data/yara_rules/*.yar` (10 categorized YARA rule groups)
-- `data/rules.yaml` (service, backdoor, default password, and secret rules)
-- `data/models/ml_triage/` (optional user-trained ML triage model; scans run normally without one)
+## Using the API
 
-To inspect or validate the local CVE DB offline:
-```bash
-python -c "import json; from engine.cve_updater import get_cve_db_info; print(json.dumps(get_cve_db_info(), indent=2))"
-```
-
-To optionally pull additional NVD v2.0 CVE records online (explicitly triggered; `NVD_API_KEY` optional):
-```bash
-python -c "from engine.cve_updater import update_from_nvd_optional; print(update_from_nvd_optional(['busybox', 'openssl']))"
-```
-
----
-
-## REST API Reference & Examples
-
-Interactive OpenAPI documentation is served at `http://localhost:8000/docs`.
-
-| Method & Path | Description |
+| Method and path | Purpose |
 |---|---|
-| `GET /api/health` | Service health & installed toolchain matrix |
-| `GET /api/system/info` | Runtime platform, limits, CVE DB info, YARA status, ML status |
-| `POST /api/scans` | Upload firmware image (`multipart/form-data` field `file`) — returns `202 Accepted` |
-| `GET /api/scans` | List recent scans |
-| `GET /api/scans/{scan_id}` | Full scan detail (`?severity=critical&module=vuln_scanner` optional filters) |
-| `GET /api/scans/{scan_id}/progress` | Live pipeline status, extraction status, and per-stage progress |
-| `POST /api/scans/{scan_id}/cancel` | Cooperatively cancel an active/queued scan |
-| `GET /api/scans/{scan_id}/metadata` | Firmware format, signatures, bootloader, kernel, components, ELF & ML summaries |
-| `GET /api/scans/{scan_id}/modules` | Per-module execution status, duration (ms), finding counts, and errors |
-| `GET /api/scans/{scan_id}/sbom` | Download CycloneDX 1.5 JSON SBOM |
-| `GET /api/scans/{scan_id}/findings` | List findings for a scan |
-| `GET /api/scans/{scan_id}/findings/{finding_id}` | Retrieve a single finding with full metadata |
-| `GET /api/scans/{scan_id}/report?format=html\|json\|pdf\|sbom` | Download/view security report |
-| `DELETE /api/scans/{scan_id}` | Delete scan record and workspace files |
-| `POST /api/comparisons` | Compare two persisted scans (`original_scan_id`, `updated_scan_id`) and persist result |
-| `GET /api/comparisons` | List saved firmware comparisons |
-| `GET /api/comparisons/{comparison_id}` | Retrieve detailed comparison result (`RESOLVED`/`NEW`/`REMAINING`/`UNCONFIRMED`) |
-| `GET /api/comparisons/{comparison_id}/report?format=html\|json\|pdf` | Export dedicated comparison report |
-| `DELETE /api/comparisons/{comparison_id}` | Delete saved comparison |
-| `GET /api/stats` | Aggregate detection statistics across all scans |
-| `GET /api/validation/runs` | Stored ground-truth validation benchmark runs |
-
----
-
-## Additional Documentation
-
-- [System Architecture](ARCHITECTURE.md)
-- [User Guide](docs/USER_GUIDE.md)
-- [Testing Guide](docs/TESTING.md)
-- [Demonstration Guide](docs/DEMO_GUIDE.md)
-- [Known Limitations](docs/LIMITATIONS.md)
-- [Real Firmware Benchmarking](docs/REAL_FIRMWARE_BENCHMARKING.md)
-
-Optional API key protection: set `AICUXORA_API_KEY=your-secret` and pass `X-API-Key: your-secret` on requests.
-
-### Example API Workflow (`curl`)
+| `GET /api/health`, `GET /api/system/info` | Status, installed tools, limits |
+| `POST /api/scans` | Upload firmware (form field `file`); returns `202` |
+| `GET /api/scans`, `GET /api/scans/{id}` | List scans; scan detail (`?severity=`, `?module=`) |
+| `GET /api/scans/{id}/progress`, `/metadata`, `/modules`, `/findings` | Progress and details |
+| `POST /api/scans/{id}/cancel`, `DELETE /api/scans/{id}` | Cancel or delete a scan |
+| `GET /api/scans/{id}/report?format=html\|json\|pdf\|sbom`, `GET /api/scans/{id}/sbom` | Reports and SBOM |
+| `POST /api/comparisons` | Compare two saved scans (`original_scan_id`, `updated_scan_id`) |
+| `GET`, `DELETE /api/comparisons/{id}`, `GET /api/comparisons/{id}/report` | Comparison results and report |
+| `GET /api/stats`, `GET /api/validation/runs` | Totals and validation runs |
 
 ```bash
-# 1. Check health & tools
-curl -s http://localhost:8000/api/health
-
-# 2. Upload firmware image
 curl -s -X POST http://localhost:8000/api/scans -F "file=@samples/firmware.bin"
-# -> 202 Accepted: {"id":"a1b2c3d4e5f6","filename":"firmware.bin","sha256":"...","status":"queued",...}
-
-# 3. Poll progress & retrieve results
-curl -s http://localhost:8000/api/scans/a1b2c3d4e5f6/progress
-curl -s http://localhost:8000/api/scans/a1b2c3d4e5f6
-
-# 4. Export CycloneDX SBOM and HTML/JSON reports
-curl -s http://localhost:8000/api/scans/a1b2c3d4e5f6/sbom -o sbom.cdx.json
-curl -s "http://localhost:8000/api/scans/a1b2c3d4e5f6/report?format=html" -o report.html
+curl -s http://localhost:8000/api/scans/<scan_id>/progress
+curl -s "http://localhost:8000/api/scans/<scan_id>/report?format=html" -o report.html
 ```
 
----
-
-## Standalone CLI & Sample Firmware Testing
+Command line, inside the backend container:
 
 ```bash
-# Run full static analysis on the included synthetic vulnerable rootfs
-python -m engine.cli tests/fixtures/mock_rootfs --module all
-
-# Scan a real firmware image and export JSON + CycloneDX SBOM
-python -m engine.cli samples/IoTGoat-x86.img --module all \
-  --json-out workspace/iotgoat.json \
-  --sbom-out workspace/iotgoat.cdx.json
-
-# Run ground-truth validation benchmarks
-python -m engine.validation.runner
+docker compose exec backend python -m engine.cli tests/fixtures/mock_rootfs --module all
+docker compose exec backend python -m pytest -q -p no:cacheprovider
 ```
 
----
+An optional API key can be set with the `AICUXORA_API_KEY` environment variable (for Docker, add it under the backend's `environment` in `docker-compose.yml`); clients then send `X-API-Key`. It is off by default, so enable it before any shared deployment.
 
-## Running Tests
+## Offline use
 
-```bash
-# Run full unit, contract, integration, security, and validation test suite
-pytest -q
-# Verbose output
-pytest -v
-```
+Scans use only local files: `data/cve_db.json`, `data/yara_rules/` and `data/rules.yaml`. An optional, manually triggered updater can fetch more records from NVD (`engine/cve_updater.py`).
 
----
+## Limitations
 
-## Troubleshooting
+- Static analysis cannot see runtime behaviour. A low score is not proof that firmware is secure.
+- Encrypted firmware cannot be unpacked; the scan gets no score.
+- The CVE database is small. Version-based matches cannot always see backported fixes.
+- In a comparison, a missing CVE is shown as Unconfirmed when the component is still present but its version cannot be read. A renamed program can still be missed.
+- ML triage has code but no trained model, so it is inactive.
 
-- **"Root filesystem could not be automatically extracted" on native Windows:** Standard `.zip`/`.tar`/`.cpio`/`.gz`/`.xz`/`.bz2` archives unpack natively on Windows. Raw flash/SquashFS/JFFS2/UBIFS firmware images require Linux tools — run via `docker compose up --build` or inside WSL2 Ubuntu.
-- **High-entropy firmware marked `FAILED`:** Encrypted or obfuscated vendor firmware (entropy ≥ 7.5/8.0) cannot be statically unpacked without the vendor decryption key; AICUXORA 2027 intentionally marks these `FAILED` rather than producing a misleading clean score.
-- **PDF report falls back to HTML:** Install optional `weasyprint` (plus system Pango/Cairo libs on Linux) for server-side PDF rendering, or use the built-in browser "Print / Save as PDF" button on the HTML report.
-- **ML Triage reports `no_model_available`:** No fabricated model is bundled. Extract ELF features from a labelled corpus of benign and suspicious firmware binaries and train via `engine.ml_triage.train_and_select_model(...)` + `ModelManager.save_model(...)`.
+More in [docs/LIMITATIONS.md](docs/LIMITATIONS.md).
+
+## Roadmap
+
+- **Next:** train and test the ML triage model; larger CVE database; more clean and vendor images in the validation set; a camera (CCTV) check profile.
+- **Later:** binary taint analysis; build-server integration; re-checking saved component lists against new CVEs.
+- **Long term:** testing in an isolated emulator; team accounts and access control.
+
+## More documentation
+
+[Architecture](ARCHITECTURE.md), [User guide](docs/USER_GUIDE.md), [Testing](docs/TESTING.md), [Demonstration guide](docs/DEMO_GUIDE.md), [Limitations](docs/LIMITATIONS.md), [Real firmware benchmarking](docs/REAL_FIRMWARE_BENCHMARKING.md)

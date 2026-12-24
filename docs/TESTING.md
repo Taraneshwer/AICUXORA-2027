@@ -6,7 +6,11 @@ Run the full backend test suite (unit, contract, pipeline, security, API, valida
 
 ```bash
 pytest -q
+# inside the Docker container
+docker compose exec backend python -m pytest -q -p no:cacheprovider
 ```
+
+On 24 December 2026, 57 of 57 tests passed, on Windows and inside the Docker container.
 
 Test modules under `tests/`:
 - `test_contracts.py` — Canonical Pydantic v2 data models (`Finding`, `ExtractionResult`, `RiskSummary`).
@@ -17,7 +21,7 @@ Test modules under `tests/`:
 - `test_audit_regressions.py` — Honest scan states, legacy SQLite compatibility, MBR/ZIP/binwalk/tar extraction fixes, OpenWrt baseline false-positive regressions, JS variable secret filtering.
 - `test_comparison.py` — Comparison classifications (`RESOLVED`/`NEW`/`REMAINING`/`UNCONFIRMED`), duplicate handling, incomplete/failed scan guards, component diff, release decision precedence, comparison API & SQLite persistence, and behavioral shellback YARA detection (`YARA-BD-003`).
 
-## 2. Frontend Production Build
+## 2. Frontend Production Build (the frontend is JavaScript with JSX)
 
 ```bash
 cd frontend
@@ -42,4 +46,10 @@ Verify:
 python -m engine.validation.runner
 ```
 
-Latest real execution output is recorded in `docs/validation_results.json`. Real firmware benchmark instructions are documented in `docs/REAL_FIRMWARE_BENCHMARKING.md`.
+In Docker, put the sample files in `samples/` (`IoTGoat-x86.img.gz`, `DVRF_v03.bin`, and a stock OpenWrt image named `openwrt-control.bin`) and run:
+
+```bash
+docker compose exec backend python -m engine.validation.runner
+```
+
+The latest output is recorded in `docs/validation_results.json`: 4 samples (1 synthetic, 3 real images), all 4 unpacked, 10 of 10 expected issues found, 0 of 3 forbidden findings triggered. The set is too small for an accuracy percentage, and no false-positive rate can be claimed from it. Firmware benchmark instructions are in `docs/REAL_FIRMWARE_BENCHMARKING.md`.

@@ -1,4 +1,4 @@
-# AICUXORA 2027 — Real Firmware Benchmarking & Verification Procedure
+# FirmScope: Real Firmware Benchmarking and Verification Procedure
 
 This document defines the reproducible benchmark procedure for validating AICUXORA 2027 against real-world embedded firmware images (including an unmodified clean baseline).
 
@@ -6,16 +6,21 @@ This document defines the reproducible benchmark procedure for validating AICUXO
 
 ---
 
-## 1. Benchmark Sample Set & Upload-Limit Compatibility
+## 1. Benchmark sample set and measured results
 
-Default API upload limit: **`MAX_UPLOAD_MB=200`** (configurable via environment variable in `docker-compose.yml` or `.env`).
+Default upload limit: `MAX_UPLOAD_MB=200`. Measured on 24 December 2026 in Docker on WSL2 with a 2 CPU and 2 GB container limit.
 
-| Sample | Target Architecture | Container / Filesystem | Typical Size | Compatible with `200 MB` Default Limit? | Expected Benchmark Outcome |
+| Image file | Processor | Files | Score | Critical / High / Medium / Low / Info | Seconds |
 |---|---|---|---|---|---|
-| **OWASP IoTGoat** (`IoTGoat-x86.img.gz` or `IoTGoat-raspberry-pi2.img`) | `x86` / `ARM` | MBR disk image + SquashFS (OpenWrt-based) | `IoTGoat-x86.img.gz`: ~8.7 MB (**unpacked `.img` is 272 MB**); `IoTGoat-raspberry-pi2.img`: ~33 MB | **Use `.img.gz` for x86** (unpacked `IoTGoat-x86.img` is 272 MB, which exceeds the 200 MB default upload limit — upload `IoTGoat-x86.img.gz` directly so AICUXORA decompresses it safely); Pi 2 `.img` (~33 MB) fits directly | `EXTRACTED`, `COMPLETED`, `Critical` / `High` risk (hardcoded/weak root credentials, Telnet/Dropbear misconfigs, outdated BusyBox/OpenSSL/dnsmasq CVEs, private keys) |
-| **DVRF** (`DVRF_v05.bin`, Linksys E1550) | `MIPSEL` | Broadcom TRX (`HDR0`) + vendor LZMA SquashFS | ~7.75 MB | **Yes** | `EXTRACTED` (requires `sasquatch` + TRX carving in Docker/WSL2), `COMPLETED`, `High` / `Critical` risk (outdated MIPS BusyBox/OpenSSL/uClibc + vulnerable binaries) |
-| **D-Link DIR-868L** (e.g., Rev A/B `.bin`) | `ARM` | SEAMA / TRX or **D-Link SHRS encrypted** | ~10–25 MB | **Yes** | Unencrypted SEAMA/TRX revisions extract rootfs; **SHRS-encrypted revisions** MUST fail honestly (`status=failed`, `risk_score=null`, `risk_rating=Failed`, NEVER `0 / Low Risk`) |
-| **Clean OpenWrt** (official stock SquashFS `sysupgrade.bin` / `combined-squashfs.img.gz`, e.g., `openwrt-23.05.x` or `24.10.x`) | `x86_64` / `MIPS` / `ARM` | Standard SquashFS / MBR + SquashFS | ~8–25 MB | **Yes** | `EXTRACTED`, `COMPLETED`, **0 backdoor/credential false positives**, **0 ABI-filename CVE false positives**, **0 UCI `option key '/etc/uhttpd.key'` secret false positives**. (Note: stock OpenWrt may still report legitimate hardening info or real upstream CVEs depending on exact release date.) |
+| `IoTGoat-x86.img.gz` | x86 | 1,031 | 100 | 3 / 11 / 63 / 22 / 1 | 16.6 |
+| `IoTGoat-raspberry-pi2.img` | ARM | 1,011 | 100 | 3 / 12 / 65 / 22 / 0 | 15.9 |
+| `DIR-868L_fw_revB_2-05b02_eu_multi_20161117.zip` | ARM | 2,099 | 100 | 3 / 8 / 151 / 91 / 1 | 29.3 |
+| `DVRF_v03.bin` | MIPSEL | 235 | 58 | 0 / 5 / 113 / 53 / 1 | 18.1 |
+| `openwrt-23.05.5-x86-64-generic-squashfs-combined.img.gz` | x86_64 | 1,069 | 53 | 1 / 0 / 23 / 25 / 1 | 13.9 |
+| `openwrt-22.03.7-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin` | MIPS | 1,046 | 83 | 1 / 2 / 23 / 24 / 1 | 17.6 |
+| `openwrt-23.05.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin` | MIPS | 1,051 | 53 | 1 / 0 / 21 / 23 / 1 | 18.5 |
+
+Scan time was about 14 to 29 seconds in our tests. Stock OpenWrt has one Critical finding: the root account has an empty password until first setup.
 
 ---
 
@@ -27,8 +32,10 @@ Default API upload limit: **`MAX_UPLOAD_MB=200`** (configurable via environment 
 curl -fsSL -o samples/openwrt-23.05.5-x86-64-squashfs.img.gz \
   https://downloads.openwrt.org/releases/23.05.5/targets/x86/64/openwrt-23.05.5-x86-64-generic-squashfs-combined.img.gz
 
-# Example: OpenWrt 23.05.5 MIPS ath79 sysupgrade SquashFS image (~6 MB)
-curl -fsSL -o samples/openwrt-23.05.5-mips-squashfs.bin \
+# Two releases for the same router, used for the version comparison
+curl -fsSL -O --output-dir samples \
+  https://downloads.openwrt.org/releases/22.03.7/targets/ath79/generic/openwrt-22.03.7-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin
+curl -fsSL -O --output-dir samples \
   https://downloads.openwrt.org/releases/23.05.5/targets/ath79/generic/openwrt-23.05.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin
 ```
 
@@ -38,18 +45,16 @@ Download the official IoTGoat OpenWrt firmware images from the [OWASP IoTGoat Re
 - `samples/IoTGoat-raspberry-pi2.img` *(~33 MB)*
 
 ### C. DVRF (Damn Vulnerable Router Firmware)
-Download `DVRF_v05.bin` from the [b1ack0wl/DVRF](https://github.com/b1ack0wl/DVRF) repository and place it at:
-- `samples/DVRF_v05.bin`
+Download `DVRF_v03.bin` from the [praetorian-inc/DVRF](https://github.com/praetorian-inc/DVRF) repository (`Firmware/`) and place it in `samples/`.
 
-### D. D-Link DIR-868L
-Obtain an official vendor firmware `.bin` from D-Link support archives and place it at:
-- `samples/DIR-868L.bin`
+### D. D-Link DIR-868L rev B
+We used `DIR-868L_fw_revB_2-05b02_eu_multi_20161117.zip`, the copy published with the [FirmAE](https://github.com/pr0v3rbs/FirmAE/releases) dataset. Do not commit or redistribute vendor firmware.
 
 ---
 
 ## 3. End-to-End Verification Checklist (Per Sample)
 
-With the hardened Docker stack running (`docker-compose up --build -d`):
+With the hardened Docker stack running (`docker compose up --build -d`):
 
 1. **Upload via REST API:**
    ```bash
@@ -72,10 +77,10 @@ With the hardened Docker stack running (`docker-compose up --build -d`):
    curl -s "http://localhost:8000/api/scans/<scan_id>/sbom" -o workspace/sbom-<scan_id>.cdx.json
    ```
 5. **Verify dashboard rendering (`http://localhost:5173`):**
-   - Confirm risk gauge displays exact score/rating (or `N/A — Inconclusive` / `Assessment Failed` for failed/inconclusive scans).
+   - Confirm the result shows the score and release decision (no score for failed or inconclusive scans).
    - Confirm findings table filters across all modules and highlights `Verify` badges.
-   - Confirm temporary extracted files under `workspace/extracts/<scan_id>` were automatically cleaned up.
+   - Confirm temporary extracted files under `/app/workspace/extracts/<scan_id>` in the backend container were cleaned up.
 6. **Run Ground-Truth Validation Runner:**
    ```bash
-   python -m engine.validation.runner
+   docker compose exec backend python -m engine.validation.runner
    ```
