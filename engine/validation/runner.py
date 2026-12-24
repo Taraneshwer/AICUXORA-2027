@@ -10,7 +10,7 @@ from collections import Counter
 from pathlib import Path
 from typing import Any, Optional
 
-from api.config import REPO_ROOT
+from api.config import EXTRACTS_DIR, REPO_ROOT
 from api.database import ScanDatabase
 from engine import (
     backdoor,
@@ -61,7 +61,9 @@ def evaluate_sample(sample: ValidationSample, base_dir: Path) -> dict[str, Any]:
         }
 
     t0 = time.monotonic()
-    with tempfile.TemporaryDirectory(prefix=f"val_{sample.id}_") as tmp_dir:
+    # Unpack on the workspace disk like the API does: the container's /tmp is too small for full disk images
+    EXTRACTS_DIR.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix=f"val_{sample.id}_", dir=EXTRACTS_DIR) as tmp_dir:
         extraction = extractor.extract(str(target), tmp_dir)
         findings: list[Finding] = list(extraction.findings)
         if str(extraction.status) != ExtractionStatus.FAILED.value and extraction.rootfs_path:
