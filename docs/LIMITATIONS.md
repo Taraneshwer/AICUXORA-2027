@@ -12,11 +12,18 @@ FirmScope prioritizes correctness, honesty, and safety over inflated claims. Use
 4. **Suspicious Indicators & CVE Verification:**
    - YARA backdoor matches (including `YARA-BD-003` behavioral bind/reverse-shell binary detection) indicate suspicious traits requiring manual reverse engineering — they do not constitute cryptographic proof of malicious intent.
    - Upstream CVE matching compares detected component versions against the offline CVE database and cannot always detect silent vendor backport patches; findings are marked with confidence scores and verification flags accordingly.
-5. **ML Binary Triage Status:**
+   - In a comparison, a missing CVE is reported as Unconfirmed when the component is still present but its version cannot be read. A renamed program can still be missed.
+   - The CVE database holds 34 CVEs in 16 components, so a clean result does not prove safety.
+5. **ML Binary Triage Status (planned feature):**
    - The M7 ML triage pipeline (`engine/ml_triage/`) provides complete 20-feature ELF extraction, training, evaluation, and model management infrastructure, but **no pre-trained production model is bundled** because no verified labelled embedded-malware dataset is shipped in the repository. ML triage transparently reports `Inactive (No Trained Model)` and does not fabricate predictions.
-6. **Optional PDF Generation:**
-   - Server-side PDF rendering uses optional `weasyprint`. When `weasyprint` is not installed, `GET /api/scans/{id}/report?format=pdf` and `GET /api/comparisons/{id}/report?format=pdf` gracefully return the standalone print-styled HTML report with `X-Report-Fallback: html-print`.
+   - Binary taint analysis is also planned and not built. Radare2 is an optional hook and is not in the Docker image.
+6. **No PDF in the Docker image:**
+   - WeasyPrint is not installed, so `format=pdf` returns the print-styled HTML report with the header `X-Report-Fallback: html-print`. Use the browser's print function to save a PDF.
 7. **Default Upload Limit (`200 MB`):**
    - Default `MAX_UPLOAD_MB` is `200`. Uncompressed sparse disk images exceeding 200 MB (such as unpacked `IoTGoat-x86.img` at `272 MB`) should be uploaded compressed (`.img.gz`), or `MAX_UPLOAD_MB` can be raised in `docker-compose.yml` / environment variables.
 8. **Single-Node SQLite Persistence:**
    - Current persistence uses local SQLite behind `BaseScanRepository` (`api/database.py`), suited for single-node offline lab/workstation deployments. High-concurrency multi-worker deployments would require implementing a PostgreSQL repository and external task queue (e.g., Celery/Redis).
+9. **Deleting Saved Data:**
+   - In Docker, saved scans are in the `workspace` volume. `docker compose down -v` deletes them all.
+10. **Small Validation Set:**
+   - 4 samples (1 synthetic, 3 real images). No accuracy percentage or false-positive rate is claimed.
