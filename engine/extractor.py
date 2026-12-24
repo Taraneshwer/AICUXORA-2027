@@ -70,6 +70,7 @@ class _ExtractionBudget:
     extracted_bytes: int = 0
     extracted_files: int = 0
     limit_hit: Optional[str] = None
+    incomplete: Optional[str] = None  # content is known to be missing, for a reason other than a limit
     warnings: list[str] = None  # type: ignore[assignment]
     file_permissions: dict[str, int] = None  # type: ignore[assignment]
     start_time: float = 0.0
@@ -422,6 +423,11 @@ def _safe_extract_zip(archive_path: Path, out_dir: Path, budget: _ExtractionBudg
 
                 if not _is_safe_member_name(name):
                     budget.warnings.append(f"Blocked unsafe zip path: {name!r}")
+                    continue
+
+                if info.flag_bits & 0x1:
+                    budget.incomplete = "ZIP archive contains password-protected entries that could not be read"
+                    budget.warnings.append(f"Skipped password-protected zip entry: {name!r}")
                     continue
 
                 # Detect Unix symlink stored in zip external_attr
@@ -917,6 +923,63 @@ def _only_unextracted_blobs(directory: Path) -> bool:
     return True
 
 
+_SQUASHFS_MAGICS = {b"hsqs": "<", b"shsq": "<", b"sqsh": ">", b"qshs": ">"}
+_MAX_SQUASHFS_CHECKS = 4
+
+
+def _squashfs_offsets(image_path: Path) -> list[int]:
+    """Offsets of plausible SquashFS superblocks inside a wrapper image."""
+    try:
+        data = image_path.read_bytes()
+    except OSError:
+        return []
+    offsets: list[int] = []
+    for magic, order in _SQUASHFS_MAGICS.items():
+        pos = data.find(magic)
+        while pos != -1:
+            if pos + 48 <= len(data):
+                block_size = struct.unpack_from(order + "I", data, pos + 12)[0]
+                block_log = struct.unpack_from(order + "H", data, pos + 22)[0]
+                major, minor = struct.unpack_from(order + "HH", data, pos + 28)
+                if (major == 4 and 12 <= block_log <= 20 and block_size == 1 << block_log) or (
+                    major in (2, 3) and minor <= 1
+                ):
+                    offsets.append(pos)
+            pos = data.find(magic, pos + 1)
+    return sorted(offsets)
+
+
+def _check_squashfs_integrity(image_path: Path, work_dir: Path, budget: _ExtractionBudget) -> None:
+    """Mark the extraction incomplete if an embedded SquashFS cannot be fully unpacked.
+
+    General-purpose extractors (binwalk, 7z) do not report a failed or partial SquashFS
+    unpack, so each embedded filesystem is unpacked once more into a throwaway folder.
+    """
+    tools = [t for t in ("unsquashfs", "sasquatch") if command_exists(t)]
+    if not tools or not image_path.is_file():
+        return
+    for offset in _squashfs_offsets(image_path)[:_MAX_SQUASHFS_CHECKS]:
+        if budget.limit_hit or budget.check_timeout():
+            return
+        scratch = work_dir / f"_verify_{offset:x}"
+        scratch.mkdir(parents=True, exist_ok=True)
+        try:
+            slice_file = scratch / "image.sqfs"
+            if not _extract_carved_slice(image_path, offset, image_path.stat().st_size - offset, slice_file, budget):
+                continue
+            for tool in tools:
+                rc, _, _ = run_cmd([tool, "-d", str(scratch / f"{tool}-root"), str(slice_file)], timeout=budget.limits.timeout)
+                if rc in (0, 2):
+                    break
+            else:
+                budget.incomplete = (
+                    f"the SquashFS filesystem at offset {hex(offset)} is damaged or unsupported "
+                    "and may only be partly unpacked"
+                )
+        finally:
+            shutil.rmtree(scratch, ignore_errors=True)
+
+
 def _extract_recursive(
     target_path: Path,
     out_dir: Path,
@@ -1149,6 +1212,12 @@ def _extract_recursive(
         if rc == 0 and not _only_unextracted_blobs(sz_out):
             tool_used, extracted = "7z", True
             _sanitize_extracted_tree(sz_out, budget)
+
+    if extracted and tool_used in ("unblob", "binwalk", "7z"):
+        if fmt == "squashfs":
+            budget.incomplete = "the SquashFS tools failed and only a fallback tool could unpack the image"
+        else:
+            _check_squashfs_integrity(target_path, out_dir, budget)
 
     # 4. Bounded embedded-offset carving when a vendor header wraps an embedded filesystem/archive.
     # Never carve raw bytes inside an archive (ZIP/TAR/CPIO) that was already unpacked.
@@ -1433,19 +1502,23 @@ def extract(
 
         fallback_arch = (kernel_info or {}).get("arch", "unknown")
         arch = detect_architecture(rootfs, fallback_arch=fallback_arch)
-        if budget.limit_hit:
+        if budget.limit_hit or budget.incomplete:
             status = ExtractionStatus.PARTIAL
-            status_reason = f"Root filesystem found, but extraction hit safety limit: {budget.limit_hit}"
+            status_reason = (
+                f"Root filesystem found, but extraction hit safety limit: {budget.limit_hit}"
+                if budget.limit_hit
+                else f"Root filesystem found, but extraction was incomplete: {budget.incomplete}"
+            )
             findings.append(
                 Finding(
                     module=ModuleName.EXTRACTOR,
                     type="extraction_partial",
                     severity=Severity.INFO,
-                    title="Firmware extraction completed partially due to resource limits",
+                    title="Firmware extraction completed only partially",
                     file=fw_path.name,
                     evidence=status_reason,
                     classification=FindingClassification.INFORMATIONAL.value,
-                    recommendation="Review extraction limits or inspect firmware image for archive bombs / recursive payloads.",
+                    recommendation="Unpack the unreadable parts manually (password, damaged filesystem or size limit) and scan again.",
                 )
             )
         else:
@@ -1483,6 +1556,7 @@ def extract(
     if extracted_ok and all_extracted and not _only_unextracted_blobs(out_dir):
         reason = (
             budget.limit_hit
+            or budget.incomplete
             or "Files were extracted, but no standard Linux root filesystem (/etc + /bin|/sbin|/usr) was identified."
         )
         findings.append(
@@ -1524,8 +1598,8 @@ def extract(
         )
 
     # Failed case: nothing usable extracted
-    if budget.limit_hit:
-        reason = budget.limit_hit
+    if budget.limit_hit or budget.incomplete:
+        reason = budget.limit_hit or budget.incomplete
     elif fw_format == "dlink_shrs_encrypted":
         reason = (
             f"D-Link SHRS encrypted firmware detected (entropy={avg_entropy:.3f}/8.0); "

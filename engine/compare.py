@@ -18,12 +18,19 @@ import re
 from typing import Any, Optional
 
 from engine.cve_updater import get_cve_db_info
+from engine.vuln_scanner import _normalize_version
 from engine.yara_scanner import YaraRuleManager
 
 SEVERITY_ORDER = {"critical": 0, "high": 1, "medium": 2, "low": 3, "info": 4}
 _KERNEL_VER_RE = re.compile(r"/lib/modules/\d+\.\d+\.\d+[^/]*/")
 _SO_VER_RE = re.compile(r"(\.so)(?:\.\d+)+$")
 _ACCOUNT_IN_TITLE_RE = re.compile(r"Account\s+'([^']+)'", re.IGNORECASE)
+# Finding types where one file can hold several different findings of the same type
+_TITLE_KEYED_TYPES = {
+    "insecure_service", "debug_service", "backdoor_shell", "suspicious_persistence", "suspicious_binary_string",
+    "hardcoded_secret", "default_credential", "api_token", "cloud_credential", "high_entropy_secret",
+    "wifi_credential", "legacy_shared_library",
+}
 _INCOMPLETE_STATUSES = {"failed", "inconclusive", "partial", "cancelled", "queued", "extracting", "scanning", "scoring"}
 
 
@@ -128,6 +135,11 @@ def normalize_finding_identity(finding: dict[str, Any]) -> str:
 
     # 4. General finding: (category, type, normalized file, component)
     extra = component or str(meta.get("cwe") or finding.get("cwe") or "").strip().lower()
+    if ftype in _TITLE_KEYED_TYPES:
+        title = (finding.get("title") or "").strip().lower()
+        if ftype == "legacy_shared_library":  # the only one of these titles that carries a version
+            title = re.sub(r"\d+(?:\.\d+)*[a-z]?", "#", title)
+        extra = f"{extra}::{title}"
     return f"{category}::{ftype}::{norm_file}::{extra}"
 
 
@@ -203,14 +215,14 @@ def _compare_components(
             added.append({
                 "name": u.get("name"),
                 "version": u.get("version"),
-                "type": u.get("type"),
+                "type": u.get("component_type") or u.get("type"),
                 "source_file": u.get("source_file"),
             })
         elif u is None and o is not None:
             removed.append({
                 "name": o.get("name"),
                 "version": o.get("version"),
-                "type": o.get("type"),
+                "type": o.get("component_type") or o.get("type"),
                 "source_file": o.get("source_file"),
             })
         elif o is not None and u is not None:
@@ -221,7 +233,7 @@ def _compare_components(
                     "name": u.get("name") or o.get("name"),
                     "original_version": o_ver,
                     "updated_version": u_ver,
-                    "type": u.get("type") or o.get("type"),
+                    "type": u.get("component_type") or u.get("type") or o.get("component_type") or o.get("type"),
                 })
             else:
                 unchanged += 1
@@ -268,7 +280,7 @@ def _version_unknown(scan: dict[str, Any], finding: dict[str, Any]) -> bool:
     """True when the finding's component is still present but no copy has a readable version."""
     name = str((finding.get("metadata") or {}).get("component") or "").strip().lower()
     copies = [c for c in scan.get("components") or [] if str(c.get("name") or "").strip().lower() == name]
-    return bool(name and copies) and not any(c.get("version") for c in copies)
+    return bool(name and copies) and not any(_normalize_version(str(c.get("version") or "")) for c in copies)
 
 
 def compare_scans(
@@ -495,7 +507,8 @@ def compare_scans(
         )
     if resolved and not new_crit_high and risk_trend == "improved":
         recommendations.append(
-            f"Verified resolution of {len(resolved)} finding(s) with an overall risk reduction of {abs(risk_delta or 0)} point(s)."
+            f"{len(resolved)} finding(s) from the original were not detected in the updated firmware, and the risk score "
+            f"is {abs(risk_delta or 0)} point(s) lower. Confirm important fixes against vendor release notes."
         )
     if not recommendations:
         recommendations.append("Review remaining medium/low findings and continue tracking regressions across firmware releases.")

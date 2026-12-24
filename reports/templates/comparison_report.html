@@ -196,7 +196,7 @@
     </div>
     {% endif %}
 
-    {% for bucket_key, bucket_label in [('new', 'New Findings (Regressions)'), ('unconfirmed', 'Unconfirmed Findings (Insufficient Coverage)'), ('remaining', 'Remaining Findings (Persistent)'), ('resolved', 'Resolved Findings (Verified Fixed)')] %}
+    {% for bucket_key, bucket_label in [('new', 'New Findings (Regressions)'), ('unconfirmed', 'Unconfirmed Findings (Insufficient Coverage)'), ('remaining', 'Remaining Findings (Persistent)'), ('resolved', 'Resolved Findings (No Longer Detected)')] %}
     {% set items = comp.findings.get(bucket_key, []) %}
     <h2>{{ bucket_label }} ({{ items | length }})</h2>
     {% if items %}

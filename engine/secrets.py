@@ -176,10 +176,12 @@ _WEAK_CRYPTO_CONFIG_PATTERNS: list[tuple[str, re.Pattern[str], Severity, str, st
 def _load_secret_rules(rules_path: Optional[str]) -> list[dict]:
     path = Path(rules_path) if rules_path else DEFAULT_RULES_PATH
     if not path.is_file():
-        return []
+        raise FileNotFoundError(f"Detection rules file not found: {path}")
     with open(path, "r", encoding="utf-8") as handle:
         data = yaml.safe_load(handle) or {}
-    return data.get("secret_rules", [])
+    if not data.get("secret_rules"):
+        raise ValueError(f"Detection rules file {path} has no secret_rules")
+    return data["secret_rules"]
 
 
 def _is_candidate_file(rel_path: str, abs_path: Path) -> bool:

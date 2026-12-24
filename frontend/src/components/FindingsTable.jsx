@@ -123,7 +123,7 @@ function FindingDetail({ finding: f }) {
           ["CVE", f.cve && <code>{f.cve}</code>],
           ["CWE", f.cwe && <code>{f.cwe}</code>],
           ["CVSS", f.cvss != null ? f.cvss.toFixed(1) : null],
-          ["Component", meta.component && `${meta.component} ${meta.version || ""}`],
+          ["Component", meta.component && `${meta.component} ${meta.detected_version || ""}`],
           ["Module", moduleLabel(f.module)],
           ["Category", f.category && humanize(f.category)],
           ["Rule", meta.rule_id && <code>{meta.rule_id}</code>],

@@ -112,9 +112,45 @@ _SENSITIVE_PERM_PATHS = (
 def _load_rules(rules_path: Optional[str]) -> dict:
     path = Path(rules_path) if rules_path else DEFAULT_RULES_PATH
     if not path.is_file():
-        return {}
+        raise FileNotFoundError(f"Detection rules file not found: {path}")
     with open(path, "r", encoding="utf-8") as handle:
-        return yaml.safe_load(handle) or {}
+        rules = yaml.safe_load(handle)
+    missing = [k for k in ("default_passwords", "service_rules", "backdoor_strings") if not (rules or {}).get(k)]
+    if missing:
+        raise ValueError(f"Detection rules file {path} has no {', '.join(missing)}")
+    return rules
+
+
+_LOCKED_PASSWORD_FIELDS = ("", "x", "*", "!", "!!", "!*")
+_CRYPT_HASH_RE = re.compile(r"(\$(?:1|2[abxy]?|5|6|y|apr1)\$)[^\s:'\"]+")
+_USER_PASSWORD_OPT_RE = re.compile(
+    r"""(?<![\w-])(-u|--user)([ \t=]*)(?:(["'])([^:"'\n]*):(?!/)[^"'\n]*\3|([^\s:"'-][^\s:"']*):(?!/)[^\s;&|]+)"""
+)
+_URL_PASSWORD_RE = re.compile(r"(://[^/\s:@'\"]+):[^/\s@'\"]+@")
+
+
+def _mask_hash(pw_field: str) -> str:
+    """Replace a password hash, keeping only the algorithm marker (e.g. $1$)."""
+    locked = pw_field[: len(pw_field) - len(pw_field.lstrip("!*"))]
+    body = pw_field[len(locked):]
+    marker = re.match(r"\$[^$]*\$", body)
+    return f"{locked}{marker.group(0)}... (hash redacted)" if marker else f"{locked}(hash redacted)"
+
+
+def _mask_passwd_line(line: str) -> str:
+    parts = line.split(":")
+    if parts[1] not in _LOCKED_PASSWORD_FIELDS:
+        parts[1] = _mask_hash(parts[1])
+    return ":".join(parts)
+
+
+def _mask_credentials(text: str) -> str:
+    """Mask crypt hashes, `-u user:password` options and URL passwords in a text snippet."""
+    text = _CRYPT_HASH_RE.sub(r"\1... (hash redacted)", text)
+    text = _USER_PASSWORD_OPT_RE.sub(
+        lambda m: f"{m.group(1)}{m.group(2)}{m.group(4) or m.group(5)}:(redacted)", text
+    )
+    return _URL_PASSWORD_RE.sub(r"\1:(redacted)@", text)
 
 
 def _try_crack_password(password_hash: str, wordlist: list[str]) -> Optional[str]:
@@ -171,7 +207,7 @@ def _audit_accounts(rootfs: Path, default_passwords: list[str]) -> list[Finding]
                             severity=Severity.CRITICAL,
                             title=f"Unauthorized UID 0 (root-equivalent) account '{username}'",
                             file="/etc/passwd",
-                            evidence=stripped,
+                            evidence=_mask_passwd_line(stripped),
                             cve=None,
                             cvss=9.8,
                             confidence=0.98,
@@ -189,7 +225,7 @@ def _audit_accounts(rootfs: Path, default_passwords: list[str]) -> list[Finding]
                             severity=Severity.CRITICAL,
                             title=f"Account '{username}' has empty password field in /etc/passwd",
                             file="/etc/passwd",
-                            evidence=stripped,
+                            evidence=_mask_passwd_line(stripped),
                             cve=None,
                             cvss=9.8,
                             confidence=0.95,
@@ -207,7 +243,7 @@ def _audit_accounts(rootfs: Path, default_passwords: list[str]) -> list[Finding]
                             severity=Severity.MEDIUM,
                             title=f"Suspicious interactive account '{username}' configured in /etc/passwd",
                             file="/etc/passwd",
-                            evidence=stripped,
+                            evidence=_mask_passwd_line(stripped),
                             cvss=6.0,
                             confidence=0.75,
                             category="account_security",
@@ -224,7 +260,7 @@ def _audit_accounts(rootfs: Path, default_passwords: list[str]) -> list[Finding]
                             severity=Severity.MEDIUM,
                             title=f"System account '{username}' assigned interactive login shell ({shell})",
                             file="/etc/passwd",
-                            evidence=stripped,
+                            evidence=_mask_passwd_line(stripped),
                             cvss=5.5,
                             confidence=0.85,
                             category="account_security",
@@ -278,7 +314,7 @@ def _audit_accounts(rootfs: Path, default_passwords: list[str]) -> list[Finding]
                             severity=Severity.CRITICAL,
                             title=f"Account '{username}' uses weak/default password",
                             file="/etc/shadow",
-                            evidence=f"{username}:{pw_hash[:20]}... (matched default credential wordlist; value redacted)",
+                            evidence=f"{username}:{_mask_hash(pw_hash)} (matched default credential wordlist)",
                             cve=None,
                             cvss=9.8,
                             confidence=0.99,
@@ -297,7 +333,7 @@ def _audit_accounts(rootfs: Path, default_passwords: list[str]) -> list[Finding]
                             severity=Severity.HIGH if username != "root" else Severity.CRITICAL,
                             title=f"Account '{username}' uses weak {algo} password hash",
                             file="/etc/shadow",
-                            evidence=f"{username}:{pw_hash[:24]}... (truncated)",
+                            evidence=f"{username}:{_mask_hash(pw_hash)}",
                             cve=None,
                             cvss=9.1 if username == "root" else 7.5,
                             confidence=0.95,
@@ -353,7 +389,7 @@ def _audit_services(rootfs: Path, service_rules: list[dict]) -> list[Finding]:
                     severity=Severity(rule.get("severity", "high")),
                     title=rule["title"],
                     file=rel_path,
-                    evidence=snippet,
+                    evidence=_mask_credentials(snippet),
                     cve=None,
                     cvss=rule.get("cvss"),
                     confidence=0.88,
@@ -399,7 +435,7 @@ def _audit_persistence(rootfs: Path) -> list[Finding]:
                     severity=sev,
                     title=title,
                     file=rel_path,
-                    evidence=snippet,
+                    evidence=_mask_credentials(snippet),
                     cvss=9.0 if sev == Severity.CRITICAL else 7.5,
                     confidence=0.82,
                     category="persistence",
@@ -552,7 +588,7 @@ def _audit_suspicious_binaries(rootfs: Path, backdoor_strings: list[dict], max_b
                     severity=Severity(rule.get("severity", "high")),
                     title=rule["title"],
                     file=rel_path,
-                    evidence=f"Matched indicator: {match.group(0)}",
+                    evidence=f"Matched indicator: {_mask_credentials(match.group(0))}",
                     cve=None,
                     cvss=rule.get("cvss"),
                     confidence=0.88,

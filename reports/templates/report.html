@@ -287,7 +287,7 @@
           {% for risk in summary.top_risks %}<li>{{ risk }}</li>{% endfor %}
         </ul>
         {% else %}
-        <p style="font-size: 13px; color: #64748b;">No immediate remediations required.</p>
+        <p style="font-size: 13px; color: #64748b;">{% if (summary.assessment_status or "complete") == "complete" %}No immediate remediations required.{% else %}Remediation cannot be determined because the assessment did not complete.{% endif %}</p>
         {% endif %}
       </div>
     </div>
@@ -416,7 +416,7 @@
         {% else %}
         <tr>
           <td colspan="4" style="text-align: center; color: #64748b; padding: 24px;">
-            No security findings were detected for this firmware image.
+            {% if (summary.assessment_status or "complete") == "complete" %}No security findings were detected for this firmware image.{% else %}No findings are listed because the assessment did not complete. This is not a clean result.{% endif %}
           </td>
         </tr>
         {% endfor %}
