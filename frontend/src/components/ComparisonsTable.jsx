@@ -2,7 +2,7 @@ import React, { useMemo } from "react";
 import { ArrowRight, Trash2 } from "lucide-react";
 import DataTable from "./ui/DataTable.jsx";
 import IconButton from "./ui/IconButton.jsx";
-import { DEMO_MODE, getComparisonReportUrl } from "../api/client.js";
+import { deleteBlocked, getComparisonReportUrl } from "../api/client.js";
 import { href } from "../hooks/useHashRoute.js";
 import { formatDate, formatDelta } from "../utils/format.js";
 
@@ -81,7 +81,7 @@ export default function ComparisonsTable({ comparisons, onDelete, reports = fals
               <IconButton
                 label="Delete this comparison"
                 icon={Trash2}
-                unavailable={DEMO_MODE && "Deleting is not available in the read-only demo."}
+                unavailable={deleteBlocked(c)}
                 onClick={() => onDelete(c)}
               />
             </span>

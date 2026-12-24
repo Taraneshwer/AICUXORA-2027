@@ -88,6 +88,7 @@ USER aicuxora
 EXPOSE 8000
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
-    CMD curl -fsS http://127.0.0.1:8000/api/health || exit 1
+    CMD curl -fsS http://127.0.0.1:${PORT:-8000}/api/health || curl -fsS http://127.0.0.1:${PORT:-8000}/health || exit 1
 
-CMD ["uvicorn", "api.main:app", "--host", "0.0.0.0", "--port", "8000"]
+# FIRMSCOPE_APP=api.hosted:app starts the stateless public scanner instead of the full local API
+CMD ["sh", "-c", "exec uvicorn ${FIRMSCOPE_APP:-api.main:app} --host 0.0.0.0 --port ${PORT:-8000}"]

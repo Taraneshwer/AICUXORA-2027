@@ -41,8 +41,12 @@ const COLUMNS = [
     meta: { align: "right" },
     cell: ({ row: { original: s } }) => (
       <span className="flex flex-wrap justify-end gap-x-3">
-        <a href={getReportUrl(s.id, "html")} target="_blank" rel="noreferrer" className="link">HTML</a>
-        <a href={getReportUrl(s.id, "pdf")} target="_blank" rel="noreferrer" className="link">Print view</a>
+        {getReportUrl(s.id, "html") && (
+          <>
+            <a href={getReportUrl(s.id, "html")} target="_blank" rel="noreferrer" className="link">HTML</a>
+            <a href={getReportUrl(s.id, "pdf")} target="_blank" rel="noreferrer" className="link">Print view</a>
+          </>
+        )}
         <a href={getReportUrl(s.id, "json")} download={`report-${s.id}.json`} className="link">JSON</a>
         {["completed", "partial"].includes(s.status) && (
           <a href={getSbomUrl(s.id)} download={`sbom-${s.id}.cdx.json`} className="link">SBOM</a>

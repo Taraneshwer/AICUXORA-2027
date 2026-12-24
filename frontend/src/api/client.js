@@ -1,9 +1,19 @@
 import * as demo from "./demo.js";
+import * as hosted from "./hosted.js";
 
 const API_BASE = "/api";
 
-/** True in the hosted read-only build (VITE_DEMO_MODE=true). See public/demo/README.md. */
+/** True in the hosted build (VITE_DEMO_MODE=true), which has no local API. See public/demo/README.md. */
 export const DEMO_MODE = import.meta.env.VITE_DEMO_MODE === "true";
+
+/** False only in a hosted build without a scan service (VITE_SCANNER_URL). */
+export const CAN_SCAN = !DEMO_MODE || hosted.CAN_SCAN;
+
+/** Upload limit of the hosted scanner; a local install reports its own. */
+export const HOSTED_MAX_UPLOAD_MB = hosted.MAX_UPLOAD_MB;
+
+/** Why a scan or comparison cannot be deleted, or false. The saved samples are part of the site. */
+export const deleteBlocked = (item) => DEMO_MODE && !item.mine && "This is a saved sample and cannot be deleted.";
 
 async function parseError(res, fallback) {
   try {
@@ -39,7 +49,7 @@ export async function fetchStats() {
  * Upload firmware image using XMLHttpRequest so callers can display real upload progress.
  */
 export function uploadFirmware(file, onProgress) {
-  if (DEMO_MODE) return demo.refuse("Uploading firmware");
+  if (DEMO_MODE) return hosted.CAN_SCAN ? hosted.upload(file, onProgress) : demo.refuse("Uploading firmware");
   return new Promise((resolve, reject) => {
     const formData = new FormData();
     formData.append("file", file);
@@ -94,7 +104,7 @@ export async function fetchScanProgress(scanId) {
 }
 
 export async function cancelScan(scanId) {
-  if (DEMO_MODE) return demo.refuse("Cancelling a scan");
+  if (DEMO_MODE) return hosted.cancel(scanId);
   const res = await fetch(`${API_BASE}/scans/${encodeURIComponent(scanId)}/cancel`, {
     method: "POST",
   });
@@ -103,7 +113,7 @@ export async function cancelScan(scanId) {
 }
 
 export async function deleteScan(scanId) {
-  if (DEMO_MODE) return demo.refuse("Deleting a scan");
+  if (DEMO_MODE) return hosted.remove(scanId);
   const res = await fetch(`${API_BASE}/scans/${encodeURIComponent(scanId)}`, {
     method: "DELETE",
   });
@@ -150,7 +160,7 @@ export async function fetchComparisonDetail(comparisonId) {
 }
 
 export async function deleteComparison(comparisonId) {
-  if (DEMO_MODE) return demo.refuse("Deleting a comparison");
+  if (DEMO_MODE) return hosted.remove(comparisonId);
   const res = await fetch(`${API_BASE}/comparisons/${encodeURIComponent(comparisonId)}`, {
     method: "DELETE",
   });
