@@ -8,13 +8,15 @@ services:
     volumes:
       - ./data:/app/data
       - ./samples:/app/samples:ro
-      - ./workspace:/app/workspace
+      # Named volume: writable by the non-root container user on Linux, macOS and Windows
+      - workspace:/app/workspace
     tmpfs:
       - /tmp:rw,noexec,nosuid,nodev,size=512m
     read_only: true
     environment:
       - HOME=/tmp
       - TMPDIR=/tmp
+      - FIRMWARE_DB_PATH=/app/workspace/scans.db
       - EXTRACTION_TIMEOUT=120
       - MAX_UPLOAD_MB=200
       - MAX_EXTRACTED_MB=1024
@@ -51,3 +53,6 @@ services:
       - no-new-privileges:true
     depends_on:
       - backend
+
+volumes:
+  workspace:
