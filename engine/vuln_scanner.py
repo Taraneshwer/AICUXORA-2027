@@ -65,6 +65,7 @@ _SHARED_LIB_ABI_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
     ("curl", re.compile(r"libcurl\.so\.(\d+(?:\.\d+)*)$", re.IGNORECASE)),
     ("sqlite", re.compile(r"libsqlite3\.so\.(\d+(?:\.\d+)*)$", re.IGNORECASE)),
     ("libssh", re.compile(r"libssh\.so\.(\d+(?:\.\d+)*)$", re.IGNORECASE)),
+    ("zlib", re.compile(r"libz\.so\.(\d+(?:\.\d+)?)$", re.IGNORECASE)),
 ]
 
 # Shared libraries whose full 3-part filename strictly reflects upstream release version
@@ -226,14 +227,15 @@ def _parse_deb_or_opkg_status(rootfs: Path, rel_path: str, default_arch: str) ->
                 k, v = line.split(":", 1)
                 fields[k.strip().lower()] = v.strip()
         pkg = fields.get("package", "").strip().lower()
-        raw_ver = fields.get("version", "").strip()
+        full_ver = fields.get("version", "").strip()
+        raw_ver = re.sub(r"^\d+:", "", full_ver)  # Debian epoch ("1:2.73") is not part of the upstream version
         if not pkg or not raw_ver:
             continue
 
         canonical_name, comp_type = _PACKAGE_NAME_MAP.get(pkg, (pkg, "application"))
         # Separate upstream version from vendor package release suffix
         upstream_ver = re.split(r"[-+~]", raw_ver, maxsplit=1)[0]
-        pkg_release = raw_ver if raw_ver != upstream_ver else None
+        pkg_release = full_ver if raw_ver != upstream_ver else None
         pkg_arch = fields.get("architecture") or default_arch
         license_val = fields.get("license") or None
 
@@ -506,6 +508,8 @@ def scan_with_inventory(
 
     cve_db = load_cve_db(cve_db_path or DEFAULT_CVE_DB)
     components_db: dict[str, list[dict]] = cve_db.get("components", {})
+    if not components_db:
+        raise RuntimeError("CVE database is missing or has no components")
     findings: list[Finding] = []
     seen_cves: set[tuple[str, str]] = set()
 

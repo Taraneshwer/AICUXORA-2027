@@ -18,6 +18,10 @@
 samples/*
 workspace/*
 
+# Environment files
+**/.env
+**/.env.*
+
 # Local databases
 **/*.db
 **/*.db-journal

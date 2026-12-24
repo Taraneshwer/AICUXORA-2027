@@ -72,6 +72,13 @@ def _run_vuln_scanner_for_pipeline(extraction: ExtractionResult) -> list[Finding
 
 
 _ORIG_VULN_SCAN = vuln_scanner.scan
+
+
+def _invalid_yara_rules() -> Optional[str]:
+    invalid = yara_scanner.YaraRuleManager().get_status()["invalid_groups"]
+    return f"Invalid YARA rule file(s): {', '.join(g['group'] for g in invalid)}" if invalid else None
+
+
 _CANCEL_LOCK = threading.Lock()
 _CANCEL_EVENTS: dict[str, threading.Event] = {}
 
@@ -334,12 +341,17 @@ def run_scan_pipeline(
                     validated = [Finding.model_validate(item) for item in (raw_res or [])]
                     progress[mod_name] = "done"
                     all_findings.extend(validated)
+                    # A rule file that does not compile means reduced coverage, not a clean result
+                    rule_error = _invalid_yara_rules() if mod_name == "yara_scanner" else None
+                    if rule_error:
+                        progress[mod_name] = "error"
                     mod_records.append(
                         ModuleExecutionRecord(
                             module=mod_name,
-                            status="done",
+                            status="error" if rule_error else "done",
                             duration_ms=elapsed_ms,
                             findings_count=len(validated),
+                            error=rule_error,
                         )
                     )
                 db.update_scan(scan_id, progress=progress)
@@ -513,6 +525,9 @@ def run_scan_pipeline(
         try:
             correlated_findings, dedup_count = correlator.correlate_findings(all_findings)
             is_partial_extraction = str(extraction.status) == ExtractionStatus.PARTIAL.value
+            failed_modules = [
+                r.module for r in mod_records if r.status == "error" and r.module != "ml_triage"
+            ]
             actionable_findings = [
                 f for f in correlated_findings if str(f.severity).lower() != "info"
             ]
@@ -531,6 +546,16 @@ def run_scan_pipeline(
             else:
                 assessment_status = "complete"
                 assessment_note = None
+            if failed_modules:
+                failed_note = (
+                    f"These checks did not finish: {', '.join(failed_modules)}; "
+                    "findings may be missing and the score is a lower bound."
+                )
+                if assessment_status == "complete":
+                    assessment_status = "partial"
+                    assessment_note = f"Partial assessment: {failed_note}"
+                else:
+                    assessment_note = f"{assessment_note} {failed_note}"
 
             summary = scoring.calculate_risk(
                 correlated_findings,
@@ -567,7 +592,7 @@ def run_scan_pipeline(
             ]
             if summary.assessment_status == "inconclusive":
                 final_status = ScanStatus.INCONCLUSIVE
-            elif is_partial_extraction:
+            elif summary.assessment_status == "partial":
                 final_status = ScanStatus.PARTIAL
             else:
                 final_status = ScanStatus.COMPLETED

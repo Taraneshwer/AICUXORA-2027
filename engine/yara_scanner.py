@@ -195,7 +195,9 @@ def scan(
 
     manager = YaraRuleManager(rules_dir=rules_dir, disabled_groups=disabled_groups)
     if not manager.yara_available:
-        return []
+        raise RuntimeError("YARA rules cannot be loaded: yara-python is not installed")
+    if not any(g.valid for g in manager.groups.values()):
+        raise RuntimeError(f"No loadable YARA rule files in {manager.rules_dir}")
 
     active_groups: list[RuleGroupStatus] = []
     allowed_set = {g.lower() for g in enabled_groups} if enabled_groups else None
