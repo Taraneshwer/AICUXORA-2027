@@ -40,7 +40,8 @@ COMPONENT_PATTERNS: list[tuple[str, re.Pattern[str], str]] = [
     ("dropbear", re.compile(r"dropbear[_ ](\d{4}\.\d+)", re.IGNORECASE), "application"),
     ("dnsmasq", re.compile(r"dnsmasq[- ](\d+\.\d+(?:\.\d+)?)", re.IGNORECASE), "application"),
     ("lighttpd", re.compile(r"lighttpd/(\d+\.\d+\.\d+)", re.IGNORECASE), "application"),
-    ("linux_kernel", re.compile(r"Linux version (\d+\.\d+\.\d+)", re.IGNORECASE), "operating-system"),
+    # The lookbehind skips names such as "pptp-linux version 1.1.0", which is not the kernel.
+    ("linux_kernel", re.compile(r"(?<![-\w])Linux version (\d+\.\d+\.\d+)", re.IGNORECASE), "operating-system"),
     ("curl", re.compile(r"libcurl/(\d+\.\d+\.\d+)|curl (\d+\.\d+\.\d+)", re.IGNORECASE), "library"),
     ("miniupnpd", re.compile(r"MiniUPnPd/(\d+\.\d+(?:\.\d+)?)", re.IGNORECASE), "application"),
     ("hostapd", re.compile(r"hostapd v(\d+\.\d+(?:\.\d+)?)", re.IGNORECASE), "application"),

@@ -68,7 +68,7 @@ export default function SystemHealthPage({ health, systemInfo, onRefresh }) {
         }
       >
         {DEMO_MODE
-          ? "The machine that produced the saved scans, as recorded when they were exported."
+          ? "The local FirmScope install that produced the saved scans, as recorded when they were exported. These tools and limits do not run on this site."
           : "What the scanner on this machine can use. Missing extraction tools mean some formats end as partial, inconclusive or failed."}
       </PageHeader>
 

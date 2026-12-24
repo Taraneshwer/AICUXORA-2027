@@ -42,7 +42,7 @@ const COLUMNS = [
     cell: ({ row: { original: s } }) => (
       <span className="flex flex-wrap justify-end gap-x-3">
         <a href={getReportUrl(s.id, "html")} target="_blank" rel="noreferrer" className="link">HTML</a>
-        <a href={getReportUrl(s.id, "pdf")} target="_blank" rel="noreferrer" className="link">PDF</a>
+        <a href={getReportUrl(s.id, "pdf")} target="_blank" rel="noreferrer" className="link">Print view</a>
         <a href={getReportUrl(s.id, "json")} download={`report-${s.id}.json`} className="link">JSON</a>
         {["completed", "partial"].includes(s.status) && (
           <a href={getSbomUrl(s.id)} download={`sbom-${s.id}.cdx.json`} className="link">SBOM</a>
@@ -58,8 +58,8 @@ export default function ReportsPage({ loading, scans, comparisons }) {
     <div className="space-y-9">
       <PageHeader title="Reports">
         {DEMO_MODE
-          ? "PDF opens the print-ready HTML report in this demo."
-          : "PDF opens a print-ready HTML page when the server has no PDF renderer installed."}
+          ? "Print view opens a print-ready page. Use the browser's print command to save it as a PDF."
+          : "Print view opens a print-ready page, or a PDF when the server has a PDF renderer installed."}
       </PageHeader>
       {loading ? (
         <Loading>Loading reports</Loading>
