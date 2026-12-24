@@ -273,6 +273,45 @@ def test_incomplete_updated_scan_marks_absent_findings_unconfirmed_never_resolve
     assert res2["counts"]["unconfirmed"] == 1
 
 
+@pytest.mark.parametrize(
+    ("updated_components", "expected"),
+    [
+        # Component still present, version unreadable -> cannot confirm the fix
+        ([{"name": "dropbear", "version": None, "type": "application"}], "unconfirmed"),
+        # Component present with a newer readable version -> resolved
+        ([{"name": "dropbear", "version": "2022.83", "type": "application"}], "resolved"),
+        # Component removed -> resolved
+        ([{"name": "busybox", "version": None, "type": "application"}], "resolved"),
+    ],
+    ids=["unreadable_version", "updated_version", "removed_component"],
+)
+def test_absent_cve_classification_depends_on_component_version(
+    updated_components: list[dict], expected: str
+) -> None:
+    orig = _make_scan_dict(
+        "ver01",
+        findings=[
+            {
+                "module": "vuln_scanner",
+                "type": "cve",
+                "severity": "critical",
+                "title": "Old Dropbear RCE",
+                "file": "/usr/sbin/dropbear",
+                "evidence": "Dropbear 2016.73",
+                "cve": "CVE-2016-7406",
+                "metadata": {"component": "dropbear"},
+            }
+        ],
+        components=[{"name": "dropbear", "version": "2016.73", "type": "application"}],
+    )
+    upd = _make_scan_dict("ver02", findings=[], components=updated_components)
+
+    res = compare.compare_scans(orig, upd)
+    other = "resolved" if expected == "unconfirmed" else "unconfirmed"
+    assert res["counts"][expected] == 1
+    assert res["counts"][other] == 0
+
+
 def test_failed_and_self_comparison_rejected() -> None:
     good = _make_scan_dict("ok01")
     failed = _make_scan_dict("bad01", status="failed", extraction_status="failed", score=None, rating="Failed", assessment_status="failed")
