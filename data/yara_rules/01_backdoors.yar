@@ -39,3 +39,37 @@ rule Firmware_Reverse_Shell_Pattern
     condition:
         $nc_exec1 or $nc_exec2 or ($nc_exec3 and $sh_bin) or ($bash_tcp and $sh_redir) or ($mkfifo_sh and $sh_bin)
 }
+
+rule Firmware_Possible_Hidden_Backdoor_Shell_ELF
+{
+    meta:
+        id = "YARA-BD-003"
+        category = "backdoor_detection"
+        severity = "high"
+        confidence = "0.82"
+        needs_verification = "true"
+        version = "1.0.0"
+        description = "Possible hidden backdoor: compact ELF binary combines TCP/IP network socket setup (htons/inet), dup2 stdio redirection, process execution, and an embedded shell path (requires manual verification)."
+        recommendation = "Inspect the binary symbols, disassembly, and startup scripts (/etc/init.d, /etc/rc.local) to verify whether this binary provides an undocumented bind or reverse shell, and remove if unauthorized."
+    strings:
+        $sock = "socket" ascii
+        $dup2 = "dup2" ascii
+        $bind = "bind" ascii
+        $listen = "listen" ascii
+        $accept = "accept" ascii
+        $connect = "connect" ascii
+        $net1 = "htons" ascii
+        $net2 = "inet_addr" ascii
+        $net3 = "inet_pton" ascii
+        $net4 = "getaddrinfo" ascii
+        $exec1 = "execve" ascii
+        $exec2 = "execl" ascii
+        $exec3 = "execlp" ascii
+        $sh1 = "/bin/sh" ascii
+        $sh2 = "/bin/ash" ascii
+        $sh3 = "/bin/bash" ascii
+        $sh4 = "/bin/busybox" ascii
+    condition:
+        uint32(0) == 0x464c457f and filesize < 65536 and $sock and $dup2 and any of ($net*) and any of ($exec*) and (($bind and $listen and $accept) or $connect) and any of ($sh*)
+}
+

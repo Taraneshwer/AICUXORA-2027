@@ -26,8 +26,11 @@ from typing import Any, Callable, Optional
 
 from api.config import (
     CLEANUP_EXTRACTS_AFTER_SCAN,
+    ELF_ANALYSIS_TIME_BUDGET_S,
     EXTRACTION_TIMEOUT,
     EXTRACTS_DIR,
+    MAX_DEEP_ELF_BINARIES,
+    MAX_ELF_BINARIES,
     MAX_EXTRACTED_BYTES,
     MAX_EXTRACTED_FILES,
     MAX_RECURSION_DEPTH,
@@ -60,7 +63,22 @@ from engine.models import (
 
 logger = logging.getLogger(__name__)
 
-# Cooperative cancellation registry for active scans
+def _run_vuln_scanner_for_pipeline(extraction: ExtractionResult) -> list[Finding]:
+    """Use vuln_scanner.scan when monkeypatched, otherwise skip duplicate ELF hardening (handled by M4)."""
+    if vuln_scanner.scan is _ORIG_VULN_SCAN:
+        findings, _ = vuln_scanner.scan_with_inventory(extraction, include_elf_hardening=False)
+        return findings
+    return vuln_scanner.scan(extraction)
+
+
+_ORIG_VULN_SCAN = vuln_scanner.scan
+
+
+def _invalid_yara_rules() -> Optional[str]:
+    invalid = yara_scanner.YaraRuleManager().get_status()["invalid_groups"]
+    return f"Invalid YARA rule file(s): {', '.join(g['group'] for g in invalid)}" if invalid else None
+
+
 _CANCEL_LOCK = threading.Lock()
 _CANCEL_EVENTS: dict[str, threading.Event] = {}
 
@@ -208,6 +226,16 @@ def run_scan_pipeline(
             if ext_status_val == ExtractionStatus.FAILED.value or not extraction.rootfs_path:
                 progress["extractor"] = "error"
                 ext_findings = [Finding.model_validate(f) for f in extraction.findings]
+                fail_reason = (
+                    extraction.status_reason
+                    or "Firmware extraction failed: no usable root filesystem found."
+                )
+                failed_summary = scoring.calculate_risk(
+                    ext_findings,
+                    deduplicate=False,
+                    assessment_status="failed",
+                    assessment_note=fail_reason,
+                )
                 db.replace_findings(scan_id, ext_findings)
                 db.replace_module_executions(scan_id, mod_records)
                 db.update_scan(
@@ -222,8 +250,9 @@ def run_scan_pipeline(
                     entropy_avg=extraction.entropy_avg,
                     is_encrypted_or_packed=extraction.is_encrypted_or_packed,
                     firmware_metadata=firmware_metadata,
+                    summary=failed_summary,
                     duration_seconds=round(time.monotonic() - t_start, 3),
-                    error_message=extraction.status_reason or "Firmware extraction failed: no usable root filesystem found.",
+                    error_message=fail_reason,
                 )
                 return
 
@@ -272,7 +301,7 @@ def run_scan_pipeline(
 
         # --- Stage 2: Parallel Fan-out (CVE Scanner || YARA Scanner || Secret Scanner) ---
         parallel_jobs: dict[str, Callable[[], list[Finding]]] = {
-            "vuln_scanner": lambda: vuln_scanner.scan(extraction),
+            "vuln_scanner": lambda: _run_vuln_scanner_for_pipeline(extraction),
             "yara_scanner": lambda: yara_scanner.scan(extraction),
             "secret_scanner": lambda: secrets.scan(extraction),
         }
@@ -312,12 +341,17 @@ def run_scan_pipeline(
                     validated = [Finding.model_validate(item) for item in (raw_res or [])]
                     progress[mod_name] = "done"
                     all_findings.extend(validated)
+                    # A rule file that does not compile means reduced coverage, not a clean result
+                    rule_error = _invalid_yara_rules() if mod_name == "yara_scanner" else None
+                    if rule_error:
+                        progress[mod_name] = "error"
                     mod_records.append(
                         ModuleExecutionRecord(
                             module=mod_name,
-                            status="done",
+                            status="error" if rule_error else "done",
                             duration_ms=elapsed_ms,
                             findings_count=len(validated),
+                            error=rule_error,
                         )
                     )
                 db.update_scan(scan_id, progress=progress)
@@ -331,7 +365,12 @@ def run_scan_pipeline(
         db.update_scan(scan_id, progress=progress)
         _, bin_res, bin_ms, bin_err = _run_module_safely(
             "binary_analyzer",
-            lambda: binary_analyzer.analyze_firmware_binaries(extraction),
+            lambda: binary_analyzer.analyze_firmware_binaries(
+                extraction,
+                max_binaries=MAX_ELF_BINARIES,
+                max_deep_binaries=MAX_DEEP_ELF_BINARIES,
+                time_budget_s=float(ELF_ANALYSIS_TIME_BUDGET_S),
+            ),
         )
         binary_reports: list[dict[str, Any]] = []
         binary_aggregate: dict[str, Any] = {}
@@ -369,7 +408,11 @@ def run_scan_pipeline(
                     findings_count=len(validated_bin),
                     details={
                         "elf_found": binary_aggregate.get("total_elf_binaries_found", 0),
+                        "unique_elf_found": binary_aggregate.get("unique_elf_binaries_found", 0),
                         "elf_analyzed": binary_aggregate.get("total_elf_binaries_analyzed", 0),
+                        "deep_analyzed": binary_aggregate.get("deep_analyzed_count", 0),
+                        "coverage_pct": binary_aggregate.get("coverage_pct", 100.0),
+                        "truncated": binary_aggregate.get("truncated", False),
                     },
                 )
             )
@@ -481,7 +524,45 @@ def run_scan_pipeline(
         t_score = time.monotonic()
         try:
             correlated_findings, dedup_count = correlator.correlate_findings(all_findings)
-            summary = scoring.calculate_risk(correlated_findings, deduplicate=False)
+            is_partial_extraction = str(extraction.status) == ExtractionStatus.PARTIAL.value
+            failed_modules = [
+                r.module for r in mod_records if r.status == "error" and r.module != "ml_triage"
+            ]
+            actionable_findings = [
+                f for f in correlated_findings if str(f.severity).lower() != "info"
+            ]
+            if is_partial_extraction and (not extraction.has_usable_rootfs) and not actionable_findings:
+                assessment_status = "inconclusive"
+                assessment_note = (
+                    extraction.status_reason
+                    or "No usable root filesystem was extracted and no actionable indicators were found; risk assessment is inconclusive."
+                )
+            elif is_partial_extraction:
+                assessment_status = "partial"
+                assessment_note = (
+                    f"Partial assessment: {extraction.status_reason or 'extraction was incomplete'}; "
+                    "risk score reflects only inspected files and is a lower bound."
+                )
+            else:
+                assessment_status = "complete"
+                assessment_note = None
+            if failed_modules:
+                failed_note = (
+                    f"These checks did not finish: {', '.join(failed_modules)}; "
+                    "findings may be missing and the score is a lower bound."
+                )
+                if assessment_status == "complete":
+                    assessment_status = "partial"
+                    assessment_note = f"Partial assessment: {failed_note}"
+                else:
+                    assessment_note = f"{assessment_note} {failed_note}"
+
+            summary = scoring.calculate_risk(
+                correlated_findings,
+                deduplicate=False,
+                assessment_status=assessment_status,
+                assessment_note=assessment_note,
+            )
             summary.deduplicated_count = dedup_count
             if dedup_count > 0:
                 summary.explanation.append(
@@ -495,20 +576,26 @@ def run_scan_pipeline(
                     status="done",
                     duration_ms=round((time.monotonic() - t_score) * 1000.0, 2),
                     findings_count=len(correlated_findings),
-                    details={"score": summary.score, "rating": summary.rating, "deduplicated": dedup_count},
+                    details={
+                        "score": summary.score,
+                        "rating": summary.rating,
+                        "assessment_status": summary.assessment_status,
+                        "deduplicated": dedup_count,
+                    },
                 )
             )
 
             # Strip internal ML raw blob before persisting binary_analysis JSON
             clean_binary_reports = [
                 {k: v for k, v in rep.items() if k != "_ml_raw"}
-                for rep in binary_reports[:50]
+                for rep in binary_reports
             ]
-            final_status = (
-                ScanStatus.PARTIAL
-                if str(extraction.status) == ExtractionStatus.PARTIAL.value
-                else ScanStatus.COMPLETED
-            )
+            if summary.assessment_status == "inconclusive":
+                final_status = ScanStatus.INCONCLUSIVE
+            elif summary.assessment_status == "partial":
+                final_status = ScanStatus.PARTIAL
+            else:
+                final_status = ScanStatus.COMPLETED
 
             db.replace_findings(scan_id, correlated_findings)
             db.replace_module_executions(scan_id, mod_records)

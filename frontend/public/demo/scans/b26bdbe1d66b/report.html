@@ -1,0 +1,5267 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FirmScope — Firmware Security Report — IoTGoat-x86.img.gz</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --critical: #ef4444;
+      --high: #f97316;
+      --medium: #eab308;
+      --low: #3b82f6;
+      --info: #64748b;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 32px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #f8fafc;
+      color: #0f172a;
+      line-height: 1.5;
+    }
+    .container { max-width: 1120px; margin: 0 auto; }
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 2px solid #0f172a;
+      padding-bottom: 16px;
+      margin-bottom: 24px;
+    }
+    .header h1 { margin: 0; font-size: 24px; }
+    .header .meta { color: #475569; font-size: 13px; margin-top: 4px; }
+    .print-btn {
+      background: #0f172a;
+      color: #fff;
+      border: none;
+      padding: 10px 18px;
+      border-radius: 6px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .print-btn:hover { background: #1e293b; }
+    .grid {
+      display: grid;
+      grid-template-columns: 240px 1fr;
+      gap: 20px;
+      margin-bottom: 24px;
+    }
+    .two-col {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+      margin-bottom: 24px;
+    }
+    .card {
+      background: #fff;
+      border: 1px solid #e2e8f0;
+      border-radius: 10px;
+      padding: 20px;
+      margin-bottom: 20px;
+    }
+    .grid .card, .two-col .card { margin-bottom: 0; }
+    .score-box { text-align: center; }
+    .score-val { font-size: 52px; font-weight: 800; line-height: 1.1; }
+    .rating-pill {
+      display: inline-block;
+      margin-top: 8px;
+      padding: 4px 14px;
+      border-radius: 999px;
+      font-weight: 700;
+      font-size: 13px;
+      color: #fff;
+      text-transform: uppercase;
+    }
+    .rating-Critical { background: var(--critical); }
+    .rating-High { background: var(--high); }
+    .rating-Medium { background: var(--medium); color: #0f172a; }
+    .rating-Low { background: #16a34a; }
+    .rating-Inconclusive { background: #d97706; }
+    .rating-Failed { background: #991b1b; }
+    .status-banner {
+      border-radius: 8px;
+      padding: 12px 16px;
+      margin-bottom: 20px;
+      font-size: 13px;
+      font-weight: 500;
+    }
+    .banner-failed { background: #fef2f2; border: 1px solid #fecaca; color: #991b1b; }
+    .banner-inconclusive { background: #fffbeb; border: 1px solid #fde68a; color: #92400e; }
+    .banner-partial { background: #eff6ff; border: 1px solid #bfdbfe; color: #1e40af; }
+    .meta-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    .meta-table td { padding: 5px 8px; border-bottom: 1px solid #f1f5f9; }
+    .meta-table td:first-child { font-weight: 600; color: #475569; width: 175px; }
+    .sev-bar { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 24px; }
+    .sev-chip {
+      flex: 1;
+      min-width: 110px;
+      background: #fff;
+      border: 1px solid #e2e8f0;
+      border-top: 4px solid #64748b;
+      border-radius: 8px;
+      padding: 12px;
+      text-align: center;
+    }
+    .sev-chip .num { font-size: 24px; font-weight: 800; }
+    .sev-chip .lbl { font-size: 12px; text-transform: uppercase; color: #475569; font-weight: 600; }
+    .sev-critical { border-top-color: var(--critical); }
+    .sev-high { border-top-color: var(--high); }
+    .sev-medium { border-top-color: var(--medium); }
+    .sev-low { border-top-color: var(--low); }
+    .sev-info { border-top-color: var(--info); }
+    table.data-table {
+      width: 100%;
+      border-collapse: collapse;
+      background: #fff;
+      border: 1px solid #e2e8f0;
+      border-radius: 10px;
+      overflow: hidden;
+      font-size: 13px;
+      margin-bottom: 24px;
+    }
+    table.data-table th {
+      background: #0f172a;
+      color: #fff;
+      text-align: left;
+      padding: 10px 12px;
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    table.data-table td {
+      padding: 10px 12px;
+      border-bottom: 1px solid #e2e8f0;
+      vertical-align: top;
+    }
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 4px;
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      color: #fff;
+    }
+    .badge-critical { background: var(--critical); }
+    .badge-high { background: var(--high); }
+    .badge-medium { background: var(--medium); color: #0f172a; }
+    .badge-low { background: var(--low); }
+    .badge-info { background: var(--info); }
+    .pill-verify {
+      display: inline-block;
+      margin-left: 6px;
+      padding: 1px 6px;
+      border-radius: 4px;
+      font-size: 10px;
+      font-weight: 700;
+      background: #fef3c7;
+      color: #92400e;
+      border: 1px solid #f59e0b;
+    }
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 12px;
+      background: #f1f5f9;
+      padding: 2px 5px;
+      border-radius: 4px;
+      word-break: break-all;
+    }
+    .evidence { color: #334155; font-size: 12px; margin-top: 4px; }
+    .rec { color: #0f766e; font-size: 12px; margin-top: 4px; }
+    .submeta { color: #64748b; font-size: 11px; margin-top: 4px; }
+    h2 { font-size: 18px; margin: 22px 0 10px; }
+    h3 { font-size: 15px; margin: 0 0 10px; }
+    @media print {
+      body { padding: 0; background: #fff; }
+      .print-btn { display: none; }
+      .card, table.data-table { break-inside: avoid; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <div>
+        <h1>FirmScope — Firmware Security Assessment Report</h1>
+        <div class="meta">
+          Platform: <strong>FirmScope</strong> (Engine: AICUXORA 2027) &bull;
+          Scan ID: <code>b26bdbe1d66b</code> &bull;
+          File: <strong>IoTGoat-x86.img.gz</strong> &bull;
+          Timestamp: 2026-12-24T12:37:10.535156+00:00
+           &bull; Duration: 16.363s
+        </div>
+      </div>
+      <button class="print-btn" onclick="window.print()">Print / Save as PDF</button>
+    </div>
+
+    
+
+    <div class="grid">
+      <div class="card score-box">
+        <div style="font-size: 12px; text-transform: uppercase; color: #64748b; font-weight: 700;">Overall Risk Score</div>
+        
+        <div class="score-val">100<span style="font-size: 20px; color: #94a3b8;">/100</span></div>
+        
+        <div class="rating-pill rating-Critical">Critical Risk</div>
+        
+        <div style="margin-top: 12px; padding-top: 10px; border-top: 1px solid #e2e8f0;">
+          <div style="font-size: 10px; text-transform: uppercase; color: #64748b; font-weight: 700;">Release Decision</div>
+          <div style="font-size: 13px; font-weight: 800; color: #0f172a; margin-top: 2px;">HOLD RELEASE</div>
+          <div class="submeta">Release blocked due to 3 Critical findings and risk score 100/100 (&gt;= 75).</div>
+        </div>
+        
+        <div class="submeta" style="margin-top: 10px;">
+          Scan Status: <strong>COMPLETED</strong> &bull;
+          Assessment: <strong>COMPLETE</strong>
+        </div>
+      </div>
+
+      <div class="card">
+        <table class="meta-table">
+          <tr><td>Firmware Image</td><td><code>IoTGoat-x86.img.gz</code> (8737887 bytes)</td></tr>
+          <tr><td>SHA-256 Digest</td><td><code>6237949316e1b7b1fcdb73cabd7458d4e2ea9db11034064b7b1c625867567be3</code></td></tr>
+          <tr><td>Format / Architecture</td><td><code>gzip</code> &bull; <strong>x86</strong></td></tr>
+          <tr><td>Extraction Status</td><td><strong>EXTRACTED</strong> (1031 files via <code>gzip_py+mbr+unsquashfs</code>)</td></tr>
+          <tr><td>Average Entropy</td><td>7.826 / 8.0 <strong>(High entropy / possibly encrypted)</strong></td></tr>
+          <tr><td>Total Findings</td><td><strong>100</strong></td></tr>
+        </table>
+      </div>
+    </div>
+
+    <div class="sev-bar">
+      
+      <div class="sev-chip sev-critical">
+        <div class="num">3</div>
+        <div class="lbl">critical</div>
+      </div>
+      
+      <div class="sev-chip sev-high">
+        <div class="num">11</div>
+        <div class="lbl">high</div>
+      </div>
+      
+      <div class="sev-chip sev-medium">
+        <div class="num">63</div>
+        <div class="lbl">medium</div>
+      </div>
+      
+      <div class="sev-chip sev-low">
+        <div class="num">22</div>
+        <div class="lbl">low</div>
+      </div>
+      
+      <div class="sev-chip sev-info">
+        <div class="num">1</div>
+        <div class="lbl">info</div>
+      </div>
+      
+    </div>
+
+    <div class="two-col">
+      <div class="card">
+        <h3>Risk Score Explanation</h3>
+        
+        <ul style="margin: 0; padding-left: 18px; font-size: 13px;">
+          
+          <li>Critical findings contributed 58.0 pts (cap 58).</li>
+          
+          <li>High findings contributed 32.0 pts (cap 32).</li>
+          
+          <li>Medium findings contributed 18.0 pts (cap 18).</li>
+          
+          <li>Low findings contributed 8.0 pts (cap 8).</li>
+          
+          <li>Attack-surface compound bonus (+6.0 pts): high/critical CVEs coexist with exposed network/auth weaknesses.</li>
+          
+        </ul>
+        
+      </div>
+
+      <div class="card">
+        <h3>Prioritized Remediation</h3>
+        
+        <ol style="margin: 0; padding-left: 18px; font-size: 13px;">
+          
+          <li style="margin-bottom: 6px;">
+            <span class="badge badge-critical">critical</span>
+            <strong>Account &#39;root&#39; uses weak/default password</strong>: Remove default password for &#39;root&#39; and force unique credential setup on first boot.
+          </li>
+          
+          <li style="margin-bottom: 6px;">
+            <span class="badge badge-critical">critical</span>
+            <strong>dnsmasq heap-based buffer overflow in DNS response handling (RCE) (dnsmasq 2.73)</strong>: Upgrade dnsmasq to &gt;= 2.78 immediately. Confirm whether the firmware vendor backported the fix for CVE-2017-14491.
+          </li>
+          
+          <li style="margin-bottom: 6px;">
+            <span class="badge badge-critical">critical</span>
+            <strong>Telnet daemon enabled in startup configuration</strong>: Disable telnetd completely and migrate administrative access to SSH with key-based auth.
+          </li>
+          
+          <li style="margin-bottom: 6px;">
+            <span class="badge badge-high">high</span>
+            <strong>DNSpooq: heap buffer overflow in dnsmasq DNSSEC sort_rrset() (dnsmasq 2.73)</strong>: Upgrade dnsmasq to &gt;= 2.83 and disable unused DNSSEC features if unpatched. Confirm whether the firmware vendor backported the fix for CVE-2020-25681.
+          </li>
+          
+          <li style="margin-bottom: 6px;">
+            <span class="badge badge-high">high</span>
+            <strong>BusyBox use-after-free in awk applet processing crafted input (busybox 1.28.4)</strong>: Upgrade BusyBox to &gt;= 1.36.0 or apply the awk fix commit. Confirm whether the firmware vendor backported the fix for CVE-2022-30065.
+          </li>
+          
+        </ol>
+        
+      </div>
+    </div>
+
+    
+    <h2>Software Component Inventory / SBOM (127)</h2>
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Component</th>
+          <th>Version</th>
+          <th>Type</th>
+          <th>Arch</th>
+          <th>Source File</th>
+          <th>Confidence</th>
+          <th>Associated CVEs</th>
+        </tr>
+      </thead>
+      <tbody>
+        
+        <tr>
+          <td><strong>base-files</strong></td>
+          <td><code>194.2</code> <span class="submeta">(194.2-r7676-cddd7b4c77)</span></td>
+          <td>application</td>
+          <td>i386_pentium4</td>
+          <td><code>/usr/lib/opkg/status</code></td>
+          <td>95%</td>
+          <td>None matched</td>
+        </tr>
+        
+        <tr>
+          <td><strong>busybox</strong></td>
+          <td><code>1.28.4</code> <span class="submeta">(1.28.4-2)</span></td>
+          <td>application</td>
+          <td>i386_pentium4</td>
+          <td><code>/usr/lib/opkg/status</code></td>
+          <td>95%</td>
+          <td>CVE-2018-20679, CVE-2021-42374, CVE-2021-42380, CVE-2022-30065</td>
+        </tr>
+        
+        <tr>
+          <td><strong>dnsmasq</strong></td>
+          <td><code>2.73</code></td>
+          <td>application</td>
+          <td>x86</td>
+          <td><code>/usr/sbin/dnsmasq</code></td>
+          <td>80%</td>
+          <td>CVE-2017-14491, CVE-2020-25681, CVE-2020-25684, CVE-2023-28450</td>
+        </tr>
+        
+        <tr>
+          <td><strong>dnsmasq-dhcpv6</strong></td>
+          <td><code>2.73</code> <span class="submeta">(2.73-1)</span></td>
+          <td>application</td>
+          <td>i386_pentium4</td>
+          <td><code>/usr/lib/opkg/status</code></td>
+          <td>95%</td>
+          <td>None matched</td>
+        </tr>
+        
+        <tr>
+          <td><strong>dropbear</strong></td>
+          <td><code>2017.75</code> <span class="submeta">(2017.75-7.1)</span></td>
+          <td>application</td>
+          <td>i386_pentium4</td>
+          <td><code>/usr/lib/opkg/status</code></td>
+          <td>95%</td>
+          <td>CVE-2018-15599, CVE-2021-36369</td>
+        </tr>
+        
+        <tr>
+          <td><strong>e100-firmware</strong></td>
+          <td><code>2017</code> <span class="submeta">(2017-09-06-a61ac5cf-1)</span></td>
+          <td>application</td>
+          <td>i386_pentium4</td>
+          <td><code>/usr/lib/opkg/status</code></td>
+          <td>95%</td>
+          <td>None matched</td>
+        </tr>
+        
+        <tr>
+          <td><strong>e2fsprogs</strong></td>
+          <td><code>1.44.1</code> <span class="submeta">(1.44.1-1)</span></td>
+          <td>application</td>
+          <td>i386_pentium4</td>
+          <td><code>/usr/lib/opkg/status</code></td>
+          <td>95%</td>
+          <td>None matched</td>
+        </tr>
+        
+        <tr>
+          <td><strong>firewall</strong></td>
+          <td><code>2018</code> <span class="submeta">(2018-08-13-1c4d5bcd-1)</span></td>
+          <td>application</td>
+          <td>i386_pentium4</td>
+          <td><code>/usr/lib/opkg/status</code></td>
+          <td>95%</td>
+          <td>None matched</td>
+        </tr>
+        
+        <tr>
+          <td><strong>fstools</strong></td>
+          <td><code>2018</code> <span class="submeta">(2018-12-28-af93f4b8-3)</span></td>
+          <td>application</td>
+          <td>i386_pentium4</td>
+          <td><code>/usr/lib/opkg/status</code></td>
+          <td>95%</td>
+          <td>None matched</td>
+        </tr>
+        
+        <tr>
+          <td><strong>fwtool</strong></td>
+          <td><code>1</code></td>
+          <td>application</td>
+          <td>i386_pentium4</td>
+          <td><code>/usr/lib/opkg/status</code></td>
+          <td>95%</td>
+          <td>None matched</td>
+        </tr>
+        
+        <tr>
+          <td><strong>hostapd</strong></td>
+          <td><code>2018</code> <span class="submeta">(2018-05-21-62566bc2-5)</span></td>
+          <td>application</td>
+          <td>i386_pentium4</td>
+          <td><code>/usr/lib/opkg/status</code></td>
+          <td>95%</td>
+          <td>None matched</td>
+        </tr>
+        
+        <tr>
+          <td><strong>iotgoat</strong></td>
+          <td><code>unknown</code></td>
+          <td>operating-system</td>
+          <td>x86</td>
+          <td><code>/etc/os-release</code></td>
+          <td>95%</td>
+          <td>None matched</td>
+        </tr>
+        
+        <tr>
+          <td><strong>ip6tables</strong></td>
+          <td><code>1.6.2</code> <span class="submeta">(1.6.2-1)</span></td>
+          <td>application</td>
+          <td>i386_pentium4</td>
+          <td><code>/usr/lib/opkg/status</code></td>
+          <td>95%</td>
+          <td>None matched</td>
+        </tr>
+        
+        <tr>
+          <td><strong>iptables</strong></td>
+          <td><code>1.6.2</code> <span class="submeta">(1.6.2-1)</span></td>
+          <td>application</td>
+          <td>i386_pentium4</td>
+          <td><code>/usr/lib/opkg/status</code></td>
+          <td>95%</td>
+          <td>None matched</td>
+        </tr>
+        
+        <tr>
+          <td><strong>iw</strong></td>
+          <td><code>4.14</code> <span class="submeta">(4.14-1)</span></td>
+          <td>application</td>
+          <td>i386_pentium4</td>
+          <td><code>/usr/lib/opkg/status</code></td>
+          <td>95%</td>
+          <td>None matched</td>
+        </tr>
+        
+        <tr>
+          <td><strong>jshn</strong></td>
+          <td><code>2018</code> <span class="submeta">(2018-07-25-c83a84af-2)</span></td>
+          <td>application</td>
+          <td>i386_pentium4</td>
+          <td><code>/usr/lib/opkg/status</code></td>
+          <td>95%</td>
+          <td>None matched</td>
+        </tr>
+        
+        <tr>
+          <td><strong>jsonfilter</strong></td>
+          <td><code>2018</code> <span class="submeta">(2018-02-04-c7e938d6-1)</span></td>
+          <td>application</td>
+          <td>i386_pentium4</td>
+          <td><code>/usr/lib/opkg/status</code></td>
+          <td>95%</td>
+          <td>None matched</td>
+        </tr>
+        
+        <tr>
+          <td><strong>kmod-3c59x</strong></td>
+          <td><code>4.14.95</code> <span class="submeta">(4.14.95-1)</span></td>
+          <td>application</td>
+          <td>i386_pentium4</td>
+          <td><code>/usr/lib/opkg/status</code></td>
+          <td>95%</td>
+          <td>None matched</td>
+        </tr>
+        
+        <tr>
+          <td><strong>kmod-8139too</strong></td>
+          <td><code>4.14.95</code> <span class="submeta">(4.14.95-1)</span></td>
+          <td>application</td>
+          <td>i386_pentium4</td>
+          <td><code>/usr/lib/opkg/status</code></td>
+          <td>95%</td>
+          <td>None matched</td>
+        </tr>
+        
+        <tr>
+          <td><strong>kmod-button-hotplug</strong></td>
+          <td><code>4.14.95</code> <span class="submeta">(4.14.95-3)</span></td>
+          <td>application</td>
+          <td>i386_pentium4</td>
+          <td><code>/usr/lib/opkg/status</code></td>
+          <td>95%</td>
+          <td>None matched</td>
+        </tr>
+        
+        <tr>
+          <td><strong>kmod-e100</strong></td>
+          <td><code>4.14.95</code> <span class="submeta">(4.14.95-1)</span></td>
+          <td>application</td>
+          <td>i386_pentium4</td>
+          <td><code>/usr/lib/opkg/status</code></td>
+          <td>95%</td>
+          <td>None matched</td>
+        </tr>
+        
+        <tr>
+          <td><strong>kmod-e1000</strong></td>
+          <td><code>4.14.95</code> <span class="submeta">(4.14.95-1)</span></td>
+          <td>application</td>
+          <td>i386_pentium4</td>
+          <td><code>/usr/lib/opkg/status</code></td>
+          <td>95%</td>
+          <td>None matched</td>
+        </tr>
+        
+        <tr>
+          <td><strong>kmod-input-core</strong></td>
+          <td><code>4.14.95</code> <span class="submeta">(4.14.95-1)</span></td>
+          <td>application</td>
+          <td>i386_pentium4</td>
+          <td><code>/usr/lib/opkg/status</code></td>
+          <td>95%</td>
+          <td>None matched</td>
+        </tr>
+        
+        <tr>
+          <td><strong>kmod-ip6tables</strong></td>
+          <td><code>4.14.95</code> <span class="submeta">(4.14.95-1)</span></td>
+          <td>application</td>
+          <td>i386_pentium4</td>
+          <td><code>/usr/lib/opkg/status</code></td>
+          <td>95%</td>
+          <td>None matched</td>
+        </tr>
+        
+        <tr>
+          <td><strong>kmod-ipt-conntrack</strong></td>
+          <td><code>4.14.95</code> <span class="submeta">(4.14.95-1)</span></td>
+          <td>application</td>
+          <td>i386_pentium4</td>
+          <td><code>/usr/lib/opkg/status</code></td>
+          <td>95%</td>
+          <td>None matched</td>
+        </tr>
+        
+        <tr>
+          <td><strong>kmod-ipt-core</strong></td>
+          <td><code>4.14.95</code> <span class="submeta">(4.14.95-1)</span></td>
+          <td>application</td>
+          <td>i386_pentium4</td>
+          <td><code>/usr/lib/opkg/status</code></td>
+          <td>95%</td>
+          <td>None matched</td>
+        </tr>
+        
+        <tr>
+          <td><strong>kmod-ipt-ipset</strong></td>
+          <td><code>4.14.95</code> <span class="submeta">(4.14.95-1)</span></td>
+          <td>application</td>
+          <td>i386_pentium4</td>
+          <td><code>/usr/lib/opkg/status</code></td>
+          <td>95%</td>
+          <td>None matched</td>
+        </tr>
+        
+        <tr>
+          <td><strong>kmod-ipt-nat</strong></td>
+          <td><code>4.14.95</code> <span class="submeta">(4.14.95-1)</span></td>
+          <td>application</td>
+          <td>i386_pentium4</td>
+          <td><code>/usr/lib/opkg/status</code></td>
+          <td>95%</td>
+          <td>None matched</td>
+        </tr>
+        
+        <tr>
+          <td><strong>kmod-ipt-offload</strong></td>
+          <td><code>4.14.95</code> <span class="submeta">(4.14.95-1)</span></td>
+          <td>application</td>
+          <td>i386_pentium4</td>
+          <td><code>/usr/lib/opkg/status</code></td>
+          <td>95%</td>
+          <td>None matched</td>
+        </tr>
+        
+        <tr>
+          <td><strong>kmod-lib-crc-ccitt</strong></td>
+          <td><code>4.14.95</code> <span class="submeta">(4.14.95-1)</span></td>
+          <td>application</td>
+          <td>i386_pentium4</td>
+          <td><code>/usr/lib/opkg/status</code></td>
+          <td>95%</td>
+          <td>None matched</td>
+        </tr>
+        
+        <tr>
+          <td><strong>kmod-libphy</strong></td>
+          <td><code>4.14.95</code> <span class="submeta">(4.14.95-1)</span></td>
+          <td>application</td>
+          <td>i386_pentium4</td>
+          <td><code>/usr/lib/opkg/status</code></td>
+          <td>95%</td>
+          <td>None matched</td>
+        </tr>
+        
+        <tr>
+          <td><strong>kmod-mii</strong></td>
+          <td><code>4.14.95</code> <span class="submeta">(4.14.95-1)</span></td>
+          <td>application</td>
+          <td>i386_pentium4</td>
+          <td><code>/usr/lib/opkg/status</code></td>
+          <td>95%</td>
+          <td>None matched</td>
+        </tr>
+        
+        <tr>
+          <td><strong>kmod-natsemi</strong></td>
+          <td><code>4.14.95</code> <span class="submeta">(4.14.95-1)</span></td>
+          <td>application</td>
+          <td>i386_pentium4</td>
+          <td><code>/usr/lib/opkg/status</code></td>
+          <td>95%</td>
+          <td>None matched</td>
+        </tr>
+        
+        <tr>
+          <td><strong>kmod-ne2k-pci</strong></td>
+          <td><code>4.14.95</code> <span class="submeta">(4.14.95-1)</span></td>
+          <td>application</td>
+          <td>i386_pentium4</td>
+          <td><code>/usr/lib/opkg/status</code></td>
+          <td>95%</td>
+          <td>None matched</td>
+        </tr>
+        
+        <tr>
+          <td><strong>kmod-nf-conntrack</strong></td>
+          <td><code>4.14.95</code> <span class="submeta">(4.14.95-1)</span></td>
+          <td>application</td>
+          <td>i386_pentium4</td>
+          <td><code>/usr/lib/opkg/status</code></td>
+          <td>95%</td>
+          <td>None matched</td>
+        </tr>
+        
+        <tr>
+          <td><strong>kmod-nf-conntrack6</strong></td>
+          <td><code>4.14.95</code> <span class="submeta">(4.14.95-1)</span></td>
+          <td>application</td>
+          <td>i386_pentium4</td>
+          <td><code>/usr/lib/opkg/status</code></td>
+          <td>95%</td>
+          <td>None matched</td>
+        </tr>
+        
+        <tr>
+          <td><strong>kmod-nf-flow</strong></td>
+          <td><code>4.14.95</code> <span class="submeta">(4.14.95-1)</span></td>
+          <td>application</td>
+          <td>i386_pentium4</td>
+          <td><code>/usr/lib/opkg/status</code></td>
+          <td>95%</td>
+          <td>None matched</td>
+        </tr>
+        
+        <tr>
+          <td><strong>kmod-nf-ipt</strong></td>
+          <td><code>4.14.95</code> <span class="submeta">(4.14.95-1)</span></td>
+          <td>application</td>
+          <td>i386_pentium4</td>
+          <td><code>/usr/lib/opkg/status</code></td>
+          <td>95%</td>
+          <td>None matched</td>
+        </tr>
+        
+        <tr>
+          <td><strong>kmod-nf-ipt6</strong></td>
+          <td><code>4.14.95</code> <span class="submeta">(4.14.95-1)</span></td>
+          <td>application</td>
+          <td>i386_pentium4</td>
+          <td><code>/usr/lib/opkg/status</code></td>
+          <td>95%</td>
+          <td>None matched</td>
+        </tr>
+        
+        <tr>
+          <td><strong>kmod-nf-nat</strong></td>
+          <td><code>4.14.95</code> <span class="submeta">(4.14.95-1)</span></td>
+          <td>application</td>
+          <td>i386_pentium4</td>
+          <td><code>/usr/lib/opkg/status</code></td>
+          <td>95%</td>
+          <td>None matched</td>
+        </tr>
+        
+        <tr>
+          <td><strong>kmod-nf-reject</strong></td>
+          <td><code>4.14.95</code> <span class="submeta">(4.14.95-1)</span></td>
+          <td>application</td>
+          <td>i386_pentium4</td>
+          <td><code>/usr/lib/opkg/status</code></td>
+          <td>95%</td>
+          <td>None matched</td>
+        </tr>
+        
+        <tr>
+          <td><strong>kmod-nf-reject6</strong></td>
+          <td><code>4.14.95</code> <span class="submeta">(4.14.95-1)</span></td>
+          <td>application</td>
+          <td>i386_pentium4</td>
+          <td><code>/usr/lib/opkg/status</code></td>
+          <td>95%</td>
+          <td>None matched</td>
+        </tr>
+        
+        <tr>
+          <td><strong>kmod-nfnetlink</strong></td>
+          <td><code>4.14.95</code> <span class="submeta">(4.14.95-1)</span></td>
+          <td>application</td>
+          <td>i386_pentium4</td>
+          <td><code>/usr/lib/opkg/status</code></td>
+          <td>95%</td>
+          <td>None matched</td>
+        </tr>
+        
+        <tr>
+          <td><strong>kmod-pcnet32</strong></td>
+          <td><code>4.14.95</code> <span class="submeta">(4.14.95-1)</span></td>
+          <td>application</td>
+          <td>i386_pentium4</td>
+          <td><code>/usr/lib/opkg/status</code></td>
+          <td>95%</td>
+          <td>None matched</td>
+        </tr>
+        
+        <tr>
+          <td><strong>kmod-ppp</strong></td>
+          <td><code>4.14.95</code> <span class="submeta">(4.14.95-1)</span></td>
+          <td>application</td>
+          <td>i386_pentium4</td>
+          <td><code>/usr/lib/opkg/status</code></td>
+          <td>95%</td>
+          <td>None matched</td>
+        </tr>
+        
+        <tr>
+          <td><strong>kmod-pppoe</strong></td>
+          <td><code>4.14.95</code> <span class="submeta">(4.14.95-1)</span></td>
+          <td>application</td>
+          <td>i386_pentium4</td>
+          <td><code>/usr/lib/opkg/status</code></td>
+          <td>95%</td>
+          <td>None matched</td>
+        </tr>
+        
+        <tr>
+          <td><strong>kmod-pppox</strong></td>
+          <td><code>4.14.95</code> <span class="submeta">(4.14.95-1)</span></td>
+          <td>application</td>
+          <td>i386_pentium4</td>
+          <td><code>/usr/lib/opkg/status</code></td>
+          <td>95%</td>
+          <td>None matched</td>
+        </tr>
+        
+        <tr>
+          <td><strong>kmod-pps</strong></td>
+          <td><code>4.14.95</code> <span class="submeta">(4.14.95-1)</span></td>
+          <td>application</td>
+          <td>i386_pentium4</td>
+          <td><code>/usr/lib/opkg/status</code></td>
+          <td>95%</td>
+          <td>None matched</td>
+        </tr>
+        
+        <tr>
+          <td><strong>kmod-ptp</strong></td>
+          <td><code>4.14.95</code> <span class="submeta">(4.14.95-1)</span></td>
+          <td>application</td>
+          <td>i386_pentium4</td>
+          <td><code>/usr/lib/opkg/status</code></td>
+          <td>95%</td>
+          <td>None matched</td>
+        </tr>
+        
+        <tr>
+          <td><strong>kmod-r8169</strong></td>
+          <td><code>4.14.95</code> <span class="submeta">(4.14.95-1)</span></td>
+          <td>application</td>
+          <td>i386_pentium4</td>
+          <td><code>/usr/lib/opkg/status</code></td>
+          <td>95%</td>
+          <td>None matched</td>
+        </tr>
+        
+        <tr>
+          <td><strong>kmod-sis900</strong></td>
+          <td><code>4.14.95</code> <span class="submeta">(4.14.95-1)</span></td>
+          <td>application</td>
+          <td>i386_pentium4</td>
+          <td><code>/usr/lib/opkg/status</code></td>
+          <td>95%</td>
+          <td>None matched</td>
+        </tr>
+        
+        <tr>
+          <td><strong>kmod-slhc</strong></td>
+          <td><code>4.14.95</code> <span class="submeta">(4.14.95-1)</span></td>
+          <td>application</td>
+          <td>i386_pentium4</td>
+          <td><code>/usr/lib/opkg/status</code></td>
+          <td>95%</td>
+          <td>None matched</td>
+        </tr>
+        
+        <tr>
+          <td><strong>kmod-tg3</strong></td>
+          <td><code>4.14.95</code> <span class="submeta">(4.14.95-1)</span></td>
+          <td>application</td>
+          <td>i386_pentium4</td>
+          <td><code>/usr/lib/opkg/status</code></td>
+          <td>95%</td>
+          <td>None matched</td>
+        </tr>
+        
+        <tr>
+          <td><strong>kmod-via-rhine</strong></td>
+          <td><code>4.14.95</code> <span class="submeta">(4.14.95-1)</span></td>
+          <td>application</td>
+          <td>i386_pentium4</td>
+          <td><code>/usr/lib/opkg/status</code></td>
+          <td>95%</td>
+          <td>None matched</td>
+        </tr>
+        
+        <tr>
+          <td><strong>kmod-via-velocity</strong></td>
+          <td><code>4.14.95</code> <span class="submeta">(4.14.95-1)</span></td>
+          <td>application</td>
+          <td>i386_pentium4</td>
+          <td><code>/usr/lib/opkg/status</code></td>
+          <td>95%</td>
+          <td>None matched</td>
+        </tr>
+        
+        <tr>
+          <td><strong>libblkid</strong></td>
+          <td><code>2.32</code> <span class="submeta">(2.32-2)</span></td>
+          <td>application</td>
+          <td>i386_pentium4</td>
+          <td><code>/usr/lib/opkg/status</code></td>
+          <td>95%</td>
+          <td>None matched</td>
+        </tr>
+        
+        <tr>
+          <td><strong>libblobmsg-json</strong></td>
+          <td><code>2018</code> <span class="submeta">(2018-07-25-c83a84af-2)</span></td>
+          <td>application</td>
+          <td>i386_pentium4</td>
+          <td><code>/usr/lib/opkg/status</code></td>
+          <td>95%</td>
+          <td>None matched</td>
+        </tr>
+        
+        <tr>
+          <td><strong>libc</strong></td>
+          <td><code>1.1.19</code> <span class="submeta">(1.1.19-1)</span></td>
+          <td>application</td>
+          <td>i386_pentium4</td>
+          <td><code>/usr/lib/opkg/status</code></td>
+          <td>95%</td>
+          <td>None matched</td>
+        </tr>
+        
+        <tr>
+          <td><strong>libcomerr</strong></td>
+          <td><code>1.44.1</code> <span class="submeta">(1.44.1-1)</span></td>
+          <td>application</td>
+          <td>i386_pentium4</td>
+          <td><code>/usr/lib/opkg/status</code></td>
+          <td>95%</td>
+          <td>None matched</td>
+        </tr>
+        
+        <tr>
+          <td><strong>libext2fs</strong></td>
+          <td><code>1.44.1</code> <span class="submeta">(1.44.1-1)</span></td>
+          <td>application</td>
+          <td>i386_pentium4</td>
+          <td><code>/usr/lib/opkg/status</code></td>
+          <td>95%</td>
+          <td>None matched</td>
+        </tr>
+        
+        <tr>
+          <td><strong>libf2fs</strong></td>
+          <td><code>1.10.0</code> <span class="submeta">(1.10.0-1)</span></td>
+          <td>application</td>
+          <td>i386_pentium4</td>
+          <td><code>/usr/lib/opkg/status</code></td>
+          <td>95%</td>
+          <td>None matched</td>
+        </tr>
+        
+        <tr>
+          <td><strong>libgcc</strong></td>
+          <td><code>7.3.0</code> <span class="submeta">(7.3.0-1)</span></td>
+          <td>application</td>
+          <td>i386_pentium4</td>
+          <td><code>/usr/lib/opkg/status</code></td>
+          <td>95%</td>
+          <td>None matched</td>
+        </tr>
+        
+        <tr>
+          <td><strong>libgmp</strong></td>
+          <td><code>6.1.2</code> <span class="submeta">(6.1.2-1)</span></td>
+          <td>application</td>
+          <td>i386_pentium4</td>
+          <td><code>/usr/lib/opkg/status</code></td>
+          <td>95%</td>
+          <td>None matched</td>
+        </tr>
+        
+        <tr>
+          <td><strong>libip4tc</strong></td>
+          <td><code>1.6.2</code> <span class="submeta">(1.6.2-1)</span></td>
+          <td>application</td>
+          <td>i386_pentium4</td>
+          <td><code>/usr/lib/opkg/status</code></td>
+          <td>95%</td>
+          <td>None matched</td>
+        </tr>
+        
+        <tr>
+          <td><strong>libip6tc</strong></td>
+          <td><code>1.6.2</code> <span class="submeta">(1.6.2-1)</span></td>
+          <td>application</td>
+          <td>i386_pentium4</td>
+          <td><code>/usr/lib/opkg/status</code></td>
+          <td>95%</td>
+          <td>None matched</td>
+        </tr>
+        
+        <tr>
+          <td><strong>libiwinfo</strong></td>
+          <td><code>2018</code> <span class="submeta">(2018-07-31-65b8333f-1)</span></td>
+          <td>application</td>
+          <td>i386_pentium4</td>
+          <td><code>/usr/lib/opkg/status</code></td>
+          <td>95%</td>
+          <td>None matched</td>
+        </tr>
+        
+        <tr>
+          <td><strong>libiwinfo-lua</strong></td>
+          <td><code>2018</code> <span class="submeta">(2018-07-31-65b8333f-1)</span></td>
+          <td>application</td>
+          <td>i386_pentium4</td>
+          <td><code>/usr/lib/opkg/status</code></td>
+          <td>95%</td>
+          <td>None matched</td>
+        </tr>
+        
+        <tr>
+          <td><strong>libjson-c</strong></td>
+          <td><code>0.12.1</code> <span class="submeta">(0.12.1-2)</span></td>
+          <td>application</td>
+          <td>i386_pentium4</td>
+          <td><code>/usr/lib/opkg/status</code></td>
+          <td>95%</td>
+          <td>None matched</td>
+        </tr>
+        
+        <tr>
+          <td><strong>libjson-script</strong></td>
+          <td><code>2018</code> <span class="submeta">(2018-07-25-c83a84af-2)</span></td>
+          <td>application</td>
+          <td>i386_pentium4</td>
+          <td><code>/usr/lib/opkg/status</code></td>
+          <td>95%</td>
+          <td>None matched</td>
+        </tr>
+        
+        <tr>
+          <td><strong>liblua</strong></td>
+          <td><code>5.1.5</code> <span class="submeta">(5.1.5-1)</span></td>
+          <td>application</td>
+          <td>i386_pentium4</td>
+          <td><code>/usr/lib/opkg/status</code></td>
+          <td>95%</td>
+          <td>None matched</td>
+        </tr>
+        
+        <tr>
+          <td><strong>liblucihttp</strong></td>
+          <td><code>2018</code> <span class="submeta">(2018-05-18-cb119ded-1)</span></td>
+          <td>application</td>
+          <td>i386_pentium4</td>
+          <td><code>/usr/lib/opkg/status</code></td>
+          <td>95%</td>
+          <td>None matched</td>
+        </tr>
+        
+        <tr>
+          <td><strong>liblucihttp-lua</strong></td>
+          <td><code>2018</code> <span class="submeta">(2018-05-18-cb119ded-1)</span></td>
+          <td>application</td>
+          <td>i386_pentium4</td>
+          <td><code>/usr/lib/opkg/status</code></td>
+          <td>95%</td>
+          <td>None matched</td>
+        </tr>
+        
+        <tr>
+          <td><strong>libmbedtls</strong></td>
+          <td><code>2.14.1</code> <span class="submeta">(2.14.1-1)</span></td>
+          <td>application</td>
+          <td>i386_pentium4</td>
+          <td><code>/usr/lib/opkg/status</code></td>
+          <td>95%</td>
+          <td>None matched</td>
+        </tr>
+        
+        <tr>
+          <td><strong>libnettle</strong></td>
+          <td><code>3.4</code> <span class="submeta">(3.4-1)</span></td>
+          <td>application</td>
+          <td>i386_pentium4</td>
+          <td><code>/usr/lib/opkg/status</code></td>
+          <td>95%</td>
+          <td>None matched</td>
+        </tr>
+        
+        <tr>
+          <td><strong>libnl-tiny</strong></td>
+          <td><code>0.1</code> <span class="submeta">(0.1-5)</span></td>
+          <td>application</td>
+          <td>i386_pentium4</td>
+          <td><code>/usr/lib/opkg/status</code></td>
+          <td>95%</td>
+          <td>None matched</td>
+        </tr>
+        
+        <tr>
+          <td><strong>libpthread</strong></td>
+          <td><code>1.1.19</code> <span class="submeta">(1.1.19-1)</span></td>
+          <td>application</td>
+          <td>i386_pentium4</td>
+          <td><code>/usr/lib/opkg/status</code></td>
+          <td>95%</td>
+          <td>None matched</td>
+        </tr>
+        
+        <tr>
+          <td><strong>librt</strong></td>
+          <td><code>1.1.19</code> <span class="submeta">(1.1.19-1)</span></td>
+          <td>application</td>
+          <td>i386_pentium4</td>
+          <td><code>/usr/lib/opkg/status</code></td>
+          <td>95%</td>
+          <td>None matched</td>
+        </tr>
+        
+        <tr>
+          <td><strong>libsmartcols</strong></td>
+          <td><code>2.32</code> <span class="submeta">(2.32-2)</span></td>
+          <td>application</td>
+          <td>i386_pentium4</td>
+          <td><code>/usr/lib/opkg/status</code></td>
+          <td>95%</td>
+          <td>None matched</td>
+        </tr>
+        
+        <tr>
+          <td><strong>libss</strong></td>
+          <td><code>1.44.1</code> <span class="submeta">(1.44.1-1)</span></td>
+          <td>application</td>
+          <td>i386_pentium4</td>
+          <td><code>/usr/lib/opkg/status</code></td>
+          <td>95%</td>
+          <td>None matched</td>
+        </tr>
+        
+        <tr>
+          <td><strong>libubox</strong></td>
+          <td><code>2018</code> <span class="submeta">(2018-07-25-c83a84af-2)</span></td>
+          <td>application</td>
+          <td>i386_pentium4</td>
+          <td><code>/usr/lib/opkg/status</code></td>
+          <td>95%</td>
+          <td>None matched</td>
+        </tr>
+        
+        <tr>
+          <td><strong>libubus</strong></td>
+          <td><code>2018</code> <span class="submeta">(2018-10-06-221ce7e7-1)</span></td>
+          <td>application</td>
+          <td>i386_pentium4</td>
+          <td><code>/usr/lib/opkg/status</code></td>
+          <td>95%</td>
+          <td>None matched</td>
+        </tr>
+        
+        <tr>
+          <td><strong>libubus-lua</strong></td>
+          <td><code>2018</code> <span class="submeta">(2018-10-06-221ce7e7-1)</span></td>
+          <td>application</td>
+          <td>i386_pentium4</td>
+          <td><code>/usr/lib/opkg/status</code></td>
+          <td>95%</td>
+          <td>None matched</td>
+        </tr>
+        
+        <tr>
+          <td><strong>libuci</strong></td>
+          <td><code>2018</code> <span class="submeta">(2018-08-11-4c8b4d6e-1)</span></td>
+          <td>application</td>
+          <td>i386_pentium4</td>
+          <td><code>/usr/lib/opkg/status</code></td>
+          <td>95%</td>
+          <td>None matched</td>
+        </tr>
+        
+        <tr>
+          <td><strong>libuclient</strong></td>
+          <td><code>2018</code> <span class="submeta">(2018-11-24-3ba74ebc-1)</span></td>
+          <td>application</td>
+          <td>i386_pentium4</td>
+          <td><code>/usr/lib/opkg/status</code></td>
+          <td>95%</td>
+          <td>None matched</td>
+        </tr>
+        
+        <tr>
+          <td><strong>libustream-mbedtls</strong></td>
+          <td><code>2018</code> <span class="submeta">(2018-07-30-23a3f283-1)</span></td>
+          <td>application</td>
+          <td>i386_pentium4</td>
+          <td><code>/usr/lib/opkg/status</code></td>
+          <td>95%</td>
+          <td>None matched</td>
+        </tr>
+        
+        <tr>
+          <td><strong>libuuid</strong></td>
+          <td><code>2.32</code> <span class="submeta">(2.32-2)</span></td>
+          <td>application</td>
+          <td>i386_pentium4</td>
+          <td><code>/usr/lib/opkg/status</code></td>
+          <td>95%</td>
+          <td>None matched</td>
+        </tr>
+        
+        <tr>
+          <td><strong>libxtables</strong></td>
+          <td><code>1.6.2</code> <span class="submeta">(1.6.2-1)</span></td>
+          <td>application</td>
+          <td>i386_pentium4</td>
+          <td><code>/usr/lib/opkg/status</code></td>
+          <td>95%</td>
+          <td>None matched</td>
+        </tr>
+        
+        <tr>
+          <td><strong>linux_kernel</strong></td>
+          <td><code>4.14.95</code> <span class="submeta">(4.14.95-1-54ec8a9ccbf5a1a2c6108c26c1a025ce)</span></td>
+          <td>operating-system</td>
+          <td>i386_pentium4</td>
+          <td><code>/usr/lib/opkg/status</code></td>
+          <td>95%</td>
+          <td>CVE-2019-11477</td>
+        </tr>
+        
+        <tr>
+          <td><strong>lua</strong></td>
+          <td><code>5.1.5</code> <span class="submeta">(5.1.5-1)</span></td>
+          <td>application</td>
+          <td>i386_pentium4</td>
+          <td><code>/usr/lib/opkg/status</code></td>
+          <td>95%</td>
+          <td>None matched</td>
+        </tr>
+        
+        <tr>
+          <td><strong>luci</strong></td>
+          <td><code>git</code> <span class="submeta">(git-19.020.41695-6f6641d-1)</span></td>
+          <td>application</td>
+          <td>all</td>
+          <td><code>/usr/lib/opkg/status</code></td>
+          <td>95%</td>
+          <td>None matched</td>
+        </tr>
+        
+        <tr>
+          <td><strong>luci-app-firewall</strong></td>
+          <td><code>git</code> <span class="submeta">(git-19.020.41695-6f6641d-1)</span></td>
+          <td>application</td>
+          <td>all</td>
+          <td><code>/usr/lib/opkg/status</code></td>
+          <td>95%</td>
+          <td>None matched</td>
+        </tr>
+        
+        <tr>
+          <td><strong>luci-app-upnp</strong></td>
+          <td><code>git</code> <span class="submeta">(git-19.020.41695-6f6641d-1)</span></td>
+          <td>application</td>
+          <td>all</td>
+          <td><code>/usr/lib/opkg/status</code></td>
+          <td>95%</td>
+          <td>None matched</td>
+        </tr>
+        
+        <tr>
+          <td><strong>luci-base</strong></td>
+          <td><code>git</code> <span class="submeta">(git-19.020.41695-6f6641d-1)</span></td>
+          <td>application</td>
+          <td>i386_pentium4</td>
+          <td><code>/usr/lib/opkg/status</code></td>
+          <td>95%</td>
+          <td>None matched</td>
+        </tr>
+        
+        <tr>
+          <td><strong>luci-lib-ip</strong></td>
+          <td><code>git</code> <span class="submeta">(git-19.020.41695-6f6641d-1)</span></td>
+          <td>application</td>
+          <td>i386_pentium4</td>
+          <td><code>/usr/lib/opkg/status</code></td>
+          <td>95%</td>
+          <td>None matched</td>
+        </tr>
+        
+        <tr>
+          <td><strong>luci-lib-jsonc</strong></td>
+          <td><code>git</code> <span class="submeta">(git-19.020.41695-6f6641d-1)</span></td>
+          <td>application</td>
+          <td>i386_pentium4</td>
+          <td><code>/usr/lib/opkg/status</code></td>
+          <td>95%</td>
+          <td>None matched</td>
+        </tr>
+        
+        <tr>
+          <td><strong>luci-lib-nixio</strong></td>
+          <td><code>git</code> <span class="submeta">(git-19.020.41695-6f6641d-1)</span></td>
+          <td>application</td>
+          <td>i386_pentium4</td>
+          <td><code>/usr/lib/opkg/status</code></td>
+          <td>95%</td>
+          <td>None matched</td>
+        </tr>
+        
+        <tr>
+          <td><strong>luci-mod-admin-full</strong></td>
+          <td><code>git</code> <span class="submeta">(git-19.020.41695-6f6641d-1)</span></td>
+          <td>application</td>
+          <td>i386_pentium4</td>
+          <td><code>/usr/lib/opkg/status</code></td>
+          <td>95%</td>
+          <td>None matched</td>
+        </tr>
+        
+        <tr>
+          <td><strong>luci-proto-ipv6</strong></td>
+          <td><code>git</code> <span class="submeta">(git-19.020.41695-6f6641d-1)</span></td>
+          <td>application</td>
+          <td>all</td>
+          <td><code>/usr/lib/opkg/status</code></td>
+          <td>95%</td>
+          <td>None matched</td>
+        </tr>
+        
+        <tr>
+          <td><strong>luci-proto-ppp</strong></td>
+          <td><code>git</code> <span class="submeta">(git-19.020.41695-6f6641d-1)</span></td>
+          <td>application</td>
+          <td>all</td>
+          <td><code>/usr/lib/opkg/status</code></td>
+          <td>95%</td>
+          <td>None matched</td>
+        </tr>
+        
+        <tr>
+          <td><strong>luci-ssl</strong></td>
+          <td><code>git</code> <span class="submeta">(git-19.020.41695-6f6641d-1)</span></td>
+          <td>application</td>
+          <td>all</td>
+          <td><code>/usr/lib/opkg/status</code></td>
+          <td>95%</td>
+          <td>None matched</td>
+        </tr>
+        
+        <tr>
+          <td><strong>luci-theme-bootstrap</strong></td>
+          <td><code>git</code> <span class="submeta">(git-19.020.41695-6f6641d-1)</span></td>
+          <td>application</td>
+          <td>all</td>
+          <td><code>/usr/lib/opkg/status</code></td>
+          <td>95%</td>
+          <td>None matched</td>
+        </tr>
+        
+        <tr>
+          <td><strong>miniupnpd</strong></td>
+          <td><code>2.1</code> <span class="submeta">(2.1-1)</span></td>
+          <td>application</td>
+          <td>i386_pentium4</td>
+          <td><code>/usr/lib/opkg/status</code></td>
+          <td>95%</td>
+          <td>CVE-2019-12107</td>
+        </tr>
+        
+        <tr>
+          <td><strong>mkf2fs</strong></td>
+          <td><code>1.10.0</code> <span class="submeta">(1.10.0-1)</span></td>
+          <td>application</td>
+          <td>i386_pentium4</td>
+          <td><code>/usr/lib/opkg/status</code></td>
+          <td>95%</td>
+          <td>None matched</td>
+        </tr>
+        
+        <tr>
+          <td><strong>mtd</strong></td>
+          <td><code>23</code></td>
+          <td>application</td>
+          <td>i386_pentium4</td>
+          <td><code>/usr/lib/opkg/status</code></td>
+          <td>95%</td>
+          <td>None matched</td>
+        </tr>
+        
+        <tr>
+          <td><strong>netifd</strong></td>
+          <td><code>2018</code> <span class="submeta">(2018-11-19-4b83102d-2)</span></td>
+          <td>application</td>
+          <td>i386_pentium4</td>
+          <td><code>/usr/lib/opkg/status</code></td>
+          <td>95%</td>
+          <td>None matched</td>
+        </tr>
+        
+        <tr>
+          <td><strong>openwrt</strong></td>
+          <td><code>18.06.2</code> <span class="submeta">(r7676-cddd7b4c77)</span></td>
+          <td>operating-system</td>
+          <td>i386_pentium4</td>
+          <td><code>/etc/openwrt_release</code></td>
+          <td>95%</td>
+          <td>None matched</td>
+        </tr>
+        
+        <tr>
+          <td><strong>openwrt-keyring</strong></td>
+          <td><code>2018</code> <span class="submeta">(2018-05-18-103a32e9-1)</span></td>
+          <td>application</td>
+          <td>i386_pentium4</td>
+          <td><code>/usr/lib/opkg/status</code></td>
+          <td>95%</td>
+          <td>None matched</td>
+        </tr>
+        
+        <tr>
+          <td><strong>opkg</strong></td>
+          <td><code>2019</code> <span class="submeta">(2019-01-18-7708a01a-1)</span></td>
+          <td>application</td>
+          <td>i386_pentium4</td>
+          <td><code>/usr/lib/opkg/status</code></td>
+          <td>95%</td>
+          <td>None matched</td>
+        </tr>
+        
+        <tr>
+          <td><strong>partx-utils</strong></td>
+          <td><code>2.32</code> <span class="submeta">(2.32-2)</span></td>
+          <td>application</td>
+          <td>i386_pentium4</td>
+          <td><code>/usr/lib/opkg/status</code></td>
+          <td>95%</td>
+          <td>None matched</td>
+        </tr>
+        
+        <tr>
+          <td><strong>ppp</strong></td>
+          <td><code>2.4.7</code> <span class="submeta">(2.4.7-12)</span></td>
+          <td>application</td>
+          <td>i386_pentium4</td>
+          <td><code>/usr/lib/opkg/status</code></td>
+          <td>95%</td>
+          <td>None matched</td>
+        </tr>
+        
+        <tr>
+          <td><strong>ppp-mod-pppoe</strong></td>
+          <td><code>2.4.7</code> <span class="submeta">(2.4.7-12)</span></td>
+          <td>application</td>
+          <td>i386_pentium4</td>
+          <td><code>/usr/lib/opkg/status</code></td>
+          <td>95%</td>
+          <td>None matched</td>
+        </tr>
+        
+        <tr>
+          <td><strong>pppd</strong></td>
+          <td><code>unknown</code></td>
+          <td>application</td>
+          <td>x86</td>
+          <td><code>/usr/sbin/pppd</code></td>
+          <td>50%</td>
+          <td>None matched</td>
+        </tr>
+        
+        <tr>
+          <td><strong>procd</strong></td>
+          <td><code>2018</code> <span class="submeta">(2018-03-28-dfb68f85-1)</span></td>
+          <td>application</td>
+          <td>i386_pentium4</td>
+          <td><code>/usr/lib/opkg/status</code></td>
+          <td>95%</td>
+          <td>None matched</td>
+        </tr>
+        
+        <tr>
+          <td><strong>px5g-mbedtls</strong></td>
+          <td><code>6</code></td>
+          <td>application</td>
+          <td>i386_pentium4</td>
+          <td><code>/usr/lib/opkg/status</code></td>
+          <td>95%</td>
+          <td>None matched</td>
+        </tr>
+        
+        <tr>
+          <td><strong>r8169-firmware</strong></td>
+          <td><code>2017</code> <span class="submeta">(2017-09-06-a61ac5cf-1)</span></td>
+          <td>application</td>
+          <td>i386_pentium4</td>
+          <td><code>/usr/lib/opkg/status</code></td>
+          <td>95%</td>
+          <td>None matched</td>
+        </tr>
+        
+        <tr>
+          <td><strong>rpcd</strong></td>
+          <td><code>2018</code> <span class="submeta">(2018-11-28-3aa81d0d-1)</span></td>
+          <td>application</td>
+          <td>i386_pentium4</td>
+          <td><code>/usr/lib/opkg/status</code></td>
+          <td>95%</td>
+          <td>None matched</td>
+        </tr>
+        
+        <tr>
+          <td><strong>rpcd-mod-rrdns</strong></td>
+          <td><code>20170710</code></td>
+          <td>application</td>
+          <td>i386_pentium4</td>
+          <td><code>/usr/lib/opkg/status</code></td>
+          <td>95%</td>
+          <td>None matched</td>
+        </tr>
+        
+        <tr>
+          <td><strong>shellback</strong></td>
+          <td><code>0.1</code> <span class="submeta">(0.1-1)</span></td>
+          <td>application</td>
+          <td>i386_pentium4</td>
+          <td><code>/usr/lib/opkg/status</code></td>
+          <td>95%</td>
+          <td>None matched</td>
+        </tr>
+        
+        <tr>
+          <td><strong>ubox</strong></td>
+          <td><code>2018</code> <span class="submeta">(2018-02-14-128bc35f-2)</span></td>
+          <td>application</td>
+          <td>i386_pentium4</td>
+          <td><code>/usr/lib/opkg/status</code></td>
+          <td>95%</td>
+          <td>None matched</td>
+        </tr>
+        
+        <tr>
+          <td><strong>ubus</strong></td>
+          <td><code>2018</code> <span class="submeta">(2018-10-06-221ce7e7-1)</span></td>
+          <td>application</td>
+          <td>i386_pentium4</td>
+          <td><code>/usr/lib/opkg/status</code></td>
+          <td>95%</td>
+          <td>None matched</td>
+        </tr>
+        
+        <tr>
+          <td><strong>ubusd</strong></td>
+          <td><code>2018</code> <span class="submeta">(2018-10-06-221ce7e7-1)</span></td>
+          <td>application</td>
+          <td>i386_pentium4</td>
+          <td><code>/usr/lib/opkg/status</code></td>
+          <td>95%</td>
+          <td>None matched</td>
+        </tr>
+        
+        <tr>
+          <td><strong>uci</strong></td>
+          <td><code>2018</code> <span class="submeta">(2018-08-11-4c8b4d6e-1)</span></td>
+          <td>application</td>
+          <td>i386_pentium4</td>
+          <td><code>/usr/lib/opkg/status</code></td>
+          <td>95%</td>
+          <td>None matched</td>
+        </tr>
+        
+        <tr>
+          <td><strong>uclient-fetch</strong></td>
+          <td><code>2018</code> <span class="submeta">(2018-11-24-3ba74ebc-1)</span></td>
+          <td>application</td>
+          <td>i386_pentium4</td>
+          <td><code>/usr/lib/opkg/status</code></td>
+          <td>95%</td>
+          <td>None matched</td>
+        </tr>
+        
+        <tr>
+          <td><strong>uhttpd</strong></td>
+          <td><code>2018</code> <span class="submeta">(2018-11-28-cdfc902a-2)</span></td>
+          <td>application</td>
+          <td>i386_pentium4</td>
+          <td><code>/usr/lib/opkg/status</code></td>
+          <td>95%</td>
+          <td>CVE-2019-19945</td>
+        </tr>
+        
+        <tr>
+          <td><strong>usign</strong></td>
+          <td><code>2015</code> <span class="submeta">(2015-07-04-ef641914-1)</span></td>
+          <td>application</td>
+          <td>i386_pentium4</td>
+          <td><code>/usr/lib/opkg/status</code></td>
+          <td>95%</td>
+          <td>None matched</td>
+        </tr>
+        
+        <tr>
+          <td><strong>wpa_supplicant</strong></td>
+          <td><code>2.7</code></td>
+          <td>application</td>
+          <td>x86</td>
+          <td><code>/usr/sbin/wpa_supplicant</code></td>
+          <td>80%</td>
+          <td>None matched</td>
+        </tr>
+        
+        <tr>
+          <td><strong>wpa_supplicant</strong></td>
+          <td><code>2018</code> <span class="submeta">(2018-05-21-62566bc2-5)</span></td>
+          <td>application</td>
+          <td>i386_pentium4</td>
+          <td><code>/usr/lib/opkg/status</code></td>
+          <td>95%</td>
+          <td>None matched</td>
+        </tr>
+        
+      </tbody>
+    </table>
+    
+
+    
+    
+    <h2>ELF Binary Hardening Summary (172 / 172 unique binaries analyzed &bull; 100.0% coverage)</h2>
+    
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Binary</th>
+          <th>Arch / Class</th>
+          <th>NX</th>
+          <th>PIE</th>
+          <th>Canary</th>
+          <th>RELRO</th>
+          <th>Max Entropy</th>
+        </tr>
+      </thead>
+      <tbody>
+        
+        <tr>
+          <td><code>/bin/busybox</code></td>
+          <td>x86 (ELF32)</td>
+          <td>Yes</td>
+          <td>No</td>
+          <td>No</td>
+          <td>partial</td>
+          <td>0.0</td>
+        </tr>
+        
+        <tr>
+          <td><code>/sbin/init</code></td>
+          <td>x86 (ELF32)</td>
+          <td>Yes</td>
+          <td>No</td>
+          <td>No</td>
+          <td>partial</td>
+          <td>0.0</td>
+        </tr>
+        
+        <tr>
+          <td><code>/usr/sbin/dnsmasq</code></td>
+          <td>x86 (ELF32)</td>
+          <td>Yes</td>
+          <td>No</td>
+          <td>No</td>
+          <td>partial</td>
+          <td>0.0</td>
+        </tr>
+        
+        <tr>
+          <td><code>/usr/sbin/dropbear</code></td>
+          <td>x86 (ELF32)</td>
+          <td>Yes</td>
+          <td>No</td>
+          <td>No</td>
+          <td>partial</td>
+          <td>0.0</td>
+        </tr>
+        
+        <tr>
+          <td><code>/usr/sbin/miniupnpd</code></td>
+          <td>x86 (ELF32)</td>
+          <td>Yes</td>
+          <td>No</td>
+          <td>No</td>
+          <td>partial</td>
+          <td>0.0</td>
+        </tr>
+        
+        <tr>
+          <td><code>/usr/sbin/pppd</code></td>
+          <td>x86 (ELF32)</td>
+          <td>No</td>
+          <td>No</td>
+          <td>No</td>
+          <td>partial</td>
+          <td>0.0</td>
+        </tr>
+        
+        <tr>
+          <td><code>/usr/sbin/uhttpd</code></td>
+          <td>x86 (ELF32)</td>
+          <td>Yes</td>
+          <td>No</td>
+          <td>No</td>
+          <td>partial</td>
+          <td>0.0</td>
+        </tr>
+        
+        <tr>
+          <td><code>/usr/sbin/wpa_supplicant</code></td>
+          <td>x86 (ELF32)</td>
+          <td>Yes</td>
+          <td>No</td>
+          <td>No</td>
+          <td>partial</td>
+          <td>0.0</td>
+        </tr>
+        
+        <tr>
+          <td><code>/bin/opkg</code></td>
+          <td>x86 (ELF32)</td>
+          <td>Yes</td>
+          <td>No</td>
+          <td>No</td>
+          <td>partial</td>
+          <td>0.0</td>
+        </tr>
+        
+        <tr>
+          <td><code>/bin/ubus</code></td>
+          <td>x86 (ELF32)</td>
+          <td>Yes</td>
+          <td>No</td>
+          <td>No</td>
+          <td>partial</td>
+          <td>0.0</td>
+        </tr>
+        
+        <tr>
+          <td><code>/bin/uclient-fetch</code></td>
+          <td>x86 (ELF32)</td>
+          <td>Yes</td>
+          <td>No</td>
+          <td>No</td>
+          <td>partial</td>
+          <td>0.0</td>
+        </tr>
+        
+        <tr>
+          <td><code>/sbin/askfirst</code></td>
+          <td>x86 (ELF32)</td>
+          <td>Yes</td>
+          <td>No</td>
+          <td>No</td>
+          <td>partial</td>
+          <td>0.0</td>
+        </tr>
+        
+        <tr>
+          <td><code>/sbin/fw3</code></td>
+          <td>x86 (ELF32)</td>
+          <td>Yes</td>
+          <td>No</td>
+          <td>No</td>
+          <td>partial</td>
+          <td>0.0</td>
+        </tr>
+        
+        <tr>
+          <td><code>/sbin/jffs2reset</code></td>
+          <td>x86 (ELF32)</td>
+          <td>Yes</td>
+          <td>No</td>
+          <td>No</td>
+          <td>partial</td>
+          <td>0.0</td>
+        </tr>
+        
+        <tr>
+          <td><code>/sbin/kmodloader</code></td>
+          <td>x86 (ELF32)</td>
+          <td>Yes</td>
+          <td>No</td>
+          <td>No</td>
+          <td>partial</td>
+          <td>0.0</td>
+        </tr>
+        
+        <tr>
+          <td><code>/sbin/mount_root</code></td>
+          <td>x86 (ELF32)</td>
+          <td>Yes</td>
+          <td>No</td>
+          <td>No</td>
+          <td>partial</td>
+          <td>0.0</td>
+        </tr>
+        
+        <tr>
+          <td><code>/sbin/mtd</code></td>
+          <td>x86 (ELF32)</td>
+          <td>Yes</td>
+          <td>No</td>
+          <td>No</td>
+          <td>partial</td>
+          <td>0.0</td>
+        </tr>
+        
+        <tr>
+          <td><code>/sbin/netifd</code></td>
+          <td>x86 (ELF32)</td>
+          <td>Yes</td>
+          <td>No</td>
+          <td>No</td>
+          <td>partial</td>
+          <td>0.0</td>
+        </tr>
+        
+        <tr>
+          <td><code>/sbin/procd</code></td>
+          <td>x86 (ELF32)</td>
+          <td>Yes</td>
+          <td>No</td>
+          <td>No</td>
+          <td>partial</td>
+          <td>0.0</td>
+        </tr>
+        
+        <tr>
+          <td><code>/sbin/rpcd</code></td>
+          <td>x86 (ELF32)</td>
+          <td>Yes</td>
+          <td>No</td>
+          <td>No</td>
+          <td>partial</td>
+          <td>0.0</td>
+        </tr>
+        
+        <tr>
+          <td><code>/sbin/ubusd</code></td>
+          <td>x86 (ELF32)</td>
+          <td>Yes</td>
+          <td>No</td>
+          <td>No</td>
+          <td>partial</td>
+          <td>0.0</td>
+        </tr>
+        
+        <tr>
+          <td><code>/sbin/uci</code></td>
+          <td>x86 (ELF32)</td>
+          <td>Yes</td>
+          <td>No</td>
+          <td>No</td>
+          <td>partial</td>
+          <td>0.0</td>
+        </tr>
+        
+        <tr>
+          <td><code>/sbin/udevtrigger</code></td>
+          <td>x86 (ELF32)</td>
+          <td>Yes</td>
+          <td>No</td>
+          <td>No</td>
+          <td>partial</td>
+          <td>0.0</td>
+        </tr>
+        
+        <tr>
+          <td><code>/sbin/upgraded</code></td>
+          <td>x86 (ELF32)</td>
+          <td>Yes</td>
+          <td>No</td>
+          <td>No</td>
+          <td>partial</td>
+          <td>0.0</td>
+        </tr>
+        
+        <tr>
+          <td><code>/sbin/validate_data</code></td>
+          <td>x86 (ELF32)</td>
+          <td>Yes</td>
+          <td>No</td>
+          <td>No</td>
+          <td>partial</td>
+          <td>0.0</td>
+        </tr>
+        
+        <tr>
+          <td><code>/usr/bin/fwtool</code></td>
+          <td>x86 (ELF32)</td>
+          <td>Yes</td>
+          <td>No</td>
+          <td>No</td>
+          <td>partial</td>
+          <td>0.0</td>
+        </tr>
+        
+        <tr>
+          <td><code>/usr/bin/getrandom</code></td>
+          <td>x86 (ELF32)</td>
+          <td>Yes</td>
+          <td>No</td>
+          <td>No</td>
+          <td>partial</td>
+          <td>0.0</td>
+        </tr>
+        
+        <tr>
+          <td><code>/usr/bin/jshn</code></td>
+          <td>x86 (ELF32)</td>
+          <td>Yes</td>
+          <td>No</td>
+          <td>No</td>
+          <td>partial</td>
+          <td>0.0</td>
+        </tr>
+        
+        <tr>
+          <td><code>/usr/bin/jsonfilter</code></td>
+          <td>x86 (ELF32)</td>
+          <td>Yes</td>
+          <td>No</td>
+          <td>No</td>
+          <td>partial</td>
+          <td>0.0</td>
+        </tr>
+        
+        <tr>
+          <td><code>/usr/bin/lua</code></td>
+          <td>x86 (ELF32)</td>
+          <td>Yes</td>
+          <td>No</td>
+          <td>No</td>
+          <td>partial</td>
+          <td>0.0</td>
+        </tr>
+        
+        <tr>
+          <td><code>/usr/bin/luci-bwc</code></td>
+          <td>x86 (ELF32)</td>
+          <td>Yes</td>
+          <td>No</td>
+          <td>No</td>
+          <td>partial</td>
+          <td>0.0</td>
+        </tr>
+        
+        <tr>
+          <td><code>/usr/bin/shellback</code></td>
+          <td>x86 (ELF32)</td>
+          <td>Yes</td>
+          <td>No</td>
+          <td>No</td>
+          <td>partial</td>
+          <td>0.0</td>
+        </tr>
+        
+        <tr>
+          <td><code>/usr/bin/usign</code></td>
+          <td>x86 (ELF32)</td>
+          <td>Yes</td>
+          <td>No</td>
+          <td>No</td>
+          <td>partial</td>
+          <td>0.0</td>
+        </tr>
+        
+        <tr>
+          <td><code>/usr/sbin/addpart</code></td>
+          <td>x86 (ELF32)</td>
+          <td>Yes</td>
+          <td>No</td>
+          <td>No</td>
+          <td>partial</td>
+          <td>0.0</td>
+        </tr>
+        
+        <tr>
+          <td><code>/usr/sbin/delpart</code></td>
+          <td>x86 (ELF32)</td>
+          <td>Yes</td>
+          <td>No</td>
+          <td>No</td>
+          <td>partial</td>
+          <td>0.0</td>
+        </tr>
+        
+        <tr>
+          <td><code>/usr/sbin/e2fsck</code></td>
+          <td>x86 (ELF32)</td>
+          <td>Yes</td>
+          <td>No</td>
+          <td>No</td>
+          <td>partial</td>
+          <td>0.0</td>
+        </tr>
+        
+        <tr>
+          <td><code>/usr/sbin/iw</code></td>
+          <td>x86 (ELF32)</td>
+          <td>Yes</td>
+          <td>No</td>
+          <td>No</td>
+          <td>partial</td>
+          <td>0.0</td>
+        </tr>
+        
+        <tr>
+          <td><code>/usr/sbin/mke2fs</code></td>
+          <td>x86 (ELF32)</td>
+          <td>Yes</td>
+          <td>No</td>
+          <td>No</td>
+          <td>partial</td>
+          <td>0.0</td>
+        </tr>
+        
+        <tr>
+          <td><code>/usr/sbin/mkfs.f2fs</code></td>
+          <td>x86 (ELF32)</td>
+          <td>Yes</td>
+          <td>No</td>
+          <td>No</td>
+          <td>partial</td>
+          <td>0.0</td>
+        </tr>
+        
+        <tr>
+          <td><code>/usr/sbin/partx</code></td>
+          <td>x86 (ELF32)</td>
+          <td>Yes</td>
+          <td>No</td>
+          <td>No</td>
+          <td>partial</td>
+          <td>0.0</td>
+        </tr>
+        
+        <tr>
+          <td><code>/usr/sbin/px5g</code></td>
+          <td>x86 (ELF32)</td>
+          <td>Yes</td>
+          <td>No</td>
+          <td>No</td>
+          <td>partial</td>
+          <td>0.0</td>
+        </tr>
+        
+        <tr>
+          <td><code>/usr/sbin/xtables-multi</code></td>
+          <td>x86 (ELF32)</td>
+          <td>Yes</td>
+          <td>No</td>
+          <td>No</td>
+          <td>partial</td>
+          <td>0.0</td>
+        </tr>
+        
+        <tr>
+          <td><code>/lib/modules/4.14.95/3c59x.ko</code></td>
+          <td>x86 (ELF32)</td>
+          <td>No</td>
+          <td>No</td>
+          <td>No</td>
+          <td>none</td>
+          <td>5.881</td>
+        </tr>
+        
+        <tr>
+          <td><code>/lib/modules/4.14.95/8139too.ko</code></td>
+          <td>x86 (ELF32)</td>
+          <td>No</td>
+          <td>No</td>
+          <td>No</td>
+          <td>none</td>
+          <td>5.729</td>
+        </tr>
+        
+        <tr>
+          <td><code>/lib/modules/4.14.95/8390.ko</code></td>
+          <td>x86 (ELF32)</td>
+          <td>No</td>
+          <td>No</td>
+          <td>No</td>
+          <td>none</td>
+          <td>5.811</td>
+        </tr>
+        
+        <tr>
+          <td><code>/lib/modules/4.14.95/button-hotplug.ko</code></td>
+          <td>x86 (ELF32)</td>
+          <td>No</td>
+          <td>No</td>
+          <td>No</td>
+          <td>none</td>
+          <td>5.555</td>
+        </tr>
+        
+        <tr>
+          <td><code>/lib/modules/4.14.95/crc-ccitt.ko</code></td>
+          <td>x86 (ELF32)</td>
+          <td>No</td>
+          <td>No</td>
+          <td>No</td>
+          <td>none</td>
+          <td>7.811</td>
+        </tr>
+        
+        <tr>
+          <td><code>/lib/modules/4.14.95/e100.ko</code></td>
+          <td>x86 (ELF32)</td>
+          <td>No</td>
+          <td>No</td>
+          <td>No</td>
+          <td>none</td>
+          <td>5.932</td>
+        </tr>
+        
+        <tr>
+          <td><code>/lib/modules/4.14.95/e1000.ko</code></td>
+          <td>x86 (ELF32)</td>
+          <td>No</td>
+          <td>No</td>
+          <td>No</td>
+          <td>none</td>
+          <td>6.027</td>
+        </tr>
+        
+        <tr>
+          <td><code>/lib/modules/4.14.95/ip6_tables.ko</code></td>
+          <td>x86 (ELF32)</td>
+          <td>No</td>
+          <td>No</td>
+          <td>No</td>
+          <td>none</td>
+          <td>6.03</td>
+        </tr>
+        
+        <tr>
+          <td><code>/lib/modules/4.14.95/ip6t_REJECT.ko</code></td>
+          <td>x86 (ELF32)</td>
+          <td>No</td>
+          <td>No</td>
+          <td>No</td>
+          <td>none</td>
+          <td>4.993</td>
+        </tr>
+        
+        <tr>
+          <td><code>/lib/modules/4.14.95/ip6table_filter.ko</code></td>
+          <td>x86 (ELF32)</td>
+          <td>No</td>
+          <td>No</td>
+          <td>No</td>
+          <td>none</td>
+          <td>4.632</td>
+        </tr>
+        
+        <tr>
+          <td><code>/lib/modules/4.14.95/ip6table_mangle.ko</code></td>
+          <td>x86 (ELF32)</td>
+          <td>No</td>
+          <td>No</td>
+          <td>No</td>
+          <td>none</td>
+          <td>5.745</td>
+        </tr>
+        
+        <tr>
+          <td><code>/lib/modules/4.14.95/ip_set.ko</code></td>
+          <td>x86 (ELF32)</td>
+          <td>No</td>
+          <td>No</td>
+          <td>No</td>
+          <td>none</td>
+          <td>6.088</td>
+        </tr>
+        
+        <tr>
+          <td><code>/lib/modules/4.14.95/ip_set_bitmap_ip.ko</code></td>
+          <td>x86 (ELF32)</td>
+          <td>No</td>
+          <td>No</td>
+          <td>No</td>
+          <td>none</td>
+          <td>6.231</td>
+        </tr>
+        
+        <tr>
+          <td><code>/lib/modules/4.14.95/ip_set_bitmap_ipmac.ko</code></td>
+          <td>x86 (ELF32)</td>
+          <td>No</td>
+          <td>No</td>
+          <td>No</td>
+          <td>none</td>
+          <td>6.226</td>
+        </tr>
+        
+        <tr>
+          <td><code>/lib/modules/4.14.95/ip_set_bitmap_port.ko</code></td>
+          <td>x86 (ELF32)</td>
+          <td>No</td>
+          <td>No</td>
+          <td>No</td>
+          <td>none</td>
+          <td>6.226</td>
+        </tr>
+        
+        <tr>
+          <td><code>/lib/modules/4.14.95/ip_set_hash_ip.ko</code></td>
+          <td>x86 (ELF32)</td>
+          <td>No</td>
+          <td>No</td>
+          <td>No</td>
+          <td>none</td>
+          <td>6.322</td>
+        </tr>
+        
+        <tr>
+          <td><code>/lib/modules/4.14.95/ip_set_hash_ipmark.ko</code></td>
+          <td>x86 (ELF32)</td>
+          <td>No</td>
+          <td>No</td>
+          <td>No</td>
+          <td>none</td>
+          <td>6.304</td>
+        </tr>
+        
+        <tr>
+          <td><code>/lib/modules/4.14.95/ip_set_hash_ipport.ko</code></td>
+          <td>x86 (ELF32)</td>
+          <td>No</td>
+          <td>No</td>
+          <td>No</td>
+          <td>none</td>
+          <td>6.323</td>
+        </tr>
+        
+        <tr>
+          <td><code>/lib/modules/4.14.95/ip_set_hash_ipportip.ko</code></td>
+          <td>x86 (ELF32)</td>
+          <td>No</td>
+          <td>No</td>
+          <td>No</td>
+          <td>none</td>
+          <td>6.345</td>
+        </tr>
+        
+        <tr>
+          <td><code>/lib/modules/4.14.95/ip_set_hash_ipportnet.ko</code></td>
+          <td>x86 (ELF32)</td>
+          <td>No</td>
+          <td>No</td>
+          <td>No</td>
+          <td>none</td>
+          <td>6.375</td>
+        </tr>
+        
+        <tr>
+          <td><code>/lib/modules/4.14.95/ip_set_hash_mac.ko</code></td>
+          <td>x86 (ELF32)</td>
+          <td>No</td>
+          <td>No</td>
+          <td>No</td>
+          <td>none</td>
+          <td>6.302</td>
+        </tr>
+        
+        <tr>
+          <td><code>/lib/modules/4.14.95/ip_set_hash_net.ko</code></td>
+          <td>x86 (ELF32)</td>
+          <td>No</td>
+          <td>No</td>
+          <td>No</td>
+          <td>none</td>
+          <td>6.313</td>
+        </tr>
+        
+        <tr>
+          <td><code>/lib/modules/4.14.95/ip_set_hash_netiface.ko</code></td>
+          <td>x86 (ELF32)</td>
+          <td>No</td>
+          <td>No</td>
+          <td>No</td>
+          <td>none</td>
+          <td>6.342</td>
+        </tr>
+        
+        <tr>
+          <td><code>/lib/modules/4.14.95/ip_set_hash_netnet.ko</code></td>
+          <td>x86 (ELF32)</td>
+          <td>No</td>
+          <td>No</td>
+          <td>No</td>
+          <td>none</td>
+          <td>6.367</td>
+        </tr>
+        
+        <tr>
+          <td><code>/lib/modules/4.14.95/ip_set_hash_netport.ko</code></td>
+          <td>x86 (ELF32)</td>
+          <td>No</td>
+          <td>No</td>
+          <td>No</td>
+          <td>none</td>
+          <td>6.357</td>
+        </tr>
+        
+        <tr>
+          <td><code>/lib/modules/4.14.95/ip_set_hash_netportnet.ko</code></td>
+          <td>x86 (ELF32)</td>
+          <td>No</td>
+          <td>No</td>
+          <td>No</td>
+          <td>none</td>
+          <td>6.369</td>
+        </tr>
+        
+        <tr>
+          <td><code>/lib/modules/4.14.95/ip_set_list_set.ko</code></td>
+          <td>x86 (ELF32)</td>
+          <td>No</td>
+          <td>No</td>
+          <td>No</td>
+          <td>none</td>
+          <td>6.157</td>
+        </tr>
+        
+        <tr>
+          <td><code>/lib/modules/4.14.95/ip_tables.ko</code></td>
+          <td>x86 (ELF32)</td>
+          <td>No</td>
+          <td>No</td>
+          <td>No</td>
+          <td>none</td>
+          <td>6.176</td>
+        </tr>
+        
+        <tr>
+          <td><code>/lib/modules/4.14.95/ipt_MASQUERADE.ko</code></td>
+          <td>x86 (ELF32)</td>
+          <td>No</td>
+          <td>No</td>
+          <td>No</td>
+          <td>none</td>
+          <td>5.153</td>
+        </tr>
+        
+        <tr>
+          <td><code>/lib/modules/4.14.95/ipt_REJECT.ko</code></td>
+          <td>x86 (ELF32)</td>
+          <td>No</td>
+          <td>No</td>
+          <td>No</td>
+          <td>none</td>
+          <td>4.954</td>
+        </tr>
+        
+        <tr>
+          <td><code>/lib/modules/4.14.95/iptable_filter.ko</code></td>
+          <td>x86 (ELF32)</td>
+          <td>No</td>
+          <td>No</td>
+          <td>No</td>
+          <td>none</td>
+          <td>4.696</td>
+        </tr>
+        
+        <tr>
+          <td><code>/lib/modules/4.14.95/iptable_mangle.ko</code></td>
+          <td>x86 (ELF32)</td>
+          <td>No</td>
+          <td>No</td>
+          <td>No</td>
+          <td>none</td>
+          <td>5.511</td>
+        </tr>
+        
+        <tr>
+          <td><code>/lib/modules/4.14.95/iptable_nat.ko</code></td>
+          <td>x86 (ELF32)</td>
+          <td>No</td>
+          <td>No</td>
+          <td>No</td>
+          <td>none</td>
+          <td>4.538</td>
+        </tr>
+        
+        <tr>
+          <td><code>/lib/modules/4.14.95/libphy.ko</code></td>
+          <td>x86 (ELF32)</td>
+          <td>No</td>
+          <td>No</td>
+          <td>No</td>
+          <td>none</td>
+          <td>5.792</td>
+        </tr>
+        
+        <tr>
+          <td><code>/lib/modules/4.14.95/mii.ko</code></td>
+          <td>x86 (ELF32)</td>
+          <td>No</td>
+          <td>No</td>
+          <td>No</td>
+          <td>none</td>
+          <td>6.169</td>
+        </tr>
+        
+        <tr>
+          <td><code>/lib/modules/4.14.95/natsemi.ko</code></td>
+          <td>x86 (ELF32)</td>
+          <td>No</td>
+          <td>No</td>
+          <td>No</td>
+          <td>none</td>
+          <td>5.868</td>
+        </tr>
+        
+        <tr>
+          <td><code>/lib/modules/4.14.95/ne2k-pci.ko</code></td>
+          <td>x86 (ELF32)</td>
+          <td>No</td>
+          <td>No</td>
+          <td>No</td>
+          <td>none</td>
+          <td>6.042</td>
+        </tr>
+        
+        <tr>
+          <td><code>/lib/modules/4.14.95/nf_conntrack.ko</code></td>
+          <td>x86 (ELF32)</td>
+          <td>No</td>
+          <td>No</td>
+          <td>No</td>
+          <td>none</td>
+          <td>6.051</td>
+        </tr>
+        
+        <tr>
+          <td><code>/lib/modules/4.14.95/nf_conntrack_ipv4.ko</code></td>
+          <td>x86 (ELF32)</td>
+          <td>No</td>
+          <td>No</td>
+          <td>No</td>
+          <td>none</td>
+          <td>5.977</td>
+        </tr>
+        
+        <tr>
+          <td><code>/lib/modules/4.14.95/nf_conntrack_ipv6.ko</code></td>
+          <td>x86 (ELF32)</td>
+          <td>No</td>
+          <td>No</td>
+          <td>No</td>
+          <td>none</td>
+          <td>6.067</td>
+        </tr>
+        
+        <tr>
+          <td><code>/lib/modules/4.14.95/nf_conntrack_rtcache.ko</code></td>
+          <td>x86 (ELF32)</td>
+          <td>No</td>
+          <td>No</td>
+          <td>No</td>
+          <td>none</td>
+          <td>5.732</td>
+        </tr>
+        
+        <tr>
+          <td><code>/lib/modules/4.14.95/nf_defrag_ipv4.ko</code></td>
+          <td>x86 (ELF32)</td>
+          <td>No</td>
+          <td>No</td>
+          <td>No</td>
+          <td>none</td>
+          <td>5.223</td>
+        </tr>
+        
+        <tr>
+          <td><code>/lib/modules/4.14.95/nf_defrag_ipv6.ko</code></td>
+          <td>x86 (ELF32)</td>
+          <td>No</td>
+          <td>No</td>
+          <td>No</td>
+          <td>none</td>
+          <td>5.927</td>
+        </tr>
+        
+        <tr>
+          <td><code>/lib/modules/4.14.95/nf_flow_table.ko</code></td>
+          <td>x86 (ELF32)</td>
+          <td>No</td>
+          <td>No</td>
+          <td>No</td>
+          <td>none</td>
+          <td>6.353</td>
+        </tr>
+        
+        <tr>
+          <td><code>/lib/modules/4.14.95/nf_flow_table_hw.ko</code></td>
+          <td>x86 (ELF32)</td>
+          <td>No</td>
+          <td>No</td>
+          <td>No</td>
+          <td>none</td>
+          <td>5.613</td>
+        </tr>
+        
+        <tr>
+          <td><code>/lib/modules/4.14.95/nf_log_common.ko</code></td>
+          <td>x86 (ELF32)</td>
+          <td>No</td>
+          <td>No</td>
+          <td>No</td>
+          <td>none</td>
+          <td>5.907</td>
+        </tr>
+        
+        <tr>
+          <td><code>/lib/modules/4.14.95/nf_log_ipv4.ko</code></td>
+          <td>x86 (ELF32)</td>
+          <td>No</td>
+          <td>No</td>
+          <td>No</td>
+          <td>none</td>
+          <td>5.973</td>
+        </tr>
+        
+        <tr>
+          <td><code>/lib/modules/4.14.95/nf_log_ipv6.ko</code></td>
+          <td>x86 (ELF32)</td>
+          <td>No</td>
+          <td>No</td>
+          <td>No</td>
+          <td>none</td>
+          <td>5.885</td>
+        </tr>
+        
+        <tr>
+          <td><code>/lib/modules/4.14.95/nf_nat.ko</code></td>
+          <td>x86 (ELF32)</td>
+          <td>No</td>
+          <td>No</td>
+          <td>No</td>
+          <td>none</td>
+          <td>6.225</td>
+        </tr>
+        
+        <tr>
+          <td><code>/lib/modules/4.14.95/nf_nat_ipv4.ko</code></td>
+          <td>x86 (ELF32)</td>
+          <td>No</td>
+          <td>No</td>
+          <td>No</td>
+          <td>none</td>
+          <td>6.254</td>
+        </tr>
+        
+        <tr>
+          <td><code>/lib/modules/4.14.95/nf_nat_masquerade_ipv4.ko</code></td>
+          <td>x86 (ELF32)</td>
+          <td>No</td>
+          <td>No</td>
+          <td>No</td>
+          <td>none</td>
+          <td>5.453</td>
+        </tr>
+        
+        <tr>
+          <td><code>/lib/modules/4.14.95/nf_nat_redirect.ko</code></td>
+          <td>x86 (ELF32)</td>
+          <td>No</td>
+          <td>No</td>
+          <td>No</td>
+          <td>none</td>
+          <td>5.668</td>
+        </tr>
+        
+        <tr>
+          <td><code>/lib/modules/4.14.95/nf_reject_ipv4.ko</code></td>
+          <td>x86 (ELF32)</td>
+          <td>No</td>
+          <td>No</td>
+          <td>No</td>
+          <td>none</td>
+          <td>6.009</td>
+        </tr>
+        
+        <tr>
+          <td><code>/lib/modules/4.14.95/nf_reject_ipv6.ko</code></td>
+          <td>x86 (ELF32)</td>
+          <td>No</td>
+          <td>No</td>
+          <td>No</td>
+          <td>none</td>
+          <td>6.16</td>
+        </tr>
+        
+        <tr>
+          <td><code>/lib/modules/4.14.95/nfnetlink.ko</code></td>
+          <td>x86 (ELF32)</td>
+          <td>No</td>
+          <td>No</td>
+          <td>No</td>
+          <td>none</td>
+          <td>5.847</td>
+        </tr>
+        
+        <tr>
+          <td><code>/lib/modules/4.14.95/pcnet32.ko</code></td>
+          <td>x86 (ELF32)</td>
+          <td>No</td>
+          <td>No</td>
+          <td>No</td>
+          <td>none</td>
+          <td>5.868</td>
+        </tr>
+        
+        <tr>
+          <td><code>/lib/modules/4.14.95/ppp_async.ko</code></td>
+          <td>x86 (ELF32)</td>
+          <td>No</td>
+          <td>No</td>
+          <td>No</td>
+          <td>none</td>
+          <td>6.009</td>
+        </tr>
+        
+        <tr>
+          <td><code>/lib/modules/4.14.95/ppp_generic.ko</code></td>
+          <td>x86 (ELF32)</td>
+          <td>No</td>
+          <td>No</td>
+          <td>No</td>
+          <td>none</td>
+          <td>5.854</td>
+        </tr>
+        
+      </tbody>
+    </table>
+    
+
+    
+    <div class="card">
+      <h3>ML-Assisted Binary Triage — Inactive (No Trained Model Installed)</h3>
+      <p style="font-size: 13px; color: #475569; margin: 0;">
+        No trained ML triage model is installed; ML detection is inactive and all findings come from static analysis.
+      </p>
+    </div>
+    
+
+    <h2>Detailed Security Findings (100)</h2>
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th style="width: 95px;">Severity</th>
+          <th style="width: 145px;">Module</th>
+          <th>Finding, Evidence &amp; Remediation</th>
+          <th style="width: 195px;">Location / CVE</th>
+        </tr>
+      </thead>
+      <tbody>
+        
+        <tr>
+          <td>
+            <span class="badge badge-critical">critical</span>
+            
+            <div class="submeta">Conf: 60%</div>
+            
+          </td>
+          <td>
+            <code>vuln_scanner</code>
+            <div class="submeta">cve</div>
+          </td>
+          <td>
+            <strong>dnsmasq heap-based buffer overflow in DNS response handling (RCE) (dnsmasq 2.73)</strong>
+            <span class="pill-verify">Verify</span>
+            <div class="evidence"><strong>Evidence:</strong> <code>Detected dnsmasq 2.73 via binary_string (affected &lt;= 2.77 (fixed in 2.78)) [verify vendor backports]</code></div>
+            <div class="rec"><strong>Remediation:</strong> Upgrade dnsmasq to &gt;= 2.78 immediately. Confirm whether the firmware vendor backported the fix for CVE-2017-14491.</div>
+          </td>
+          <td>
+            <code>/usr/sbin/dnsmasq</code>
+            
+            <div style="margin-top: 6px;"><strong>CVE-2017-14491</strong> (CVSS 9.8)</div>
+            
+            
+          </td>
+        </tr>
+        
+        <tr>
+          <td>
+            <span class="badge badge-critical">critical</span>
+            
+            <div class="submeta">Conf: 99%</div>
+            
+          </td>
+          <td>
+            <code>backdoor_detector</code>
+            <div class="submeta">account_security</div>
+          </td>
+          <td>
+            <strong>Account &#39;root&#39; uses weak/default password</strong>
+            
+            <div class="evidence"><strong>Evidence:</strong> <code>root:$1$... (hash redacted) (matched default credential wordlist)</code></div>
+            <div class="rec"><strong>Remediation:</strong> Remove default password for &#39;root&#39; and force unique credential setup on first boot.</div>
+          </td>
+          <td>
+            <code>/etc/shadow</code>
+            
+            <div class="submeta">CVSS 9.8</div>
+            
+            <div class="submeta">CWE-798</div>
+          </td>
+        </tr>
+        
+        <tr>
+          <td>
+            <span class="badge badge-critical">critical</span>
+            
+            <div class="submeta">Conf: 88%</div>
+            
+          </td>
+          <td>
+            <code>backdoor_detector</code>
+            <div class="submeta">service_configuration</div>
+          </td>
+          <td>
+            <strong>Telnet daemon enabled in startup configuration</strong>
+            
+            <div class="evidence"><strong>Evidence:</strong> <code>telnetd -p 65534 &amp;</code></div>
+            <div class="rec"><strong>Remediation:</strong> Disable telnetd completely and migrate administrative access to SSH with key-based auth.</div>
+          </td>
+          <td>
+            <code>/etc/rc.local</code>
+            
+            <div class="submeta">CVSS 9.1</div>
+            
+            
+          </td>
+        </tr>
+        
+        <tr>
+          <td>
+            <span class="badge badge-high">high</span>
+            
+            <div class="submeta">Conf: 60%</div>
+            
+          </td>
+          <td>
+            <code>vuln_scanner</code>
+            <div class="submeta">cve</div>
+          </td>
+          <td>
+            <strong>DNSpooq: heap buffer overflow in dnsmasq DNSSEC sort_rrset() (dnsmasq 2.73)</strong>
+            <span class="pill-verify">Verify</span>
+            <div class="evidence"><strong>Evidence:</strong> <code>Detected dnsmasq 2.73 via binary_string (affected &lt;= 2.82 (fixed in 2.83)) [verify vendor backports]</code></div>
+            <div class="rec"><strong>Remediation:</strong> Upgrade dnsmasq to &gt;= 2.83 and disable unused DNSSEC features if unpatched. Confirm whether the firmware vendor backported the fix for CVE-2020-25681.</div>
+          </td>
+          <td>
+            <code>/usr/sbin/dnsmasq</code>
+            
+            <div style="margin-top: 6px;"><strong>CVE-2020-25681</strong> (CVSS 8.1)</div>
+            
+            
+          </td>
+        </tr>
+        
+        <tr>
+          <td>
+            <span class="badge badge-high">high</span>
+            
+            <div class="submeta">Conf: 71%</div>
+            
+          </td>
+          <td>
+            <code>vuln_scanner</code>
+            <div class="submeta">cve</div>
+          </td>
+          <td>
+            <strong>BusyBox use-after-free in awk applet processing crafted input (busybox 1.28.4)</strong>
+            <span class="pill-verify">Verify</span>
+            <div class="evidence"><strong>Evidence:</strong> <code>Detected busybox 1.28.4 via package_manifest (affected &lt;= 1.35.0 (fixed in 1.35.1)) [vendor release &#39;1.28.4-2&#39; detected — verify whether patch was backported]</code></div>
+            <div class="rec"><strong>Remediation:</strong> Upgrade BusyBox to &gt;= 1.36.0 or apply the awk fix commit. Confirm whether the firmware vendor backported the fix for CVE-2022-30065.</div>
+          </td>
+          <td>
+            <code>/usr/lib/opkg/status</code>
+            
+            <div style="margin-top: 6px;"><strong>CVE-2022-30065</strong> (CVSS 7.8)</div>
+            
+            
+          </td>
+        </tr>
+        
+        <tr>
+          <td>
+            <span class="badge badge-high">high</span>
+            
+            <div class="submeta">Conf: 82%</div>
+            
+          </td>
+          <td>
+            <code>yara_scanner</code>
+            <div class="submeta">backdoor_detection</div>
+          </td>
+          <td>
+            <strong>YARA [YARA-BD-003]: Firmware Possible Hidden Backdoor Shell ELF</strong>
+            <span class="pill-verify">Verify</span>
+            <div class="evidence"><strong>Evidence:</strong> <code>$sock=socket; $dup2=dup2; $bind=bind — Possible hidden backdoor: compact ELF binary combines TCP/IP network socket setup (htons/inet), dup2 stdio redirection, process execution, and an embedded shell path (requires manual verification).</code></div>
+            <div class="rec"><strong>Remediation:</strong> Inspect the binary symbols, disassembly, and startup scripts (/etc/init.d, /etc/rc.local) to verify whether this binary provides an undocumented bind or reverse shell, and remove if unauthorized.</div>
+          </td>
+          <td>
+            <code>/usr/bin/shellback</code>
+            
+            <div class="submeta">CVSS 7.5</div>
+            
+            
+          </td>
+        </tr>
+        
+        <tr>
+          <td>
+            <span class="badge badge-high">high</span>
+            
+            <div class="submeta">Conf: 71%</div>
+            
+          </td>
+          <td>
+            <code>vuln_scanner</code>
+            <div class="submeta">cve</div>
+          </td>
+          <td>
+            <strong>BusyBox udhcpc out-of-bounds read in DHCP option parsing (busybox 1.28.4)</strong>
+            <span class="pill-verify">Verify</span>
+            <div class="evidence"><strong>Evidence:</strong> <code>Detected busybox 1.28.4 via package_manifest (affected &lt;= 1.29.3 (fixed in 1.30.0)) [vendor release &#39;1.28.4-2&#39; detected — verify whether patch was backported]</code></div>
+            <div class="rec"><strong>Remediation:</strong> Upgrade BusyBox to &gt;= 1.30.0 to fix DHCP client memory disclosure. Confirm whether the firmware vendor backported the fix for CVE-2018-20679.</div>
+          </td>
+          <td>
+            <code>/usr/lib/opkg/status</code>
+            
+            <div style="margin-top: 6px;"><strong>CVE-2018-20679</strong> (CVSS 7.5)</div>
+            
+            
+          </td>
+        </tr>
+        
+        <tr>
+          <td>
+            <span class="badge badge-high">high</span>
+            
+            <div class="submeta">Conf: 60%</div>
+            
+          </td>
+          <td>
+            <code>vuln_scanner</code>
+            <div class="submeta">cve</div>
+          </td>
+          <td>
+            <strong>dnsmasq default EDNS0 packet size allows DNS amplification/fragmentation attacks (dnsmasq 2.73)</strong>
+            <span class="pill-verify">Verify</span>
+            <div class="evidence"><strong>Evidence:</strong> <code>Detected dnsmasq 2.73 via binary_string (affected &lt;= 2.89 (fixed in 2.90)) [verify vendor backports]</code></div>
+            <div class="rec"><strong>Remediation:</strong> Upgrade dnsmasq to &gt;= 2.90 or set --edns-packet-max=1232. Confirm whether the firmware vendor backported the fix for CVE-2023-28450.</div>
+          </td>
+          <td>
+            <code>/usr/sbin/dnsmasq</code>
+            
+            <div style="margin-top: 6px;"><strong>CVE-2023-28450</strong> (CVSS 7.5)</div>
+            
+            
+          </td>
+        </tr>
+        
+        <tr>
+          <td>
+            <span class="badge badge-high">high</span>
+            
+            <div class="submeta">Conf: 71%</div>
+            
+          </td>
+          <td>
+            <code>vuln_scanner</code>
+            <div class="submeta">cve</div>
+          </td>
+          <td>
+            <strong>Linux kernel TCP SACK Panic remote denial of service (linux_kernel 4.14.95)</strong>
+            <span class="pill-verify">Verify</span>
+            <div class="evidence"><strong>Evidence:</strong> <code>Detected linux_kernel 4.14.95 via package_manifest (affected &lt;= 4.14.126 (fixed in 4.14.127)) [vendor release &#39;4.14.95-1-54ec8a9ccbf5a1a2c6108c26c1a025ce&#39; detected — verify whether patch was backported]</code></div>
+            <div class="rec"><strong>Remediation:</strong> Upgrade Linux kernel or apply SACK Panic backports. Confirm whether the firmware vendor backported the fix for CVE-2019-11477.</div>
+          </td>
+          <td>
+            <code>/usr/lib/opkg/status</code>
+            
+            <div style="margin-top: 6px;"><strong>CVE-2019-11477</strong> (CVSS 7.5)</div>
+            
+            
+          </td>
+        </tr>
+        
+        <tr>
+          <td>
+            <span class="badge badge-high">high</span>
+            
+            <div class="submeta">Conf: 71%</div>
+            
+          </td>
+          <td>
+            <code>vuln_scanner</code>
+            <div class="submeta">cve</div>
+          </td>
+          <td>
+            <strong>MiniUPnPd use-after-free in upnp_event_prepare (miniupnpd 2.1)</strong>
+            <span class="pill-verify">Verify</span>
+            <div class="evidence"><strong>Evidence:</strong> <code>Detected miniupnpd 2.1 via package_manifest (affected &lt;= 2.1 (fixed in 2.1.20190630)) [vendor release &#39;2.1-1&#39; detected — verify whether patch was backported]</code></div>
+            <div class="rec"><strong>Remediation:</strong> Upgrade MiniUPnPd to &gt;= 2.1.20190630 or disable UPnP on WAN. Confirm whether the firmware vendor backported the fix for CVE-2019-12107.</div>
+          </td>
+          <td>
+            <code>/usr/lib/opkg/status</code>
+            
+            <div style="margin-top: 6px;"><strong>CVE-2019-12107</strong> (CVSS 7.5)</div>
+            
+            
+          </td>
+        </tr>
+        
+        <tr>
+          <td>
+            <span class="badge badge-high">high</span>
+            
+            <div class="submeta">Conf: 71%</div>
+            
+          </td>
+          <td>
+            <code>vuln_scanner</code>
+            <div class="submeta">cve</div>
+          </td>
+          <td>
+            <strong>OpenWrt uHTTPd integer signedness error leading to out-of-bounds access (uhttpd 2018)</strong>
+            <span class="pill-verify">Verify</span>
+            <div class="evidence"><strong>Evidence:</strong> <code>Detected uhttpd 2018 via package_manifest (affected &lt;= 2019.12 (fixed in 2020.01)) [vendor release &#39;2018-11-28-cdfc902a-2&#39; detected — verify whether patch was backported]</code></div>
+            <div class="rec"><strong>Remediation:</strong> Update OpenWrt uhttpd package to latest patched build. Confirm whether the firmware vendor backported the fix for CVE-2019-19945.</div>
+          </td>
+          <td>
+            <code>/usr/lib/opkg/status</code>
+            
+            <div style="margin-top: 6px;"><strong>CVE-2019-19945</strong> (CVSS 7.5)</div>
+            
+            
+          </td>
+        </tr>
+        
+        <tr>
+          <td>
+            <span class="badge badge-high">high</span>
+            
+            <div class="submeta">Conf: 95%</div>
+            
+          </td>
+          <td>
+            <code>backdoor_detector</code>
+            <div class="submeta">account_security</div>
+          </td>
+          <td>
+            <strong>Account &#39;iotgoatuser&#39; uses weak MD5 ($1$) password hash</strong>
+            
+            <div class="evidence"><strong>Evidence:</strong> <code>iotgoatuser:$1$... (hash redacted)</code></div>
+            <div class="rec"><strong>Remediation:</strong> Migrate password hashing to SHA-512 ($6$) or yescrypt and eliminate static default hashes.</div>
+          </td>
+          <td>
+            <code>/etc/shadow</code>
+            
+            <div class="submeta">CVSS 7.5</div>
+            
+            <div class="submeta">CWE-916</div>
+          </td>
+        </tr>
+        
+        <tr>
+          <td>
+            <span class="badge badge-high">high</span>
+            
+            <div class="submeta">Conf: 60%</div>
+            
+          </td>
+          <td>
+            <code>vuln_scanner</code>
+            <div class="submeta">cve</div>
+          </td>
+          <td>
+            <strong>DNSpooq: dnsmasq cache poisoning via insufficient DNS response validation (dnsmasq 2.73)</strong>
+            <span class="pill-verify">Verify</span>
+            <div class="evidence"><strong>Evidence:</strong> <code>Detected dnsmasq 2.73 via binary_string (affected &lt;= 2.82 (fixed in 2.83)) [verify vendor backports]</code></div>
+            <div class="rec"><strong>Remediation:</strong> Upgrade dnsmasq to &gt;= 2.83. Confirm whether the firmware vendor backported the fix for CVE-2020-25684.</div>
+          </td>
+          <td>
+            <code>/usr/sbin/dnsmasq</code>
+            
+            <div style="margin-top: 6px;"><strong>CVE-2020-25684</strong> (CVSS 7.4)</div>
+            
+            
+          </td>
+        </tr>
+        
+        <tr>
+          <td>
+            <span class="badge badge-high">high</span>
+            
+            <div class="submeta">Conf: 71%</div>
+            
+          </td>
+          <td>
+            <code>vuln_scanner</code>
+            <div class="submeta">cve</div>
+          </td>
+          <td>
+            <strong>BusyBox use-after-free in awk applet (busybox 1.28.4)</strong>
+            <span class="pill-verify">Verify</span>
+            <div class="evidence"><strong>Evidence:</strong> <code>Detected busybox 1.28.4 via package_manifest (affected &lt;= 1.33.1 (fixed in 1.34.0)) [vendor release &#39;1.28.4-2&#39; detected — verify whether patch was backported]</code></div>
+            <div class="rec"><strong>Remediation:</strong> Upgrade BusyBox to &gt;= 1.34.0 and disable unnecessary applets. Confirm whether the firmware vendor backported the fix for CVE-2021-42380.</div>
+          </td>
+          <td>
+            <code>/usr/lib/opkg/status</code>
+            
+            <div style="margin-top: 6px;"><strong>CVE-2021-42380</strong> (CVSS 7.2)</div>
+            
+            
+          </td>
+        </tr>
+        
+        <tr>
+          <td>
+            <span class="badge badge-medium">medium</span>
+            
+            <div class="submeta">Conf: 70%</div>
+            
+          </td>
+          <td>
+            <code>yara_scanner</code>
+            <div class="submeta">suspicious_command_execution</div>
+          </td>
+          <td>
+            <strong>YARA [YARA-CMD-002]: Firmware Dynamic Eval Command Injection</strong>
+            
+            <div class="evidence"><strong>Evidence:</strong> <code>$q3=luci.http.formvalue; $e3=io.popen( — Detects CGI/Lua/Shell scripts passing untrusted query/HTTP variables directly to shell eval or os.execute.</code></div>
+            <div class="rec"><strong>Remediation:</strong> Validate and sanitize all user-controlled parameters and use parameterized APIs instead of shell interpolation.</div>
+          </td>
+          <td>
+            <code>/usr/lib/lua/luci/controller/admin/network.lua</code>
+            
+            <div class="submeta">CVSS 5.5</div>
+            
+            
+          </td>
+        </tr>
+        
+        <tr>
+          <td>
+            <span class="badge badge-medium">medium</span>
+            
+            <div class="submeta">Conf: 70%</div>
+            
+          </td>
+          <td>
+            <code>yara_scanner</code>
+            <div class="submeta">suspicious_command_execution</div>
+          </td>
+          <td>
+            <strong>YARA [YARA-CMD-002]: Firmware Dynamic Eval Command Injection</strong>
+            
+            <div class="evidence"><strong>Evidence:</strong> <code>$q3=luci.http.formvalue; $e3=io.popen( — Detects CGI/Lua/Shell scripts passing untrusted query/HTTP variables directly to shell eval or os.execute.</code></div>
+            <div class="rec"><strong>Remediation:</strong> Validate and sanitize all user-controlled parameters and use parameterized APIs instead of shell interpolation.</div>
+          </td>
+          <td>
+            <code>/usr/lib/lua/luci/controller/admin/status.lua</code>
+            
+            <div class="submeta">CVSS 5.5</div>
+            
+            
+          </td>
+        </tr>
+        
+        <tr>
+          <td>
+            <span class="badge badge-medium">medium</span>
+            
+            <div class="submeta">Conf: 70%</div>
+            
+          </td>
+          <td>
+            <code>yara_scanner</code>
+            <div class="submeta">suspicious_command_execution</div>
+          </td>
+          <td>
+            <strong>YARA [YARA-CMD-002]: Firmware Dynamic Eval Command Injection</strong>
+            
+            <div class="evidence"><strong>Evidence:</strong> <code>$q3=luci.http.formvalue; $e1=os.execute( — Detects CGI/Lua/Shell scripts passing untrusted query/HTTP variables directly to shell eval or os.execute.</code></div>
+            <div class="rec"><strong>Remediation:</strong> Validate and sanitize all user-controlled parameters and use parameterized APIs instead of shell interpolation.</div>
+          </td>
+          <td>
+            <code>/usr/lib/lua/luci/controller/admin/system.lua</code>
+            
+            <div class="submeta">CVSS 5.5</div>
+            
+            
+          </td>
+        </tr>
+        
+        <tr>
+          <td>
+            <span class="badge badge-medium">medium</span>
+            
+            <div class="submeta">Conf: 70%</div>
+            
+          </td>
+          <td>
+            <code>yara_scanner</code>
+            <div class="submeta">suspicious_command_execution</div>
+          </td>
+          <td>
+            <strong>YARA [YARA-CMD-002]: Firmware Dynamic Eval Command Injection</strong>
+            
+            <div class="evidence"><strong>Evidence:</strong> <code>$q3=luci.http.formvalue; $e3=io.popen( — Detects CGI/Lua/Shell scripts passing untrusted query/HTTP variables directly to shell eval or os.execute.</code></div>
+            <div class="rec"><strong>Remediation:</strong> Validate and sanitize all user-controlled parameters and use parameterized APIs instead of shell interpolation.</div>
+          </td>
+          <td>
+            <code>/usr/lib/lua/luci/model/cbi/admin_system/backupfiles.lua</code>
+            
+            <div class="submeta">CVSS 5.5</div>
+            
+            
+          </td>
+        </tr>
+        
+        <tr>
+          <td>
+            <span class="badge badge-medium">medium</span>
+            
+            <div class="submeta">Conf: 71%</div>
+            
+          </td>
+          <td>
+            <code>vuln_scanner</code>
+            <div class="submeta">cve</div>
+          </td>
+          <td>
+            <strong>BusyBox out-of-bounds heap read in lzma decompression (busybox 1.28.4)</strong>
+            <span class="pill-verify">Verify</span>
+            <div class="evidence"><strong>Evidence:</strong> <code>Detected busybox 1.28.4 via package_manifest (affected &lt;= 1.33.1 (fixed in 1.34.0)) [vendor release &#39;1.28.4-2&#39; detected — verify whether patch was backported]</code></div>
+            <div class="rec"><strong>Remediation:</strong> Upgrade BusyBox to &gt;= 1.34.0 or apply vendor security patches. Confirm whether the firmware vendor backported the fix for CVE-2021-42374.</div>
+          </td>
+          <td>
+            <code>/usr/lib/opkg/status</code>
+            
+            <div style="margin-top: 6px;"><strong>CVE-2021-42374</strong> (CVSS 5.3)</div>
+            
+            
+          </td>
+        </tr>
+        
+        <tr>
+          <td>
+            <span class="badge badge-medium">medium</span>
+            
+            <div class="submeta">Conf: 71%</div>
+            
+          </td>
+          <td>
+            <code>vuln_scanner</code>
+            <div class="submeta">cve</div>
+          </td>
+          <td>
+            <strong>Dropbear SSH username enumeration via timing/packet discrepancy (dropbear 2017.75)</strong>
+            <span class="pill-verify">Verify</span>
+            <div class="evidence"><strong>Evidence:</strong> <code>Detected dropbear 2017.75 via package_manifest (affected &lt;= 2018.76 (fixed in 2019.78)) [vendor release &#39;2017.75-7.1&#39; detected — verify whether patch was backported]</code></div>
+            <div class="rec"><strong>Remediation:</strong> Upgrade Dropbear SSH to &gt;= 2019.78. Confirm whether the firmware vendor backported the fix for CVE-2018-15599.</div>
+          </td>
+          <td>
+            <code>/usr/lib/opkg/status</code>
+            
+            <div style="margin-top: 6px;"><strong>CVE-2018-15599</strong> (CVSS 5.3)</div>
+            
+            
+          </td>
+        </tr>
+        
+        <tr>
+          <td>
+            <span class="badge badge-medium">medium</span>
+            
+            <div class="submeta">Conf: 71%</div>
+            
+          </td>
+          <td>
+            <code>vuln_scanner</code>
+            <div class="submeta">cve</div>
+          </td>
+          <td>
+            <strong>Dropbear SSH bypass of trivial-authentication restrictions (dropbear 2017.75)</strong>
+            <span class="pill-verify">Verify</span>
+            <div class="evidence"><strong>Evidence:</strong> <code>Detected dropbear 2017.75 via package_manifest (affected &lt;= 2020.81 (fixed in 2022.82)) [vendor release &#39;2017.75-7.1&#39; detected — verify whether patch was backported]</code></div>
+            <div class="rec"><strong>Remediation:</strong> Upgrade Dropbear SSH to &gt;= 2022.82. Confirm whether the firmware vendor backported the fix for CVE-2021-36369.</div>
+          </td>
+          <td>
+            <code>/usr/lib/opkg/status</code>
+            
+            <div style="margin-top: 6px;"><strong>CVE-2021-36369</strong> (CVSS 5.3)</div>
+            
+            
+          </td>
+        </tr>
+        
+        <tr>
+          <td>
+            <span class="badge badge-medium">medium</span>
+            
+            <div class="submeta">Conf: 85%</div>
+            
+          </td>
+          <td>
+            <code>binary_analyzer</code>
+            <div class="submeta">binary_functions</div>
+          </td>
+          <td>
+            <strong>Binary imports inherently unsafe C function(s): mktemp</strong>
+            <span class="pill-verify">Verify</span>
+            <div class="evidence"><strong>Evidence:</strong> <code>Imported unsafe symbol(s): mktemp (unbounded buffer/temp race risk)</code></div>
+            <div class="rec"><strong>Remediation:</strong> Replace gets() with fgets() and mktemp() with mkstemp(), and audit call sites.</div>
+          </td>
+          <td>
+            <code>/bin/busybox</code>
+            
+            <div class="submeta">CVSS 5.3</div>
+            
+            <div class="submeta">CWE-242</div>
+          </td>
+        </tr>
+        
+        <tr>
+          <td>
+            <span class="badge badge-medium">medium</span>
+            
+            <div class="submeta">Conf: 85%</div>
+            
+          </td>
+          <td>
+            <code>binary_analyzer</code>
+            <div class="submeta">binary_functions</div>
+          </td>
+          <td>
+            <strong>Binary imports inherently unsafe C function(s): mktemp</strong>
+            <span class="pill-verify">Verify</span>
+            <div class="evidence"><strong>Evidence:</strong> <code>Imported unsafe symbol(s): mktemp (unbounded buffer/temp race risk)</code></div>
+            <div class="rec"><strong>Remediation:</strong> Replace gets() with fgets() and mktemp() with mkstemp(), and audit call sites.</div>
+          </td>
+          <td>
+            <code>/lib/libuci.so</code>
+            
+            <div class="submeta">CVSS 5.3</div>
+            
+            <div class="submeta">CWE-242</div>
+          </td>
+        </tr>
+        
+        <tr>
+          <td>
+            <span class="badge badge-medium">medium</span>
+            
+            <div class="submeta">Conf: 65%</div>
+            
+          </td>
+          <td>
+            <code>binary_analyzer</code>
+            <div class="submeta">binary_functions</div>
+          </td>
+          <td>
+            <strong>Network-capable binary imports shell/command execution functions</strong>
+            <span class="pill-verify">Verify</span>
+            <div class="evidence"><strong>Evidence:</strong> <code>Command exec imports=[&#39;execl&#39;, &#39;execlp&#39;, &#39;execv&#39;, &#39;execve&#39;]; network imports=[&#39;accept&#39;, &#39;bind&#39;, &#39;connect&#39;, &#39;listen&#39;]. Requires manual dataflow review for command injection.</code></div>
+            <div class="rec"><strong>Remediation:</strong> Audit call sites of system()/popen()/exec* to verify no untrusted network input reaches shell commands.</div>
+          </td>
+          <td>
+            <code>/bin/busybox</code>
+            
+            <div class="submeta">CVSS 5.0</div>
+            
+            <div class="submeta">CWE-78</div>
+          </td>
+        </tr>
+        
+        <tr>
+          <td>
+            <span class="badge badge-medium">medium</span>
+            
+            <div class="submeta">Conf: 65%</div>
+            
+          </td>
+          <td>
+            <code>binary_analyzer</code>
+            <div class="submeta">binary_functions</div>
+          </td>
+          <td>
+            <strong>Network-capable binary imports shell/command execution functions</strong>
+            <span class="pill-verify">Verify</span>
+            <div class="evidence"><strong>Evidence:</strong> <code>Command exec imports=[&#39;execl&#39;, &#39;popen&#39;]; network imports=[&#39;accept&#39;, &#39;bind&#39;, &#39;connect&#39;, &#39;listen&#39;]. Requires manual dataflow review for command injection.</code></div>
+            <div class="rec"><strong>Remediation:</strong> Audit call sites of system()/popen()/exec* to verify no untrusted network input reaches shell commands.</div>
+          </td>
+          <td>
+            <code>/usr/sbin/dnsmasq</code>
+            
+            <div class="submeta">CVSS 5.0</div>
+            
+            <div class="submeta">CWE-78</div>
+          </td>
+        </tr>
+        
+        <tr>
+          <td>
+            <span class="badge badge-medium">medium</span>
+            
+            <div class="submeta">Conf: 65%</div>
+            
+          </td>
+          <td>
+            <code>binary_analyzer</code>
+            <div class="submeta">binary_functions</div>
+          </td>
+          <td>
+            <strong>Network-capable binary imports shell/command execution functions</strong>
+            <span class="pill-verify">Verify</span>
+            <div class="evidence"><strong>Evidence:</strong> <code>Command exec imports=[&#39;execv&#39;, &#39;execvp&#39;, &#39;popen&#39;]; network imports=[&#39;accept&#39;, &#39;bind&#39;, &#39;connect&#39;, &#39;listen&#39;]. Requires manual dataflow review for command injection.</code></div>
+            <div class="rec"><strong>Remediation:</strong> Audit call sites of system()/popen()/exec* to verify no untrusted network input reaches shell commands.</div>
+          </td>
+          <td>
+            <code>/usr/sbin/dropbear</code>
+            
+            <div class="submeta">CVSS 5.0</div>
+            
+            <div class="submeta">CWE-78</div>
+          </td>
+        </tr>
+        
+        <tr>
+          <td>
+            <span class="badge badge-medium">medium</span>
+            
+            <div class="submeta">Conf: 65%</div>
+            
+          </td>
+          <td>
+            <code>binary_analyzer</code>
+            <div class="submeta">binary_functions</div>
+          </td>
+          <td>
+            <strong>Network-capable binary imports shell/command execution functions</strong>
+            <span class="pill-verify">Verify</span>
+            <div class="evidence"><strong>Evidence:</strong> <code>Command exec imports=[&#39;execl&#39;, &#39;execve&#39;]; network imports=[&#39;connect&#39;, &#39;socket&#39;]. Requires manual dataflow review for command injection.</code></div>
+            <div class="rec"><strong>Remediation:</strong> Audit call sites of system()/popen()/exec* to verify no untrusted network input reaches shell commands.</div>
+          </td>
+          <td>
+            <code>/usr/sbin/pppd</code>
+            
+            <div class="submeta">CVSS 5.0</div>
+            
+            <div class="submeta">CWE-78</div>
+          </td>
+        </tr>
+        
+        <tr>
+          <td>
+            <span class="badge badge-medium">medium</span>
+            
+            <div class="submeta">Conf: 65%</div>
+            
+          </td>
+          <td>
+            <code>binary_analyzer</code>
+            <div class="submeta">binary_functions</div>
+          </td>
+          <td>
+            <strong>Network-capable binary imports shell/command execution functions</strong>
+            <span class="pill-verify">Verify</span>
+            <div class="evidence"><strong>Evidence:</strong> <code>Command exec imports=[&#39;execl&#39;]; network imports=[&#39;accept&#39;, &#39;bind&#39;, &#39;listen&#39;, &#39;socket&#39;]. Requires manual dataflow review for command injection.</code></div>
+            <div class="rec"><strong>Remediation:</strong> Audit call sites of system()/popen()/exec* to verify no untrusted network input reaches shell commands.</div>
+          </td>
+          <td>
+            <code>/usr/sbin/uhttpd</code>
+            
+            <div class="submeta">CVSS 5.0</div>
+            
+            <div class="submeta">CWE-78</div>
+          </td>
+        </tr>
+        
+        <tr>
+          <td>
+            <span class="badge badge-medium">medium</span>
+            
+            <div class="submeta">Conf: 65%</div>
+            
+          </td>
+          <td>
+            <code>binary_analyzer</code>
+            <div class="submeta">binary_functions</div>
+          </td>
+          <td>
+            <strong>Network-capable binary imports shell/command execution functions</strong>
+            <span class="pill-verify">Verify</span>
+            <div class="evidence"><strong>Evidence:</strong> <code>Command exec imports=[&#39;execl&#39;, &#39;execv&#39;, &#39;system&#39;]; network imports=[&#39;socket&#39;]. Requires manual dataflow review for command injection.</code></div>
+            <div class="rec"><strong>Remediation:</strong> Audit call sites of system()/popen()/exec* to verify no untrusted network input reaches shell commands.</div>
+          </td>
+          <td>
+            <code>/sbin/fw3</code>
+            
+            <div class="submeta">CVSS 5.0</div>
+            
+            <div class="submeta">CWE-78</div>
+          </td>
+        </tr>
+        
+        <tr>
+          <td>
+            <span class="badge badge-medium">medium</span>
+            
+            <div class="submeta">Conf: 65%</div>
+            
+          </td>
+          <td>
+            <code>binary_analyzer</code>
+            <div class="submeta">binary_functions</div>
+          </td>
+          <td>
+            <strong>Network-capable binary imports shell/command execution functions</strong>
+            <span class="pill-verify">Verify</span>
+            <div class="evidence"><strong>Evidence:</strong> <code>Command exec imports=[&#39;execvp&#39;, &#39;popen&#39;]; network imports=[&#39;socket&#39;]. Requires manual dataflow review for command injection.</code></div>
+            <div class="rec"><strong>Remediation:</strong> Audit call sites of system()/popen()/exec* to verify no untrusted network input reaches shell commands.</div>
+          </td>
+          <td>
+            <code>/sbin/netifd</code>
+            
+            <div class="submeta">CVSS 5.0</div>
+            
+            <div class="submeta">CWE-78</div>
+          </td>
+        </tr>
+        
+        <tr>
+          <td>
+            <span class="badge badge-medium">medium</span>
+            
+            <div class="submeta">Conf: 65%</div>
+            
+          </td>
+          <td>
+            <code>binary_analyzer</code>
+            <div class="submeta">binary_functions</div>
+          </td>
+          <td>
+            <strong>Network-capable binary imports shell/command execution functions</strong>
+            <span class="pill-verify">Verify</span>
+            <div class="evidence"><strong>Evidence:</strong> <code>Command exec imports=[&#39;execlp&#39;, &#39;execvp&#39;]; network imports=[&#39;bind&#39;, &#39;recv&#39;, &#39;socket&#39;]. Requires manual dataflow review for command injection.</code></div>
+            <div class="rec"><strong>Remediation:</strong> Audit call sites of system()/popen()/exec* to verify no untrusted network input reaches shell commands.</div>
+          </td>
+          <td>
+            <code>/sbin/procd</code>
+            
+            <div class="submeta">CVSS 5.0</div>
+            
+            <div class="submeta">CWE-78</div>
+          </td>
+        </tr>
+        
+        <tr>
+          <td>
+            <span class="badge badge-medium">medium</span>
+            
+            <div class="submeta">Conf: 65%</div>
+            
+          </td>
+          <td>
+            <code>binary_analyzer</code>
+            <div class="submeta">binary_functions</div>
+          </td>
+          <td>
+            <strong>Network-capable binary imports shell/command execution functions</strong>
+            <span class="pill-verify">Verify</span>
+            <div class="evidence"><strong>Evidence:</strong> <code>Command exec imports=[&#39;execve&#39;]; network imports=[&#39;accept&#39;, &#39;bind&#39;, &#39;listen&#39;, &#39;socket&#39;]. Requires manual dataflow review for command injection.</code></div>
+            <div class="rec"><strong>Remediation:</strong> Audit call sites of system()/popen()/exec* to verify no untrusted network input reaches shell commands.</div>
+          </td>
+          <td>
+            <code>/usr/bin/shellback</code>
+            
+            <div class="submeta">CVSS 5.0</div>
+            
+            <div class="submeta">CWE-78</div>
+          </td>
+        </tr>
+        
+        <tr>
+          <td>
+            <span class="badge badge-medium">medium</span>
+            
+            <div class="submeta">Conf: 65%</div>
+            
+          </td>
+          <td>
+            <code>binary_analyzer</code>
+            <div class="submeta">binary_functions</div>
+          </td>
+          <td>
+            <strong>Network-capable binary imports shell/command execution functions</strong>
+            <span class="pill-verify">Verify</span>
+            <div class="evidence"><strong>Evidence:</strong> <code>Command exec imports=[&#39;execl&#39;, &#39;execv&#39;, &#39;execvp&#39;]; network imports=[&#39;connect&#39;, &#39;socket&#39;]. Requires manual dataflow review for command injection.</code></div>
+            <div class="rec"><strong>Remediation:</strong> Audit call sites of system()/popen()/exec* to verify no untrusted network input reaches shell commands.</div>
+          </td>
+          <td>
+            <code>/usr/lib/libblkid.so.1.1.0</code>
+            
+            <div class="submeta">CVSS 5.0</div>
+            
+            <div class="submeta">CWE-78</div>
+          </td>
+        </tr>
+        
+        <tr>
+          <td>
+            <span class="badge badge-medium">medium</span>
+            
+            <div class="submeta">Conf: 65%</div>
+            
+          </td>
+          <td>
+            <code>binary_analyzer</code>
+            <div class="submeta">binary_functions</div>
+          </td>
+          <td>
+            <strong>Network-capable binary imports shell/command execution functions</strong>
+            <span class="pill-verify">Verify</span>
+            <div class="evidence"><strong>Evidence:</strong> <code>Command exec imports=[&#39;execl&#39;, &#39;execvp&#39;]; network imports=[&#39;connect&#39;, &#39;socket&#39;]. Requires manual dataflow review for command injection.</code></div>
+            <div class="rec"><strong>Remediation:</strong> Audit call sites of system()/popen()/exec* to verify no untrusted network input reaches shell commands.</div>
+          </td>
+          <td>
+            <code>/usr/lib/libsmartcols.so.1.1.0</code>
+            
+            <div class="submeta">CVSS 5.0</div>
+            
+            <div class="submeta">CWE-78</div>
+          </td>
+        </tr>
+        
+        <tr>
+          <td>
+            <span class="badge badge-medium">medium</span>
+            
+            <div class="submeta">Conf: 65%</div>
+            
+          </td>
+          <td>
+            <code>binary_analyzer</code>
+            <div class="submeta">binary_functions</div>
+          </td>
+          <td>
+            <strong>Network-capable binary imports shell/command execution functions</strong>
+            <span class="pill-verify">Verify</span>
+            <div class="evidence"><strong>Evidence:</strong> <code>Command exec imports=[&#39;execv&#39;, &#39;execve&#39;, &#39;execvp&#39;]; network imports=[&#39;accept&#39;, &#39;bind&#39;, &#39;connect&#39;, &#39;listen&#39;]. Requires manual dataflow review for command injection.</code></div>
+            <div class="rec"><strong>Remediation:</strong> Audit call sites of system()/popen()/exec* to verify no untrusted network input reaches shell commands.</div>
+          </td>
+          <td>
+            <code>/usr/lib/lua/nixio.so</code>
+            
+            <div class="submeta">CVSS 5.0</div>
+            
+            <div class="submeta">CWE-78</div>
+          </td>
+        </tr>
+        
+        <tr>
+          <td>
+            <span class="badge badge-medium">medium</span>
+            
+            <div class="submeta">Conf: 92%</div>
+            
+          </td>
+          <td>
+            <code>binary_analyzer</code>
+            <div class="submeta">binary_hardening</div>
+          </td>
+          <td>
+            <strong>Missing ELF hardening protections (PIE, Canary)</strong>
+            
+            <div class="evidence"><strong>Evidence:</strong> <code>NX=True, PIE=False, Canary=False, RELRO=partial</code></div>
+            <div class="rec"><strong>Remediation:</strong> Recompile binary with -fstack-protector-strong, -fPIE -pie, -Wl,-z,relro,-z,now, and non-executable stack.</div>
+          </td>
+          <td>
+            <code>/bin/busybox</code>
+            
+            <div class="submeta">CVSS 4.3</div>
+            
+            <div class="submeta">CWE-693</div>
+          </td>
+        </tr>
+        
+        <tr>
+          <td>
+            <span class="badge badge-medium">medium</span>
+            
+            <div class="submeta">Conf: 92%</div>
+            
+          </td>
+          <td>
+            <code>binary_analyzer</code>
+            <div class="submeta">binary_hardening</div>
+          </td>
+          <td>
+            <strong>Missing ELF hardening protections (PIE, Canary)</strong>
+            
+            <div class="evidence"><strong>Evidence:</strong> <code>NX=True, PIE=False, Canary=False, RELRO=partial</code></div>
+            <div class="rec"><strong>Remediation:</strong> Recompile binary with -fstack-protector-strong, -fPIE -pie, -Wl,-z,relro,-z,now, and non-executable stack.</div>
+          </td>
+          <td>
+            <code>/sbin/init</code>
+            
+            <div class="submeta">CVSS 4.3</div>
+            
+            <div class="submeta">CWE-693</div>
+          </td>
+        </tr>
+        
+        <tr>
+          <td>
+            <span class="badge badge-medium">medium</span>
+            
+            <div class="submeta">Conf: 92%</div>
+            
+          </td>
+          <td>
+            <code>binary_analyzer</code>
+            <div class="submeta">binary_hardening</div>
+          </td>
+          <td>
+            <strong>Missing ELF hardening protections (PIE, Canary)</strong>
+            
+            <div class="evidence"><strong>Evidence:</strong> <code>NX=True, PIE=False, Canary=False, RELRO=partial</code></div>
+            <div class="rec"><strong>Remediation:</strong> Recompile binary with -fstack-protector-strong, -fPIE -pie, -Wl,-z,relro,-z,now, and non-executable stack.</div>
+          </td>
+          <td>
+            <code>/usr/sbin/dnsmasq</code>
+            
+            <div class="submeta">CVSS 4.3</div>
+            
+            <div class="submeta">CWE-693</div>
+          </td>
+        </tr>
+        
+        <tr>
+          <td>
+            <span class="badge badge-medium">medium</span>
+            
+            <div class="submeta">Conf: 92%</div>
+            
+          </td>
+          <td>
+            <code>binary_analyzer</code>
+            <div class="submeta">binary_hardening</div>
+          </td>
+          <td>
+            <strong>Missing ELF hardening protections (PIE, Canary)</strong>
+            
+            <div class="evidence"><strong>Evidence:</strong> <code>NX=True, PIE=False, Canary=False, RELRO=partial</code></div>
+            <div class="rec"><strong>Remediation:</strong> Recompile binary with -fstack-protector-strong, -fPIE -pie, -Wl,-z,relro,-z,now, and non-executable stack.</div>
+          </td>
+          <td>
+            <code>/usr/sbin/dropbear</code>
+            
+            <div class="submeta">CVSS 4.3</div>
+            
+            <div class="submeta">CWE-693</div>
+          </td>
+        </tr>
+        
+        <tr>
+          <td>
+            <span class="badge badge-medium">medium</span>
+            
+            <div class="submeta">Conf: 92%</div>
+            
+          </td>
+          <td>
+            <code>binary_analyzer</code>
+            <div class="submeta">binary_hardening</div>
+          </td>
+          <td>
+            <strong>Missing ELF hardening protections (PIE, Canary)</strong>
+            
+            <div class="evidence"><strong>Evidence:</strong> <code>NX=True, PIE=False, Canary=False, RELRO=partial</code></div>
+            <div class="rec"><strong>Remediation:</strong> Recompile binary with -fstack-protector-strong, -fPIE -pie, -Wl,-z,relro,-z,now, and non-executable stack.</div>
+          </td>
+          <td>
+            <code>/usr/sbin/miniupnpd</code>
+            
+            <div class="submeta">CVSS 4.3</div>
+            
+            <div class="submeta">CWE-693</div>
+          </td>
+        </tr>
+        
+        <tr>
+          <td>
+            <span class="badge badge-medium">medium</span>
+            
+            <div class="submeta">Conf: 92%</div>
+            
+          </td>
+          <td>
+            <code>binary_analyzer</code>
+            <div class="submeta">binary_hardening</div>
+          </td>
+          <td>
+            <strong>Missing ELF hardening protections (NX, PIE, Canary)</strong>
+            
+            <div class="evidence"><strong>Evidence:</strong> <code>NX=False, PIE=False, Canary=False, RELRO=partial</code></div>
+            <div class="rec"><strong>Remediation:</strong> Recompile binary with -fstack-protector-strong, -fPIE -pie, -Wl,-z,relro,-z,now, and non-executable stack.</div>
+          </td>
+          <td>
+            <code>/usr/sbin/pppd</code>
+            
+            <div class="submeta">CVSS 4.3</div>
+            
+            <div class="submeta">CWE-693</div>
+          </td>
+        </tr>
+        
+        <tr>
+          <td>
+            <span class="badge badge-medium">medium</span>
+            
+            <div class="submeta">Conf: 92%</div>
+            
+          </td>
+          <td>
+            <code>binary_analyzer</code>
+            <div class="submeta">binary_hardening</div>
+          </td>
+          <td>
+            <strong>Missing ELF hardening protections (PIE, Canary)</strong>
+            
+            <div class="evidence"><strong>Evidence:</strong> <code>NX=True, PIE=False, Canary=False, RELRO=partial</code></div>
+            <div class="rec"><strong>Remediation:</strong> Recompile binary with -fstack-protector-strong, -fPIE -pie, -Wl,-z,relro,-z,now, and non-executable stack.</div>
+          </td>
+          <td>
+            <code>/usr/sbin/uhttpd</code>
+            
+            <div class="submeta">CVSS 4.3</div>
+            
+            <div class="submeta">CWE-693</div>
+          </td>
+        </tr>
+        
+        <tr>
+          <td>
+            <span class="badge badge-medium">medium</span>
+            
+            <div class="submeta">Conf: 92%</div>
+            
+          </td>
+          <td>
+            <code>binary_analyzer</code>
+            <div class="submeta">binary_hardening</div>
+          </td>
+          <td>
+            <strong>Missing ELF hardening protections (PIE, Canary)</strong>
+            
+            <div class="evidence"><strong>Evidence:</strong> <code>NX=True, PIE=False, Canary=False, RELRO=partial</code></div>
+            <div class="rec"><strong>Remediation:</strong> Recompile binary with -fstack-protector-strong, -fPIE -pie, -Wl,-z,relro,-z,now, and non-executable stack.</div>
+          </td>
+          <td>
+            <code>/usr/sbin/wpa_supplicant</code>
+            
+            <div class="submeta">CVSS 4.3</div>
+            
+            <div class="submeta">CWE-693</div>
+          </td>
+        </tr>
+        
+        <tr>
+          <td>
+            <span class="badge badge-medium">medium</span>
+            
+            <div class="submeta">Conf: 92%</div>
+            
+          </td>
+          <td>
+            <code>binary_analyzer</code>
+            <div class="submeta">binary_hardening</div>
+          </td>
+          <td>
+            <strong>Missing ELF hardening protections (PIE, Canary)</strong>
+            
+            <div class="evidence"><strong>Evidence:</strong> <code>NX=True, PIE=False, Canary=False, RELRO=partial</code></div>
+            <div class="rec"><strong>Remediation:</strong> Recompile binary with -fstack-protector-strong, -fPIE -pie, -Wl,-z,relro,-z,now, and non-executable stack.</div>
+          </td>
+          <td>
+            <code>/bin/opkg</code>
+            
+            <div class="submeta">CVSS 4.3</div>
+            
+            <div class="submeta">CWE-693</div>
+          </td>
+        </tr>
+        
+        <tr>
+          <td>
+            <span class="badge badge-medium">medium</span>
+            
+            <div class="submeta">Conf: 92%</div>
+            
+          </td>
+          <td>
+            <code>binary_analyzer</code>
+            <div class="submeta">binary_hardening</div>
+          </td>
+          <td>
+            <strong>Missing ELF hardening protections (PIE, Canary)</strong>
+            
+            <div class="evidence"><strong>Evidence:</strong> <code>NX=True, PIE=False, Canary=False, RELRO=partial</code></div>
+            <div class="rec"><strong>Remediation:</strong> Recompile binary with -fstack-protector-strong, -fPIE -pie, -Wl,-z,relro,-z,now, and non-executable stack.</div>
+          </td>
+          <td>
+            <code>/bin/ubus</code>
+            
+            <div class="submeta">CVSS 4.3</div>
+            
+            <div class="submeta">CWE-693</div>
+          </td>
+        </tr>
+        
+        <tr>
+          <td>
+            <span class="badge badge-medium">medium</span>
+            
+            <div class="submeta">Conf: 92%</div>
+            
+          </td>
+          <td>
+            <code>binary_analyzer</code>
+            <div class="submeta">binary_hardening</div>
+          </td>
+          <td>
+            <strong>Missing ELF hardening protections (PIE, Canary)</strong>
+            
+            <div class="evidence"><strong>Evidence:</strong> <code>NX=True, PIE=False, Canary=False, RELRO=partial</code></div>
+            <div class="rec"><strong>Remediation:</strong> Recompile binary with -fstack-protector-strong, -fPIE -pie, -Wl,-z,relro,-z,now, and non-executable stack.</div>
+          </td>
+          <td>
+            <code>/bin/uclient-fetch</code>
+            
+            <div class="submeta">CVSS 4.3</div>
+            
+            <div class="submeta">CWE-693</div>
+          </td>
+        </tr>
+        
+        <tr>
+          <td>
+            <span class="badge badge-medium">medium</span>
+            
+            <div class="submeta">Conf: 92%</div>
+            
+          </td>
+          <td>
+            <code>binary_analyzer</code>
+            <div class="submeta">binary_hardening</div>
+          </td>
+          <td>
+            <strong>Missing ELF hardening protections (PIE, Canary)</strong>
+            
+            <div class="evidence"><strong>Evidence:</strong> <code>NX=True, PIE=False, Canary=False, RELRO=partial</code></div>
+            <div class="rec"><strong>Remediation:</strong> Recompile binary with -fstack-protector-strong, -fPIE -pie, -Wl,-z,relro,-z,now, and non-executable stack.</div>
+          </td>
+          <td>
+            <code>/sbin/askfirst</code>
+            
+            <div class="submeta">CVSS 4.3</div>
+            
+            <div class="submeta">CWE-693</div>
+          </td>
+        </tr>
+        
+        <tr>
+          <td>
+            <span class="badge badge-medium">medium</span>
+            
+            <div class="submeta">Conf: 92%</div>
+            
+          </td>
+          <td>
+            <code>binary_analyzer</code>
+            <div class="submeta">binary_hardening</div>
+          </td>
+          <td>
+            <strong>Missing ELF hardening protections (PIE, Canary)</strong>
+            
+            <div class="evidence"><strong>Evidence:</strong> <code>NX=True, PIE=False, Canary=False, RELRO=partial</code></div>
+            <div class="rec"><strong>Remediation:</strong> Recompile binary with -fstack-protector-strong, -fPIE -pie, -Wl,-z,relro,-z,now, and non-executable stack.</div>
+          </td>
+          <td>
+            <code>/sbin/fw3</code>
+            
+            <div class="submeta">CVSS 4.3</div>
+            
+            <div class="submeta">CWE-693</div>
+          </td>
+        </tr>
+        
+        <tr>
+          <td>
+            <span class="badge badge-medium">medium</span>
+            
+            <div class="submeta">Conf: 92%</div>
+            
+          </td>
+          <td>
+            <code>binary_analyzer</code>
+            <div class="submeta">binary_hardening</div>
+          </td>
+          <td>
+            <strong>Missing ELF hardening protections (PIE, Canary)</strong>
+            
+            <div class="evidence"><strong>Evidence:</strong> <code>NX=True, PIE=False, Canary=False, RELRO=partial</code></div>
+            <div class="rec"><strong>Remediation:</strong> Recompile binary with -fstack-protector-strong, -fPIE -pie, -Wl,-z,relro,-z,now, and non-executable stack.</div>
+          </td>
+          <td>
+            <code>/sbin/jffs2reset</code>
+            
+            <div class="submeta">CVSS 4.3</div>
+            
+            <div class="submeta">CWE-693</div>
+          </td>
+        </tr>
+        
+        <tr>
+          <td>
+            <span class="badge badge-medium">medium</span>
+            
+            <div class="submeta">Conf: 92%</div>
+            
+          </td>
+          <td>
+            <code>binary_analyzer</code>
+            <div class="submeta">binary_hardening</div>
+          </td>
+          <td>
+            <strong>Missing ELF hardening protections (PIE, Canary)</strong>
+            
+            <div class="evidence"><strong>Evidence:</strong> <code>NX=True, PIE=False, Canary=False, RELRO=partial</code></div>
+            <div class="rec"><strong>Remediation:</strong> Recompile binary with -fstack-protector-strong, -fPIE -pie, -Wl,-z,relro,-z,now, and non-executable stack.</div>
+          </td>
+          <td>
+            <code>/sbin/kmodloader</code>
+            
+            <div class="submeta">CVSS 4.3</div>
+            
+            <div class="submeta">CWE-693</div>
+          </td>
+        </tr>
+        
+        <tr>
+          <td>
+            <span class="badge badge-medium">medium</span>
+            
+            <div class="submeta">Conf: 92%</div>
+            
+          </td>
+          <td>
+            <code>binary_analyzer</code>
+            <div class="submeta">binary_hardening</div>
+          </td>
+          <td>
+            <strong>Missing ELF hardening protections (PIE, Canary)</strong>
+            
+            <div class="evidence"><strong>Evidence:</strong> <code>NX=True, PIE=False, Canary=False, RELRO=partial</code></div>
+            <div class="rec"><strong>Remediation:</strong> Recompile binary with -fstack-protector-strong, -fPIE -pie, -Wl,-z,relro,-z,now, and non-executable stack.</div>
+          </td>
+          <td>
+            <code>/sbin/mount_root</code>
+            
+            <div class="submeta">CVSS 4.3</div>
+            
+            <div class="submeta">CWE-693</div>
+          </td>
+        </tr>
+        
+        <tr>
+          <td>
+            <span class="badge badge-medium">medium</span>
+            
+            <div class="submeta">Conf: 92%</div>
+            
+          </td>
+          <td>
+            <code>binary_analyzer</code>
+            <div class="submeta">binary_hardening</div>
+          </td>
+          <td>
+            <strong>Missing ELF hardening protections (PIE, Canary)</strong>
+            
+            <div class="evidence"><strong>Evidence:</strong> <code>NX=True, PIE=False, Canary=False, RELRO=partial</code></div>
+            <div class="rec"><strong>Remediation:</strong> Recompile binary with -fstack-protector-strong, -fPIE -pie, -Wl,-z,relro,-z,now, and non-executable stack.</div>
+          </td>
+          <td>
+            <code>/sbin/mtd</code>
+            
+            <div class="submeta">CVSS 4.3</div>
+            
+            <div class="submeta">CWE-693</div>
+          </td>
+        </tr>
+        
+        <tr>
+          <td>
+            <span class="badge badge-medium">medium</span>
+            
+            <div class="submeta">Conf: 92%</div>
+            
+          </td>
+          <td>
+            <code>binary_analyzer</code>
+            <div class="submeta">binary_hardening</div>
+          </td>
+          <td>
+            <strong>Missing ELF hardening protections (PIE, Canary)</strong>
+            
+            <div class="evidence"><strong>Evidence:</strong> <code>NX=True, PIE=False, Canary=False, RELRO=partial</code></div>
+            <div class="rec"><strong>Remediation:</strong> Recompile binary with -fstack-protector-strong, -fPIE -pie, -Wl,-z,relro,-z,now, and non-executable stack.</div>
+          </td>
+          <td>
+            <code>/sbin/netifd</code>
+            
+            <div class="submeta">CVSS 4.3</div>
+            
+            <div class="submeta">CWE-693</div>
+          </td>
+        </tr>
+        
+        <tr>
+          <td>
+            <span class="badge badge-medium">medium</span>
+            
+            <div class="submeta">Conf: 92%</div>
+            
+          </td>
+          <td>
+            <code>binary_analyzer</code>
+            <div class="submeta">binary_hardening</div>
+          </td>
+          <td>
+            <strong>Missing ELF hardening protections (PIE, Canary)</strong>
+            
+            <div class="evidence"><strong>Evidence:</strong> <code>NX=True, PIE=False, Canary=False, RELRO=partial</code></div>
+            <div class="rec"><strong>Remediation:</strong> Recompile binary with -fstack-protector-strong, -fPIE -pie, -Wl,-z,relro,-z,now, and non-executable stack.</div>
+          </td>
+          <td>
+            <code>/sbin/procd</code>
+            
+            <div class="submeta">CVSS 4.3</div>
+            
+            <div class="submeta">CWE-693</div>
+          </td>
+        </tr>
+        
+        <tr>
+          <td>
+            <span class="badge badge-medium">medium</span>
+            
+            <div class="submeta">Conf: 92%</div>
+            
+          </td>
+          <td>
+            <code>binary_analyzer</code>
+            <div class="submeta">binary_hardening</div>
+          </td>
+          <td>
+            <strong>Missing ELF hardening protections (PIE, Canary)</strong>
+            
+            <div class="evidence"><strong>Evidence:</strong> <code>NX=True, PIE=False, Canary=False, RELRO=partial</code></div>
+            <div class="rec"><strong>Remediation:</strong> Recompile binary with -fstack-protector-strong, -fPIE -pie, -Wl,-z,relro,-z,now, and non-executable stack.</div>
+          </td>
+          <td>
+            <code>/sbin/rpcd</code>
+            
+            <div class="submeta">CVSS 4.3</div>
+            
+            <div class="submeta">CWE-693</div>
+          </td>
+        </tr>
+        
+        <tr>
+          <td>
+            <span class="badge badge-medium">medium</span>
+            
+            <div class="submeta">Conf: 92%</div>
+            
+          </td>
+          <td>
+            <code>binary_analyzer</code>
+            <div class="submeta">binary_hardening</div>
+          </td>
+          <td>
+            <strong>Missing ELF hardening protections (PIE, Canary)</strong>
+            
+            <div class="evidence"><strong>Evidence:</strong> <code>NX=True, PIE=False, Canary=False, RELRO=partial</code></div>
+            <div class="rec"><strong>Remediation:</strong> Recompile binary with -fstack-protector-strong, -fPIE -pie, -Wl,-z,relro,-z,now, and non-executable stack.</div>
+          </td>
+          <td>
+            <code>/sbin/ubusd</code>
+            
+            <div class="submeta">CVSS 4.3</div>
+            
+            <div class="submeta">CWE-693</div>
+          </td>
+        </tr>
+        
+        <tr>
+          <td>
+            <span class="badge badge-medium">medium</span>
+            
+            <div class="submeta">Conf: 92%</div>
+            
+          </td>
+          <td>
+            <code>binary_analyzer</code>
+            <div class="submeta">binary_hardening</div>
+          </td>
+          <td>
+            <strong>Missing ELF hardening protections (PIE, Canary)</strong>
+            
+            <div class="evidence"><strong>Evidence:</strong> <code>NX=True, PIE=False, Canary=False, RELRO=partial</code></div>
+            <div class="rec"><strong>Remediation:</strong> Recompile binary with -fstack-protector-strong, -fPIE -pie, -Wl,-z,relro,-z,now, and non-executable stack.</div>
+          </td>
+          <td>
+            <code>/sbin/uci</code>
+            
+            <div class="submeta">CVSS 4.3</div>
+            
+            <div class="submeta">CWE-693</div>
+          </td>
+        </tr>
+        
+        <tr>
+          <td>
+            <span class="badge badge-medium">medium</span>
+            
+            <div class="submeta">Conf: 92%</div>
+            
+          </td>
+          <td>
+            <code>binary_analyzer</code>
+            <div class="submeta">binary_hardening</div>
+          </td>
+          <td>
+            <strong>Missing ELF hardening protections (PIE, Canary)</strong>
+            
+            <div class="evidence"><strong>Evidence:</strong> <code>NX=True, PIE=False, Canary=False, RELRO=partial</code></div>
+            <div class="rec"><strong>Remediation:</strong> Recompile binary with -fstack-protector-strong, -fPIE -pie, -Wl,-z,relro,-z,now, and non-executable stack.</div>
+          </td>
+          <td>
+            <code>/sbin/udevtrigger</code>
+            
+            <div class="submeta">CVSS 4.3</div>
+            
+            <div class="submeta">CWE-693</div>
+          </td>
+        </tr>
+        
+        <tr>
+          <td>
+            <span class="badge badge-medium">medium</span>
+            
+            <div class="submeta">Conf: 92%</div>
+            
+          </td>
+          <td>
+            <code>binary_analyzer</code>
+            <div class="submeta">binary_hardening</div>
+          </td>
+          <td>
+            <strong>Missing ELF hardening protections (PIE, Canary)</strong>
+            
+            <div class="evidence"><strong>Evidence:</strong> <code>NX=True, PIE=False, Canary=False, RELRO=partial</code></div>
+            <div class="rec"><strong>Remediation:</strong> Recompile binary with -fstack-protector-strong, -fPIE -pie, -Wl,-z,relro,-z,now, and non-executable stack.</div>
+          </td>
+          <td>
+            <code>/sbin/upgraded</code>
+            
+            <div class="submeta">CVSS 4.3</div>
+            
+            <div class="submeta">CWE-693</div>
+          </td>
+        </tr>
+        
+        <tr>
+          <td>
+            <span class="badge badge-medium">medium</span>
+            
+            <div class="submeta">Conf: 92%</div>
+            
+          </td>
+          <td>
+            <code>binary_analyzer</code>
+            <div class="submeta">binary_hardening</div>
+          </td>
+          <td>
+            <strong>Missing ELF hardening protections (PIE, Canary)</strong>
+            
+            <div class="evidence"><strong>Evidence:</strong> <code>NX=True, PIE=False, Canary=False, RELRO=partial</code></div>
+            <div class="rec"><strong>Remediation:</strong> Recompile binary with -fstack-protector-strong, -fPIE -pie, -Wl,-z,relro,-z,now, and non-executable stack.</div>
+          </td>
+          <td>
+            <code>/sbin/validate_data</code>
+            
+            <div class="submeta">CVSS 4.3</div>
+            
+            <div class="submeta">CWE-693</div>
+          </td>
+        </tr>
+        
+        <tr>
+          <td>
+            <span class="badge badge-medium">medium</span>
+            
+            <div class="submeta">Conf: 92%</div>
+            
+          </td>
+          <td>
+            <code>binary_analyzer</code>
+            <div class="submeta">binary_hardening</div>
+          </td>
+          <td>
+            <strong>Missing ELF hardening protections (PIE, Canary)</strong>
+            
+            <div class="evidence"><strong>Evidence:</strong> <code>NX=True, PIE=False, Canary=False, RELRO=partial</code></div>
+            <div class="rec"><strong>Remediation:</strong> Recompile binary with -fstack-protector-strong, -fPIE -pie, -Wl,-z,relro,-z,now, and non-executable stack.</div>
+          </td>
+          <td>
+            <code>/usr/bin/fwtool</code>
+            
+            <div class="submeta">CVSS 4.3</div>
+            
+            <div class="submeta">CWE-693</div>
+          </td>
+        </tr>
+        
+        <tr>
+          <td>
+            <span class="badge badge-medium">medium</span>
+            
+            <div class="submeta">Conf: 92%</div>
+            
+          </td>
+          <td>
+            <code>binary_analyzer</code>
+            <div class="submeta">binary_hardening</div>
+          </td>
+          <td>
+            <strong>Missing ELF hardening protections (PIE, Canary)</strong>
+            
+            <div class="evidence"><strong>Evidence:</strong> <code>NX=True, PIE=False, Canary=False, RELRO=partial</code></div>
+            <div class="rec"><strong>Remediation:</strong> Recompile binary with -fstack-protector-strong, -fPIE -pie, -Wl,-z,relro,-z,now, and non-executable stack.</div>
+          </td>
+          <td>
+            <code>/usr/bin/getrandom</code>
+            
+            <div class="submeta">CVSS 4.3</div>
+            
+            <div class="submeta">CWE-693</div>
+          </td>
+        </tr>
+        
+        <tr>
+          <td>
+            <span class="badge badge-medium">medium</span>
+            
+            <div class="submeta">Conf: 92%</div>
+            
+          </td>
+          <td>
+            <code>binary_analyzer</code>
+            <div class="submeta">binary_hardening</div>
+          </td>
+          <td>
+            <strong>Missing ELF hardening protections (PIE, Canary)</strong>
+            
+            <div class="evidence"><strong>Evidence:</strong> <code>NX=True, PIE=False, Canary=False, RELRO=partial</code></div>
+            <div class="rec"><strong>Remediation:</strong> Recompile binary with -fstack-protector-strong, -fPIE -pie, -Wl,-z,relro,-z,now, and non-executable stack.</div>
+          </td>
+          <td>
+            <code>/usr/bin/jshn</code>
+            
+            <div class="submeta">CVSS 4.3</div>
+            
+            <div class="submeta">CWE-693</div>
+          </td>
+        </tr>
+        
+        <tr>
+          <td>
+            <span class="badge badge-medium">medium</span>
+            
+            <div class="submeta">Conf: 92%</div>
+            
+          </td>
+          <td>
+            <code>binary_analyzer</code>
+            <div class="submeta">binary_hardening</div>
+          </td>
+          <td>
+            <strong>Missing ELF hardening protections (PIE, Canary)</strong>
+            
+            <div class="evidence"><strong>Evidence:</strong> <code>NX=True, PIE=False, Canary=False, RELRO=partial</code></div>
+            <div class="rec"><strong>Remediation:</strong> Recompile binary with -fstack-protector-strong, -fPIE -pie, -Wl,-z,relro,-z,now, and non-executable stack.</div>
+          </td>
+          <td>
+            <code>/usr/bin/jsonfilter</code>
+            
+            <div class="submeta">CVSS 4.3</div>
+            
+            <div class="submeta">CWE-693</div>
+          </td>
+        </tr>
+        
+        <tr>
+          <td>
+            <span class="badge badge-medium">medium</span>
+            
+            <div class="submeta">Conf: 92%</div>
+            
+          </td>
+          <td>
+            <code>binary_analyzer</code>
+            <div class="submeta">binary_hardening</div>
+          </td>
+          <td>
+            <strong>Missing ELF hardening protections (PIE, Canary)</strong>
+            
+            <div class="evidence"><strong>Evidence:</strong> <code>NX=True, PIE=False, Canary=False, RELRO=partial</code></div>
+            <div class="rec"><strong>Remediation:</strong> Recompile binary with -fstack-protector-strong, -fPIE -pie, -Wl,-z,relro,-z,now, and non-executable stack.</div>
+          </td>
+          <td>
+            <code>/usr/bin/lua</code>
+            
+            <div class="submeta">CVSS 4.3</div>
+            
+            <div class="submeta">CWE-693</div>
+          </td>
+        </tr>
+        
+        <tr>
+          <td>
+            <span class="badge badge-medium">medium</span>
+            
+            <div class="submeta">Conf: 92%</div>
+            
+          </td>
+          <td>
+            <code>binary_analyzer</code>
+            <div class="submeta">binary_hardening</div>
+          </td>
+          <td>
+            <strong>Missing ELF hardening protections (PIE, Canary)</strong>
+            
+            <div class="evidence"><strong>Evidence:</strong> <code>NX=True, PIE=False, Canary=False, RELRO=partial</code></div>
+            <div class="rec"><strong>Remediation:</strong> Recompile binary with -fstack-protector-strong, -fPIE -pie, -Wl,-z,relro,-z,now, and non-executable stack.</div>
+          </td>
+          <td>
+            <code>/usr/bin/luci-bwc</code>
+            
+            <div class="submeta">CVSS 4.3</div>
+            
+            <div class="submeta">CWE-693</div>
+          </td>
+        </tr>
+        
+        <tr>
+          <td>
+            <span class="badge badge-medium">medium</span>
+            
+            <div class="submeta">Conf: 92%</div>
+            
+          </td>
+          <td>
+            <code>binary_analyzer</code>
+            <div class="submeta">binary_hardening</div>
+          </td>
+          <td>
+            <strong>Missing ELF hardening protections (PIE, Canary)</strong>
+            
+            <div class="evidence"><strong>Evidence:</strong> <code>NX=True, PIE=False, Canary=False, RELRO=partial</code></div>
+            <div class="rec"><strong>Remediation:</strong> Recompile binary with -fstack-protector-strong, -fPIE -pie, -Wl,-z,relro,-z,now, and non-executable stack.</div>
+          </td>
+          <td>
+            <code>/usr/bin/shellback</code>
+            
+            <div class="submeta">CVSS 4.3</div>
+            
+            <div class="submeta">CWE-693</div>
+          </td>
+        </tr>
+        
+        <tr>
+          <td>
+            <span class="badge badge-medium">medium</span>
+            
+            <div class="submeta">Conf: 92%</div>
+            
+          </td>
+          <td>
+            <code>binary_analyzer</code>
+            <div class="submeta">binary_hardening</div>
+          </td>
+          <td>
+            <strong>Missing ELF hardening protections (PIE, Canary)</strong>
+            
+            <div class="evidence"><strong>Evidence:</strong> <code>NX=True, PIE=False, Canary=False, RELRO=partial</code></div>
+            <div class="rec"><strong>Remediation:</strong> Recompile binary with -fstack-protector-strong, -fPIE -pie, -Wl,-z,relro,-z,now, and non-executable stack.</div>
+          </td>
+          <td>
+            <code>/usr/bin/usign</code>
+            
+            <div class="submeta">CVSS 4.3</div>
+            
+            <div class="submeta">CWE-693</div>
+          </td>
+        </tr>
+        
+        <tr>
+          <td>
+            <span class="badge badge-medium">medium</span>
+            
+            <div class="submeta">Conf: 92%</div>
+            
+          </td>
+          <td>
+            <code>binary_analyzer</code>
+            <div class="submeta">binary_hardening</div>
+          </td>
+          <td>
+            <strong>Missing ELF hardening protections (PIE, Canary)</strong>
+            
+            <div class="evidence"><strong>Evidence:</strong> <code>NX=True, PIE=False, Canary=False, RELRO=partial</code></div>
+            <div class="rec"><strong>Remediation:</strong> Recompile binary with -fstack-protector-strong, -fPIE -pie, -Wl,-z,relro,-z,now, and non-executable stack.</div>
+          </td>
+          <td>
+            <code>/usr/sbin/addpart</code>
+            
+            <div class="submeta">CVSS 4.3</div>
+            
+            <div class="submeta">CWE-693</div>
+          </td>
+        </tr>
+        
+        <tr>
+          <td>
+            <span class="badge badge-medium">medium</span>
+            
+            <div class="submeta">Conf: 92%</div>
+            
+          </td>
+          <td>
+            <code>binary_analyzer</code>
+            <div class="submeta">binary_hardening</div>
+          </td>
+          <td>
+            <strong>Missing ELF hardening protections (PIE, Canary)</strong>
+            
+            <div class="evidence"><strong>Evidence:</strong> <code>NX=True, PIE=False, Canary=False, RELRO=partial</code></div>
+            <div class="rec"><strong>Remediation:</strong> Recompile binary with -fstack-protector-strong, -fPIE -pie, -Wl,-z,relro,-z,now, and non-executable stack.</div>
+          </td>
+          <td>
+            <code>/usr/sbin/delpart</code>
+            
+            <div class="submeta">CVSS 4.3</div>
+            
+            <div class="submeta">CWE-693</div>
+          </td>
+        </tr>
+        
+        <tr>
+          <td>
+            <span class="badge badge-medium">medium</span>
+            
+            <div class="submeta">Conf: 92%</div>
+            
+          </td>
+          <td>
+            <code>binary_analyzer</code>
+            <div class="submeta">binary_hardening</div>
+          </td>
+          <td>
+            <strong>Missing ELF hardening protections (PIE, Canary)</strong>
+            
+            <div class="evidence"><strong>Evidence:</strong> <code>NX=True, PIE=False, Canary=False, RELRO=partial</code></div>
+            <div class="rec"><strong>Remediation:</strong> Recompile binary with -fstack-protector-strong, -fPIE -pie, -Wl,-z,relro,-z,now, and non-executable stack.</div>
+          </td>
+          <td>
+            <code>/usr/sbin/e2fsck</code>
+            
+            <div class="submeta">CVSS 4.3</div>
+            
+            <div class="submeta">CWE-693</div>
+          </td>
+        </tr>
+        
+        <tr>
+          <td>
+            <span class="badge badge-medium">medium</span>
+            
+            <div class="submeta">Conf: 92%</div>
+            
+          </td>
+          <td>
+            <code>binary_analyzer</code>
+            <div class="submeta">binary_hardening</div>
+          </td>
+          <td>
+            <strong>Missing ELF hardening protections (PIE, Canary)</strong>
+            
+            <div class="evidence"><strong>Evidence:</strong> <code>NX=True, PIE=False, Canary=False, RELRO=partial</code></div>
+            <div class="rec"><strong>Remediation:</strong> Recompile binary with -fstack-protector-strong, -fPIE -pie, -Wl,-z,relro,-z,now, and non-executable stack.</div>
+          </td>
+          <td>
+            <code>/usr/sbin/iw</code>
+            
+            <div class="submeta">CVSS 4.3</div>
+            
+            <div class="submeta">CWE-693</div>
+          </td>
+        </tr>
+        
+        <tr>
+          <td>
+            <span class="badge badge-medium">medium</span>
+            
+            <div class="submeta">Conf: 92%</div>
+            
+          </td>
+          <td>
+            <code>binary_analyzer</code>
+            <div class="submeta">binary_hardening</div>
+          </td>
+          <td>
+            <strong>Missing ELF hardening protections (PIE, Canary)</strong>
+            
+            <div class="evidence"><strong>Evidence:</strong> <code>NX=True, PIE=False, Canary=False, RELRO=partial</code></div>
+            <div class="rec"><strong>Remediation:</strong> Recompile binary with -fstack-protector-strong, -fPIE -pie, -Wl,-z,relro,-z,now, and non-executable stack.</div>
+          </td>
+          <td>
+            <code>/usr/sbin/mke2fs</code>
+            
+            <div class="submeta">CVSS 4.3</div>
+            
+            <div class="submeta">CWE-693</div>
+          </td>
+        </tr>
+        
+        <tr>
+          <td>
+            <span class="badge badge-medium">medium</span>
+            
+            <div class="submeta">Conf: 92%</div>
+            
+          </td>
+          <td>
+            <code>binary_analyzer</code>
+            <div class="submeta">binary_hardening</div>
+          </td>
+          <td>
+            <strong>Missing ELF hardening protections (PIE, Canary)</strong>
+            
+            <div class="evidence"><strong>Evidence:</strong> <code>NX=True, PIE=False, Canary=False, RELRO=partial</code></div>
+            <div class="rec"><strong>Remediation:</strong> Recompile binary with -fstack-protector-strong, -fPIE -pie, -Wl,-z,relro,-z,now, and non-executable stack.</div>
+          </td>
+          <td>
+            <code>/usr/sbin/mkfs.f2fs</code>
+            
+            <div class="submeta">CVSS 4.3</div>
+            
+            <div class="submeta">CWE-693</div>
+          </td>
+        </tr>
+        
+        <tr>
+          <td>
+            <span class="badge badge-medium">medium</span>
+            
+            <div class="submeta">Conf: 92%</div>
+            
+          </td>
+          <td>
+            <code>binary_analyzer</code>
+            <div class="submeta">binary_hardening</div>
+          </td>
+          <td>
+            <strong>Missing ELF hardening protections (PIE, Canary)</strong>
+            
+            <div class="evidence"><strong>Evidence:</strong> <code>NX=True, PIE=False, Canary=False, RELRO=partial</code></div>
+            <div class="rec"><strong>Remediation:</strong> Recompile binary with -fstack-protector-strong, -fPIE -pie, -Wl,-z,relro,-z,now, and non-executable stack.</div>
+          </td>
+          <td>
+            <code>/usr/sbin/partx</code>
+            
+            <div class="submeta">CVSS 4.3</div>
+            
+            <div class="submeta">CWE-693</div>
+          </td>
+        </tr>
+        
+        <tr>
+          <td>
+            <span class="badge badge-medium">medium</span>
+            
+            <div class="submeta">Conf: 92%</div>
+            
+          </td>
+          <td>
+            <code>binary_analyzer</code>
+            <div class="submeta">binary_hardening</div>
+          </td>
+          <td>
+            <strong>Missing ELF hardening protections (PIE, Canary)</strong>
+            
+            <div class="evidence"><strong>Evidence:</strong> <code>NX=True, PIE=False, Canary=False, RELRO=partial</code></div>
+            <div class="rec"><strong>Remediation:</strong> Recompile binary with -fstack-protector-strong, -fPIE -pie, -Wl,-z,relro,-z,now, and non-executable stack.</div>
+          </td>
+          <td>
+            <code>/usr/sbin/px5g</code>
+            
+            <div class="submeta">CVSS 4.3</div>
+            
+            <div class="submeta">CWE-693</div>
+          </td>
+        </tr>
+        
+        <tr>
+          <td>
+            <span class="badge badge-medium">medium</span>
+            
+            <div class="submeta">Conf: 92%</div>
+            
+          </td>
+          <td>
+            <code>binary_analyzer</code>
+            <div class="submeta">binary_hardening</div>
+          </td>
+          <td>
+            <strong>Missing ELF hardening protections (PIE, Canary)</strong>
+            
+            <div class="evidence"><strong>Evidence:</strong> <code>NX=True, PIE=False, Canary=False, RELRO=partial</code></div>
+            <div class="rec"><strong>Remediation:</strong> Recompile binary with -fstack-protector-strong, -fPIE -pie, -Wl,-z,relro,-z,now, and non-executable stack.</div>
+          </td>
+          <td>
+            <code>/usr/sbin/xtables-multi</code>
+            
+            <div class="submeta">CVSS 4.3</div>
+            
+            <div class="submeta">CWE-693</div>
+          </td>
+        </tr>
+        
+        <tr>
+          <td>
+            <span class="badge badge-low">low</span>
+            
+            <div class="submeta">Conf: 60%</div>
+            
+          </td>
+          <td>
+            <code>binary_analyzer</code>
+            <div class="submeta">binary_functions</div>
+          </td>
+          <td>
+            <strong>Network binary uses unsafe string functions without full memory hardening</strong>
+            <span class="pill-verify">Verify</span>
+            <div class="evidence"><strong>Evidence:</strong> <code>Imports [&#39;sprintf&#39;, &#39;sscanf&#39;, &#39;strcat&#39;, &#39;strcpy&#39;, &#39;vsprintf&#39;] with NX=True, Canary=False (requires manual verification)</code></div>
+            <div class="rec"><strong>Remediation:</strong> Enable stack canaries and NX, and migrate strcpy/strcat/sprintf calls to bounded alternatives (strlcpy/snprintf).</div>
+          </td>
+          <td>
+            <code>/bin/busybox</code>
+            
+            <div class="submeta">CVSS 3.7</div>
+            
+            <div class="submeta">CWE-120</div>
+          </td>
+        </tr>
+        
+        <tr>
+          <td>
+            <span class="badge badge-low">low</span>
+            
+            <div class="submeta">Conf: 60%</div>
+            
+          </td>
+          <td>
+            <code>binary_analyzer</code>
+            <div class="submeta">binary_functions</div>
+          </td>
+          <td>
+            <strong>Network binary uses unsafe string functions without full memory hardening</strong>
+            <span class="pill-verify">Verify</span>
+            <div class="evidence"><strong>Evidence:</strong> <code>Imports [&#39;sprintf&#39;, &#39;strcat&#39;, &#39;strcpy&#39;] with NX=True, Canary=False (requires manual verification)</code></div>
+            <div class="rec"><strong>Remediation:</strong> Enable stack canaries and NX, and migrate strcpy/strcat/sprintf calls to bounded alternatives (strlcpy/snprintf).</div>
+          </td>
+          <td>
+            <code>/usr/sbin/dnsmasq</code>
+            
+            <div class="submeta">CVSS 3.7</div>
+            
+            <div class="submeta">CWE-120</div>
+          </td>
+        </tr>
+        
+        <tr>
+          <td>
+            <span class="badge badge-low">low</span>
+            
+            <div class="submeta">Conf: 60%</div>
+            
+          </td>
+          <td>
+            <code>binary_analyzer</code>
+            <div class="submeta">binary_functions</div>
+          </td>
+          <td>
+            <strong>Network binary uses unsafe string functions without full memory hardening</strong>
+            <span class="pill-verify">Verify</span>
+            <div class="evidence"><strong>Evidence:</strong> <code>Imports [&#39;sscanf&#39;, &#39;strcat&#39;, &#39;strcpy&#39;] with NX=True, Canary=False (requires manual verification)</code></div>
+            <div class="rec"><strong>Remediation:</strong> Enable stack canaries and NX, and migrate strcpy/strcat/sprintf calls to bounded alternatives (strlcpy/snprintf).</div>
+          </td>
+          <td>
+            <code>/usr/sbin/dropbear</code>
+            
+            <div class="submeta">CVSS 3.7</div>
+            
+            <div class="submeta">CWE-120</div>
+          </td>
+        </tr>
+        
+        <tr>
+          <td>
+            <span class="badge badge-low">low</span>
+            
+            <div class="submeta">Conf: 60%</div>
+            
+          </td>
+          <td>
+            <code>binary_analyzer</code>
+            <div class="submeta">binary_functions</div>
+          </td>
+          <td>
+            <strong>Network binary uses unsafe string functions without full memory hardening</strong>
+            <span class="pill-verify">Verify</span>
+            <div class="evidence"><strong>Evidence:</strong> <code>Imports [&#39;sscanf&#39;, &#39;strcpy&#39;] with NX=True, Canary=False (requires manual verification)</code></div>
+            <div class="rec"><strong>Remediation:</strong> Enable stack canaries and NX, and migrate strcpy/strcat/sprintf calls to bounded alternatives (strlcpy/snprintf).</div>
+          </td>
+          <td>
+            <code>/usr/sbin/miniupnpd</code>
+            
+            <div class="submeta">CVSS 3.7</div>
+            
+            <div class="submeta">CWE-120</div>
+          </td>
+        </tr>
+        
+        <tr>
+          <td>
+            <span class="badge badge-low">low</span>
+            
+            <div class="submeta">Conf: 60%</div>
+            
+          </td>
+          <td>
+            <code>binary_analyzer</code>
+            <div class="submeta">binary_functions</div>
+          </td>
+          <td>
+            <strong>Network binary uses unsafe string functions without full memory hardening</strong>
+            <span class="pill-verify">Verify</span>
+            <div class="evidence"><strong>Evidence:</strong> <code>Imports [&#39;sprintf&#39;, &#39;sscanf&#39;, &#39;strcpy&#39;] with NX=False, Canary=False (requires manual verification)</code></div>
+            <div class="rec"><strong>Remediation:</strong> Enable stack canaries and NX, and migrate strcpy/strcat/sprintf calls to bounded alternatives (strlcpy/snprintf).</div>
+          </td>
+          <td>
+            <code>/usr/sbin/pppd</code>
+            
+            <div class="submeta">CVSS 3.7</div>
+            
+            <div class="submeta">CWE-120</div>
+          </td>
+        </tr>
+        
+        <tr>
+          <td>
+            <span class="badge badge-low">low</span>
+            
+            <div class="submeta">Conf: 60%</div>
+            
+          </td>
+          <td>
+            <code>binary_analyzer</code>
+            <div class="submeta">binary_functions</div>
+          </td>
+          <td>
+            <strong>Network binary uses unsafe string functions without full memory hardening</strong>
+            <span class="pill-verify">Verify</span>
+            <div class="evidence"><strong>Evidence:</strong> <code>Imports [&#39;sprintf&#39;, &#39;strcat&#39;, &#39;strcpy&#39;] with NX=True, Canary=False (requires manual verification)</code></div>
+            <div class="rec"><strong>Remediation:</strong> Enable stack canaries and NX, and migrate strcpy/strcat/sprintf calls to bounded alternatives (strlcpy/snprintf).</div>
+          </td>
+          <td>
+            <code>/usr/sbin/uhttpd</code>
+            
+            <div class="submeta">CVSS 3.7</div>
+            
+            <div class="submeta">CWE-120</div>
+          </td>
+        </tr>
+        
+        <tr>
+          <td>
+            <span class="badge badge-low">low</span>
+            
+            <div class="submeta">Conf: 60%</div>
+            
+          </td>
+          <td>
+            <code>binary_analyzer</code>
+            <div class="submeta">binary_functions</div>
+          </td>
+          <td>
+            <strong>Network binary uses unsafe string functions without full memory hardening</strong>
+            <span class="pill-verify">Verify</span>
+            <div class="evidence"><strong>Evidence:</strong> <code>Imports [&#39;sscanf&#39;, &#39;strcpy&#39;] with NX=True, Canary=False (requires manual verification)</code></div>
+            <div class="rec"><strong>Remediation:</strong> Enable stack canaries and NX, and migrate strcpy/strcat/sprintf calls to bounded alternatives (strlcpy/snprintf).</div>
+          </td>
+          <td>
+            <code>/usr/sbin/wpa_supplicant</code>
+            
+            <div class="submeta">CVSS 3.7</div>
+            
+            <div class="submeta">CWE-120</div>
+          </td>
+        </tr>
+        
+        <tr>
+          <td>
+            <span class="badge badge-low">low</span>
+            
+            <div class="submeta">Conf: 60%</div>
+            
+          </td>
+          <td>
+            <code>binary_analyzer</code>
+            <div class="submeta">binary_functions</div>
+          </td>
+          <td>
+            <strong>Network binary uses unsafe string functions without full memory hardening</strong>
+            <span class="pill-verify">Verify</span>
+            <div class="evidence"><strong>Evidence:</strong> <code>Imports [&#39;sprintf&#39;, &#39;sscanf&#39;, &#39;strcpy&#39;] with NX=True, Canary=False (requires manual verification)</code></div>
+            <div class="rec"><strong>Remediation:</strong> Enable stack canaries and NX, and migrate strcpy/strcat/sprintf calls to bounded alternatives (strlcpy/snprintf).</div>
+          </td>
+          <td>
+            <code>/sbin/fw3</code>
+            
+            <div class="submeta">CVSS 3.7</div>
+            
+            <div class="submeta">CWE-120</div>
+          </td>
+        </tr>
+        
+        <tr>
+          <td>
+            <span class="badge badge-low">low</span>
+            
+            <div class="submeta">Conf: 60%</div>
+            
+          </td>
+          <td>
+            <code>binary_analyzer</code>
+            <div class="submeta">binary_functions</div>
+          </td>
+          <td>
+            <strong>Network binary uses unsafe string functions without full memory hardening</strong>
+            <span class="pill-verify">Verify</span>
+            <div class="evidence"><strong>Evidence:</strong> <code>Imports [&#39;sprintf&#39;, &#39;strcpy&#39;] with NX=True, Canary=False (requires manual verification)</code></div>
+            <div class="rec"><strong>Remediation:</strong> Enable stack canaries and NX, and migrate strcpy/strcat/sprintf calls to bounded alternatives (strlcpy/snprintf).</div>
+          </td>
+          <td>
+            <code>/sbin/netifd</code>
+            
+            <div class="submeta">CVSS 3.7</div>
+            
+            <div class="submeta">CWE-120</div>
+          </td>
+        </tr>
+        
+        <tr>
+          <td>
+            <span class="badge badge-low">low</span>
+            
+            <div class="submeta">Conf: 60%</div>
+            
+          </td>
+          <td>
+            <code>binary_analyzer</code>
+            <div class="submeta">binary_functions</div>
+          </td>
+          <td>
+            <strong>Network binary uses unsafe string functions without full memory hardening</strong>
+            <span class="pill-verify">Verify</span>
+            <div class="evidence"><strong>Evidence:</strong> <code>Imports [&#39;sprintf&#39;, &#39;sscanf&#39;, &#39;strcpy&#39;] with NX=True, Canary=False (requires manual verification)</code></div>
+            <div class="rec"><strong>Remediation:</strong> Enable stack canaries and NX, and migrate strcpy/strcat/sprintf calls to bounded alternatives (strlcpy/snprintf).</div>
+          </td>
+          <td>
+            <code>/sbin/procd</code>
+            
+            <div class="submeta">CVSS 3.7</div>
+            
+            <div class="submeta">CWE-120</div>
+          </td>
+        </tr>
+        
+        <tr>
+          <td>
+            <span class="badge badge-low">low</span>
+            
+            <div class="submeta">Conf: 60%</div>
+            
+          </td>
+          <td>
+            <code>binary_analyzer</code>
+            <div class="submeta">binary_functions</div>
+          </td>
+          <td>
+            <strong>Network binary uses unsafe string functions without full memory hardening</strong>
+            <span class="pill-verify">Verify</span>
+            <div class="evidence"><strong>Evidence:</strong> <code>Imports [&#39;sprintf&#39;, &#39;strcpy&#39;] with NX=True, Canary=False (requires manual verification)</code></div>
+            <div class="rec"><strong>Remediation:</strong> Enable stack canaries and NX, and migrate strcpy/strcat/sprintf calls to bounded alternatives (strlcpy/snprintf).</div>
+          </td>
+          <td>
+            <code>/sbin/ubusd</code>
+            
+            <div class="submeta">CVSS 3.7</div>
+            
+            <div class="submeta">CWE-120</div>
+          </td>
+        </tr>
+        
+        <tr>
+          <td>
+            <span class="badge badge-low">low</span>
+            
+            <div class="submeta">Conf: 60%</div>
+            
+          </td>
+          <td>
+            <code>binary_analyzer</code>
+            <div class="submeta">binary_functions</div>
+          </td>
+          <td>
+            <strong>Network binary uses unsafe string functions without full memory hardening</strong>
+            <span class="pill-verify">Verify</span>
+            <div class="evidence"><strong>Evidence:</strong> <code>Imports [&#39;strcpy&#39;, &#39;vsprintf&#39;] with NX=True, Canary=False (requires manual verification)</code></div>
+            <div class="rec"><strong>Remediation:</strong> Enable stack canaries and NX, and migrate strcpy/strcat/sprintf calls to bounded alternatives (strlcpy/snprintf).</div>
+          </td>
+          <td>
+            <code>/lib/libubox.so</code>
+            
+            <div class="submeta">CVSS 3.7</div>
+            
+            <div class="submeta">CWE-120</div>
+          </td>
+        </tr>
+        
+        <tr>
+          <td>
+            <span class="badge badge-low">low</span>
+            
+            <div class="submeta">Conf: 60%</div>
+            
+          </td>
+          <td>
+            <code>binary_analyzer</code>
+            <div class="submeta">binary_functions</div>
+          </td>
+          <td>
+            <strong>Network binary uses unsafe string functions without full memory hardening</strong>
+            <span class="pill-verify">Verify</span>
+            <div class="evidence"><strong>Evidence:</strong> <code>Imports [&#39;sprintf&#39;] with NX=True, Canary=False (requires manual verification)</code></div>
+            <div class="rec"><strong>Remediation:</strong> Enable stack canaries and NX, and migrate strcpy/strcat/sprintf calls to bounded alternatives (strlcpy/snprintf).</div>
+          </td>
+          <td>
+            <code>/lib/libubus.so</code>
+            
+            <div class="submeta">CVSS 3.7</div>
+            
+            <div class="submeta">CWE-120</div>
+          </td>
+        </tr>
+        
+        <tr>
+          <td>
+            <span class="badge badge-low">low</span>
+            
+            <div class="submeta">Conf: 60%</div>
+            
+          </td>
+          <td>
+            <code>binary_analyzer</code>
+            <div class="submeta">binary_functions</div>
+          </td>
+          <td>
+            <strong>Network binary uses unsafe string functions without full memory hardening</strong>
+            <span class="pill-verify">Verify</span>
+            <div class="evidence"><strong>Evidence:</strong> <code>Imports [&#39;sprintf&#39;, &#39;sscanf&#39;, &#39;strcpy&#39;] with NX=True, Canary=False (requires manual verification)</code></div>
+            <div class="rec"><strong>Remediation:</strong> Enable stack canaries and NX, and migrate strcpy/strcat/sprintf calls to bounded alternatives (strlcpy/snprintf).</div>
+          </td>
+          <td>
+            <code>/usr/lib/libblkid.so.1.1.0</code>
+            
+            <div class="submeta">CVSS 3.7</div>
+            
+            <div class="submeta">CWE-120</div>
+          </td>
+        </tr>
+        
+        <tr>
+          <td>
+            <span class="badge badge-low">low</span>
+            
+            <div class="submeta">Conf: 60%</div>
+            
+          </td>
+          <td>
+            <code>binary_analyzer</code>
+            <div class="submeta">binary_functions</div>
+          </td>
+          <td>
+            <strong>Network binary uses unsafe string functions without full memory hardening</strong>
+            <span class="pill-verify">Verify</span>
+            <div class="evidence"><strong>Evidence:</strong> <code>Imports [&#39;strcpy&#39;] with NX=True, Canary=False (requires manual verification)</code></div>
+            <div class="rec"><strong>Remediation:</strong> Enable stack canaries and NX, and migrate strcpy/strcat/sprintf calls to bounded alternatives (strlcpy/snprintf).</div>
+          </td>
+          <td>
+            <code>/usr/lib/libip4tc.so.0.1.0</code>
+            
+            <div class="submeta">CVSS 3.7</div>
+            
+            <div class="submeta">CWE-120</div>
+          </td>
+        </tr>
+        
+        <tr>
+          <td>
+            <span class="badge badge-low">low</span>
+            
+            <div class="submeta">Conf: 60%</div>
+            
+          </td>
+          <td>
+            <code>binary_analyzer</code>
+            <div class="submeta">binary_functions</div>
+          </td>
+          <td>
+            <strong>Network binary uses unsafe string functions without full memory hardening</strong>
+            <span class="pill-verify">Verify</span>
+            <div class="evidence"><strong>Evidence:</strong> <code>Imports [&#39;strcpy&#39;] with NX=True, Canary=False (requires manual verification)</code></div>
+            <div class="rec"><strong>Remediation:</strong> Enable stack canaries and NX, and migrate strcpy/strcat/sprintf calls to bounded alternatives (strlcpy/snprintf).</div>
+          </td>
+          <td>
+            <code>/usr/lib/libip6tc.so.0.1.0</code>
+            
+            <div class="submeta">CVSS 3.7</div>
+            
+            <div class="submeta">CWE-120</div>
+          </td>
+        </tr>
+        
+        <tr>
+          <td>
+            <span class="badge badge-low">low</span>
+            
+            <div class="submeta">Conf: 60%</div>
+            
+          </td>
+          <td>
+            <code>binary_analyzer</code>
+            <div class="submeta">binary_functions</div>
+          </td>
+          <td>
+            <strong>Network binary uses unsafe string functions without full memory hardening</strong>
+            <span class="pill-verify">Verify</span>
+            <div class="evidence"><strong>Evidence:</strong> <code>Imports [&#39;sprintf&#39;, &#39;sscanf&#39;, &#39;strcpy&#39;] with NX=True, Canary=False (requires manual verification)</code></div>
+            <div class="rec"><strong>Remediation:</strong> Enable stack canaries and NX, and migrate strcpy/strcat/sprintf calls to bounded alternatives (strlcpy/snprintf).</div>
+          </td>
+          <td>
+            <code>/usr/lib/libiwinfo.so</code>
+            
+            <div class="submeta">CVSS 3.7</div>
+            
+            <div class="submeta">CWE-120</div>
+          </td>
+        </tr>
+        
+        <tr>
+          <td>
+            <span class="badge badge-low">low</span>
+            
+            <div class="submeta">Conf: 60%</div>
+            
+          </td>
+          <td>
+            <code>binary_analyzer</code>
+            <div class="submeta">binary_functions</div>
+          </td>
+          <td>
+            <strong>Network binary uses unsafe string functions without full memory hardening</strong>
+            <span class="pill-verify">Verify</span>
+            <div class="evidence"><strong>Evidence:</strong> <code>Imports [&#39;sprintf&#39;, &#39;sscanf&#39;, &#39;strcpy&#39;] with NX=True, Canary=False (requires manual verification)</code></div>
+            <div class="rec"><strong>Remediation:</strong> Enable stack canaries and NX, and migrate strcpy/strcat/sprintf calls to bounded alternatives (strlcpy/snprintf).</div>
+          </td>
+          <td>
+            <code>/usr/lib/libsmartcols.so.1.1.0</code>
+            
+            <div class="submeta">CVSS 3.7</div>
+            
+            <div class="submeta">CWE-120</div>
+          </td>
+        </tr>
+        
+        <tr>
+          <td>
+            <span class="badge badge-low">low</span>
+            
+            <div class="submeta">Conf: 60%</div>
+            
+          </td>
+          <td>
+            <code>binary_analyzer</code>
+            <div class="submeta">binary_functions</div>
+          </td>
+          <td>
+            <strong>Network binary uses unsafe string functions without full memory hardening</strong>
+            <span class="pill-verify">Verify</span>
+            <div class="evidence"><strong>Evidence:</strong> <code>Imports [&#39;sprintf&#39;] with NX=True, Canary=False (requires manual verification)</code></div>
+            <div class="rec"><strong>Remediation:</strong> Enable stack canaries and NX, and migrate strcpy/strcat/sprintf calls to bounded alternatives (strlcpy/snprintf).</div>
+          </td>
+          <td>
+            <code>/usr/lib/libuuid.so.1.3.0</code>
+            
+            <div class="submeta">CVSS 3.7</div>
+            
+            <div class="submeta">CWE-120</div>
+          </td>
+        </tr>
+        
+        <tr>
+          <td>
+            <span class="badge badge-low">low</span>
+            
+            <div class="submeta">Conf: 60%</div>
+            
+          </td>
+          <td>
+            <code>binary_analyzer</code>
+            <div class="submeta">binary_functions</div>
+          </td>
+          <td>
+            <strong>Network binary uses unsafe string functions without full memory hardening</strong>
+            <span class="pill-verify">Verify</span>
+            <div class="evidence"><strong>Evidence:</strong> <code>Imports [&#39;sprintf&#39;, &#39;sscanf&#39;, &#39;strcat&#39;, &#39;strcpy&#39;] with NX=True, Canary=False (requires manual verification)</code></div>
+            <div class="rec"><strong>Remediation:</strong> Enable stack canaries and NX, and migrate strcpy/strcat/sprintf calls to bounded alternatives (strlcpy/snprintf).</div>
+          </td>
+          <td>
+            <code>/usr/lib/libxtables.so.12.0.0</code>
+            
+            <div class="submeta">CVSS 3.7</div>
+            
+            <div class="submeta">CWE-120</div>
+          </td>
+        </tr>
+        
+        <tr>
+          <td>
+            <span class="badge badge-low">low</span>
+            
+            <div class="submeta">Conf: 60%</div>
+            
+          </td>
+          <td>
+            <code>binary_analyzer</code>
+            <div class="submeta">binary_functions</div>
+          </td>
+          <td>
+            <strong>Network binary uses unsafe string functions without full memory hardening</strong>
+            <span class="pill-verify">Verify</span>
+            <div class="evidence"><strong>Evidence:</strong> <code>Imports [&#39;sprintf&#39;, &#39;sscanf&#39;, &#39;strcpy&#39;] with NX=False, Canary=False (requires manual verification)</code></div>
+            <div class="rec"><strong>Remediation:</strong> Enable stack canaries and NX, and migrate strcpy/strcat/sprintf calls to bounded alternatives (strlcpy/snprintf).</div>
+          </td>
+          <td>
+            <code>/usr/lib/pppd/2.4.7/rp-pppoe.so</code>
+            
+            <div class="submeta">CVSS 3.7</div>
+            
+            <div class="submeta">CWE-120</div>
+          </td>
+        </tr>
+        
+        <tr>
+          <td>
+            <span class="badge badge-low">low</span>
+            
+            <div class="submeta">Conf: 60%</div>
+            
+          </td>
+          <td>
+            <code>binary_analyzer</code>
+            <div class="submeta">binary_functions</div>
+          </td>
+          <td>
+            <strong>Network binary uses unsafe string functions without full memory hardening</strong>
+            <span class="pill-verify">Verify</span>
+            <div class="evidence"><strong>Evidence:</strong> <code>Imports [&#39;strcpy&#39;] with NX=True, Canary=False (requires manual verification)</code></div>
+            <div class="rec"><strong>Remediation:</strong> Enable stack canaries and NX, and migrate strcpy/strcat/sprintf calls to bounded alternatives (strlcpy/snprintf).</div>
+          </td>
+          <td>
+            <code>/usr/lib/rpcd/rrdns.so</code>
+            
+            <div class="submeta">CVSS 3.7</div>
+            
+            <div class="submeta">CWE-120</div>
+          </td>
+        </tr>
+        
+        <tr>
+          <td>
+            <span class="badge badge-info">info</span>
+            
+            <div class="submeta">Conf: 80%</div>
+            
+          </td>
+          <td>
+            <code>extractor</code>
+            
+          </td>
+          <td>
+            <strong>High-entropy firmware image (possibly encrypted or compressed)</strong>
+            
+            <div class="evidence"><strong>Evidence:</strong> <code>Average Shannon entropy = 7.826/8.0 (threshold 7.5)</code></div>
+            <div class="rec"><strong>Remediation:</strong> Verify whether firmware is encrypted or packed with a proprietary header before static filesystem analysis.</div>
+          </td>
+          <td>
+            <code>IoTGoat-x86.img.gz</code>
+            
+            
+          </td>
+        </tr>
+        
+      </tbody>
+    </table>
+
+    <div class="card">
+      <h3>Analysis Limitations &amp; Methodology Scope</h3>
+      <ul style="margin: 0; padding-left: 18px; font-size: 13px; color: #334155;">
+        <li><strong>Static Analysis Only:</strong> Extracted firmware binaries are never executed. Runtime-only vulnerabilities, dynamic authentication flaws, and encrypted runtime payloads may not be observable statically.</li>
+        <li><strong>Verification Required:</strong> Findings marked with <code>Verify</code> or classified as suspicious indicators (including YARA backdoor patterns and upstream CVE version matches) require manual review to confirm exploitability and rule out vendor backport patches.</li>
+        <li><strong>Encrypted / Proprietary Containers:</strong> Encrypted or obfuscated firmware images cannot be unpacked without vendor decryption keys and will report an unavailable or incomplete assessment.</li>
+        <li><strong>Offline Intelligence Scope:</strong> CVE correlation uses the local offline vulnerability database; newly disclosed vulnerabilities require database updates.</li>
+      </ul>
+    </div>
+  </div>
+</body>
+</html>

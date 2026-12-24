@@ -58,14 +58,44 @@ COMPONENT_PATTERNS: list[tuple[str, re.Pattern[str], str]] = [
     ("musl", re.compile(r"musl libc[^\n]{0,30}Version (\d+\.\d+\.\d+)", re.IGNORECASE), "library"),
 ]
 
-# Shared library filename version extraction (e.g., libssl.so.1.0.2 -> openssl 1.0.2)
-_SHARED_LIB_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
+# Shared libraries whose filename encodes an ABI/SONAME (NOT an upstream release version).
+# Detected for component/SBOM inventory ONLY — NEVER matched against CVEs by ABI number.
+_SHARED_LIB_ABI_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
     ("openssl", re.compile(r"lib(?:ssl|crypto)\.so\.(\d+\.\d+(?:\.\d+[a-z]?)?)$", re.IGNORECASE)),
-    ("curl", re.compile(r"libcurl\.so\.(\d+\.\d+\.\d+)$", re.IGNORECASE)),
-    ("zlib", re.compile(r"libz\.so\.(\d+\.\d+\.\d+)$", re.IGNORECASE)),
-    ("sqlite", re.compile(r"libsqlite3\.so\.(\d+\.\d+\.\d+)$", re.IGNORECASE)),
-    ("libssh", re.compile(r"libssh\.so\.(\d+\.\d+\.\d+)$", re.IGNORECASE)),
+    ("curl", re.compile(r"libcurl\.so\.(\d+(?:\.\d+)*)$", re.IGNORECASE)),
+    ("sqlite", re.compile(r"libsqlite3\.so\.(\d+(?:\.\d+)*)$", re.IGNORECASE)),
+    ("libssh", re.compile(r"libssh\.so\.(\d+(?:\.\d+)*)$", re.IGNORECASE)),
+    ("zlib", re.compile(r"libz\.so\.(\d+(?:\.\d+)?)$", re.IGNORECASE)),
 ]
+
+# Shared libraries whose full 3-part filename strictly reflects upstream release version
+# (still treated as lower-confidence and flagged needs_verification unless corroborated).
+_SHARED_LIB_RELEASE_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
+    ("zlib", re.compile(r"libz\.so\.(\d+\.\d+\.\d+)$", re.IGNORECASE)),
+]
+
+# Program filenames that prove a component is present even when no version string can be read.
+# Inventory ONLY (version=None), so they never trigger CVE matches.
+_PROGRAM_FILENAMES: dict[str, tuple[str, str]] = {
+    "busybox": ("busybox", "application"),
+    "dropbear": ("dropbear", "application"),
+    "dropbearmulti": ("dropbear", "application"),
+    "dnsmasq": ("dnsmasq", "application"),
+    "lighttpd": ("lighttpd", "application"),
+    "miniupnpd": ("miniupnpd", "application"),
+    "hostapd": ("hostapd", "application"),
+    "wpad": ("hostapd", "application"),
+    "uhttpd": ("uhttpd", "application"),
+    "nginx": ("nginx", "application"),
+    "wpa_supplicant": ("wpa_supplicant", "application"),
+    "smbd": ("samba", "application"),
+    "openssl": ("openssl", "application"),
+    "curl": ("curl", "application"),
+    "sqlite3": ("sqlite", "application"),
+    "boa": ("boa", "application"),
+    "goahead": ("goahead", "application"),
+    "pppd": ("pppd", "application"),
+}
 
 # Map distro package names to canonical CVE DB component names
 _PACKAGE_NAME_MAP: dict[str, tuple[str, str]] = {
@@ -141,9 +171,21 @@ def _normalize_version(raw: str) -> Optional[Version]:
         return None
 
 
-def _is_version_affected(detected: str, min_affected: Optional[str], max_affected: Optional[str]) -> bool:
+def _is_version_affected(
+    detected: str,
+    min_affected: Optional[str],
+    max_affected: Optional[str],
+    affected_branches: Optional[list[dict[str, str]]] = None,
+) -> bool:
     v_det = _normalize_version(detected)
     if v_det is None:
+        return False
+    if affected_branches:
+        for branch in affected_branches:
+            b_min = _normalize_version(branch["min_affected"]) if branch.get("min_affected") else None
+            b_max = _normalize_version(branch["max_affected"]) if branch.get("max_affected") else None
+            if (b_min is None or v_det >= b_min) and (b_max is None or v_det <= b_max):
+                return True
         return False
     if min_affected:
         v_min = _normalize_version(min_affected)
@@ -185,14 +227,15 @@ def _parse_deb_or_opkg_status(rootfs: Path, rel_path: str, default_arch: str) ->
                 k, v = line.split(":", 1)
                 fields[k.strip().lower()] = v.strip()
         pkg = fields.get("package", "").strip().lower()
-        raw_ver = fields.get("version", "").strip()
+        full_ver = fields.get("version", "").strip()
+        raw_ver = re.sub(r"^\d+:", "", full_ver)  # Debian epoch ("1:2.73") is not part of the upstream version
         if not pkg or not raw_ver:
             continue
 
         canonical_name, comp_type = _PACKAGE_NAME_MAP.get(pkg, (pkg, "application"))
         # Separate upstream version from vendor package release suffix
         upstream_ver = re.split(r"[-+~]", raw_ver, maxsplit=1)[0]
-        pkg_release = raw_ver if raw_ver != upstream_ver else None
+        pkg_release = full_ver if raw_ver != upstream_ver else None
         pkg_arch = fields.get("architecture") or default_arch
         license_val = fields.get("license") or None
 
@@ -217,7 +260,7 @@ def _parse_deb_or_opkg_status(rootfs: Path, rel_path: str, default_arch: str) ->
 def _parse_os_release(rootfs: Path, default_arch: str) -> list[ComponentInfo]:
     """Extract OS/firmware distribution info from /etc/os-release or /etc/openwrt_release."""
     components: list[ComponentInfo] = []
-    for rel_path in ("/etc/os-release", "/etc/openwrt_release"):
+    for rel_path in ("/etc/os-release", "/usr/lib/os-release", "/etc/openwrt_release"):
         fpath = safe_resolve_in_rootfs(rootfs, rel_path)
         if not fpath or not fpath.is_file():
             continue
@@ -273,11 +316,31 @@ def fingerprint_components(extraction: ExtractionResult) -> list[ComponentInfo]:
     for comp in _parse_os_release(rootfs, extraction.arch):
         _register(comp)
 
-    # 2. Binary strings & shared library filename fingerprinting
+    # 2. Binary strings & shared library fingerprinting
+    presence_only: dict[str, ComponentInfo] = {}
+
     for rel_path, abs_path in iter_rootfs_files(rootfs, max_size_bytes=8 * 1024 * 1024):
         fname = abs_path.name
-        # Shared library versioned filename check
-        for comp_name, lib_re in _SHARED_LIB_PATTERNS:
+        # Shared libraries encoding ABI/SONAME (e.g. libcurl.so.4.8.0, libsqlite3.so.0.8.6, libssl.so.1.1):
+        # record presence for inventory ONLY (version=None) so ABI numbers never trigger false-positive CVEs.
+        for comp_name, lib_re in _SHARED_LIB_ABI_PATTERNS:
+            m = lib_re.match(fname)
+            if m and comp_name not in presence_only:
+                abi_ver = m.group(1)
+                arch = detect_elf_arch(abs_path) or extraction.arch
+                presence_only[comp_name] = ComponentInfo(
+                    name=comp_name,
+                    version=None,
+                    component_type="library",
+                    architecture=arch,
+                    source_file=rel_path,
+                    detection_method="shared_library_abi",
+                    confidence=0.60,
+                    package_release=f"abi:{abi_ver}",
+                )
+
+        # Shared libraries whose 3-part filename reliably encodes upstream version (e.g., libz.so.1.2.12)
+        for comp_name, lib_re in _SHARED_LIB_RELEASE_PATTERNS:
             m = lib_re.match(fname)
             if m:
                 ver = m.group(1)
@@ -290,11 +353,23 @@ def fingerprint_components(extraction: ExtractionResult) -> list[ComponentInfo]:
                         architecture=arch,
                         source_file=rel_path,
                         detection_method="shared_library_filename",
-                        confidence=0.85,
+                        confidence=0.60,
                         cpe=_build_cpe(comp_name, ver),
                         purl=f"pkg:generic/{comp_name}@{ver}",
                     )
                 )
+
+        program = _PROGRAM_FILENAMES.get(fname.lower())
+        if program and program[0] not in presence_only and is_elf_file(abs_path):
+            presence_only[program[0]] = ComponentInfo(
+                name=program[0],
+                version=None,
+                component_type=program[1],
+                architecture=detect_elf_arch(abs_path) or extraction.arch,
+                source_file=rel_path,
+                detection_method="program_filename",
+                confidence=0.50,
+            )
 
         if not (rel_path.startswith(_TARGET_DIRS) or is_elf_file(abs_path)):
             continue
@@ -323,7 +398,22 @@ def fingerprint_components(extraction: ExtractionResult) -> list[ComponentInfo]:
                         )
                     )
 
-    return sorted(by_key.values(), key=lambda c: (c.name, c.version or ""))
+    # Only include presence-only entries when no actual release version was identified for that component
+    resolved_names = {c.name for c in by_key.values() if c.version is not None}
+    for comp_name, presence_comp in presence_only.items():
+        if comp_name not in resolved_names:
+            _register(presence_comp)
+
+    # Prefer higher-fidelity manifest/binary_string detections over filename-only heuristics for the same component
+    strong_methods = {"package_manifest", "binary_string", "os_release"}
+    strong_names = {c.name for c in by_key.values() if c.detection_method in strong_methods and c.version}
+    filtered = [
+        c
+        for c in by_key.values()
+        if not (c.detection_method == "shared_library_filename" and c.name in strong_names)
+    ]
+
+    return sorted(filtered, key=lambda c: (c.name, c.version or ""))
 
 
 def _check_elf_hardening_lief(abs_path: Path) -> Optional[dict[str, bool]]:
@@ -418,6 +508,8 @@ def scan_with_inventory(
 
     cve_db = load_cve_db(cve_db_path or DEFAULT_CVE_DB)
     components_db: dict[str, list[dict]] = cve_db.get("components", {})
+    if not components_db:
+        raise RuntimeError("CVE database is missing or has no components")
     findings: list[Finding] = []
     seen_cves: set[tuple[str, str]] = set()
 
@@ -429,7 +521,7 @@ def scan_with_inventory(
     )
 
     for comp in detected_components:
-        if not comp.version:
+        if not comp.version or comp.detection_method == "shared_library_abi":
             continue
         entries = components_db.get(comp.name, [])
         has_vendor_suffix = bool(
@@ -437,7 +529,12 @@ def scan_with_inventory(
         )
 
         for entry in entries:
-            if not _is_version_affected(comp.version, entry.get("min_affected"), entry.get("max_affected")):
+            if not _is_version_affected(
+                comp.version,
+                entry.get("min_affected"),
+                entry.get("max_affected"),
+                entry.get("affected_branches"),
+            ):
                 continue
             cve_id = entry["cve"]
             key = (comp.name, cve_id)
@@ -448,8 +545,12 @@ def scan_with_inventory(
             if cve_id not in comp.cves:
                 comp.cves.append(cve_id)
 
-            # Account for potential vendor backports when vendor revision or distro metadata exists
-            needs_verif = has_vendor_suffix or (comp.detection_method == "binary_string" and has_distro_release)
+            # Account for vendor backports and filename-only uncertainty
+            needs_verif = (
+                has_vendor_suffix
+                or comp.detection_method == "shared_library_filename"
+                or (comp.detection_method == "binary_string" and has_distro_release)
+            )
             classification = (
                 FindingClassification.REQUIRES_VERIFICATION.value
                 if needs_verif

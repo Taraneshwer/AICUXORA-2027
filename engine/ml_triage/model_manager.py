@@ -106,15 +106,18 @@ class ModelManager:
                 except Exception:
                     metadata = None
 
+        is_operational = bool(sklearn_ok and ver and metadata)
         return {
+            "infrastructure_implemented": True,
             "ml_runtime_available": sklearn_ok,
             "model_loaded": bool(ver and metadata),
+            "operational": is_operational,
             "active_version": ver,
             "models_dir": str(self.models_dir),
             "metadata": metadata,
             "note": (
                 "Active trained ML triage model ready."
-                if (ver and metadata)
-                else "No trained ML model installed. Static analysis operates normally; train a model on labelled firmware ELFs to enable ML triage."
+                if is_operational
+                else "ML triage infrastructure is implemented, but no trained model is installed (operational=false). Static analysis operates independently."
             ),
         }

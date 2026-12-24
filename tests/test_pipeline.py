@@ -68,7 +68,7 @@ def test_orchestrator_fault_isolation(tmp_path: Path, monkeypatch) -> None:
 
     result = db.get_scan(scan_id, include_findings=True)
     assert result is not None
-    assert result["status"] == ScanStatus.COMPLETED.value
+    assert result["status"] == ScanStatus.PARTIAL.value
     assert result["progress"]["backdoor_detector"] == "error"
     assert result["progress"]["vuln_scanner"] == "done"
     assert result["progress"]["secret_scanner"] == "done"

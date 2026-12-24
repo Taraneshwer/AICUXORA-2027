@@ -1,154 +1,249 @@
 import React, { useMemo, useState } from "react";
+import DataTable from "./ui/DataTable.jsx";
+import Select from "./ui/Select.jsx";
+import Button from "./ui/Button.jsx";
+import { Facts, SearchField } from "./ui/layout.jsx";
+import { Severity, severityLabel } from "./marks.jsx";
+import { BASIS_LABELS, SEVERITIES, SEVERITY_RANK, moduleLabel } from "../utils/labels.js";
+import { formatPercent, humanize } from "../utils/format.js";
 
-const BADGE_CLASS = {
-  critical: "bg-red-500/20 text-red-300 border-red-500/40",
-  high: "bg-orange-500/20 text-orange-300 border-orange-500/40",
-  medium: "bg-yellow-500/20 text-yellow-200 border-yellow-500/40",
-  low: "bg-blue-500/20 text-blue-300 border-blue-500/40",
-  info: "bg-slate-600/25 text-slate-300 border-slate-500/40",
-};
+/** A YARA match is only ever an indicator, whether or not the API flags it. */
+const needsCheck = (f) => f.needs_verification || f.module === "yara_scanner";
 
-export default function FindingsTable({ findings = [] }) {
-  const [severityFilter, setSeverityFilter] = useState("all");
-  const [moduleFilter, setModuleFilter] = useState("all");
-  const [query, setQuery] = useState("");
-  const [expandedIndex, setExpandedIndex] = useState(null);
+const compareText = (get) => (a, b) => (get(a.original) || "").localeCompare(get(b.original) || "");
 
-  const filtered = useMemo(() => {
+const COLUMNS = [
+  {
+    id: "severity",
+    header: "Severity",
+    accessorFn: (f) => SEVERITY_RANK[f.severity] ?? 9,
+    // Ties fall back to CVSS so the worst item is first within a severity.
+    sortingFn: (a, b) =>
+      (SEVERITY_RANK[a.original.severity] ?? 9) - (SEVERITY_RANK[b.original.severity] ?? 9) ||
+      (b.original.cvss ?? -1) - (a.original.cvss ?? -1),
+    cell: ({ row }) => <Severity value={row.original.severity} />,
+    meta: { className: "w-24" },
+  },
+  {
+    accessorKey: "title",
+    header: "Finding",
+    cell: ({ row: { original: f } }) => (
+      <div className="min-w-[11rem]">
+        <span className="font-medium">{f.title}</span>
+        {needsCheck(f) && <span className="text-ink-2"> (verify manually)</span>}
+        <div className="wrap-any font-mono text-xs text-ink-2 lg:hidden">{f.file}</div>
+      </div>
+    ),
+  },
+  {
+    accessorKey: "file",
+    header: "File",
+    cell: ({ getValue }) => <span className="wrap-any font-mono text-xs leading-5">{getValue()}</span>,
+    meta: { className: "hidden lg:table-cell w-[26%]" },
+  },
+  {
+    accessorKey: "module",
+    header: "Module",
+    sortingFn: compareText((f) => moduleLabel(f.module)),
+    cell: ({ getValue }) => <span className="whitespace-nowrap">{moduleLabel(getValue())}</span>,
+    meta: { className: "hidden md:table-cell" },
+  },
+  {
+    id: "reference",
+    header: "CVE / CWE",
+    accessorFn: (f) => f.cve || f.cwe || "",
+    cell: ({ getValue }) => <span className="whitespace-nowrap font-mono text-xs leading-5">{getValue() || "–"}</span>,
+    meta: { className: "hidden md:table-cell" },
+  },
+  {
+    accessorKey: "cvss",
+    header: "CVSS",
+    sortDescFirst: true,
+    sortUndefined: "last",
+    accessorFn: (f) => f.cvss ?? undefined,
+    cell: ({ getValue }) => (getValue() === undefined ? "–" : getValue().toFixed(1)),
+    meta: { align: "right", className: "hidden sm:table-cell" },
+  },
+  {
+    accessorKey: "confidence",
+    header: "Confidence",
+    sortDescFirst: true,
+    cell: ({ getValue }) => formatPercent(getValue()),
+    meta: { align: "right", className: "hidden sm:table-cell" },
+  },
+];
+
+function Evidence({ label, value, missing }) {
+  return (
+    <div>
+      <h4 className="font-medium">{label}</h4>
+      {value ? (
+        <pre className="mt-1 whitespace-pre-wrap wrap-any rounded border border-rule bg-sheet px-3 py-2 font-mono text-xs leading-5">
+          {value}
+        </pre>
+      ) : (
+        <p className="text-ink-2">{missing}</p>
+      )}
+    </div>
+  );
+}
+
+function FindingDetail({ finding: f }) {
+  const meta = f.metadata || {};
+  const compared = "original_evidence" in f;
+  return (
+    <div className="grid gap-x-8 gap-y-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+      <div className="space-y-4">
+        {compared ? (
+          <>
+            {f.comparison_note && <p className="text-ink-2">{f.comparison_note}</p>}
+            <Evidence label="Evidence in original" value={f.original_evidence} missing="Not found in the original." />
+            <Evidence label="Evidence in updated" value={f.updated_evidence} missing="Not found in the updated version." />
+          </>
+        ) : (
+          <Evidence label="Evidence (secrets masked)" value={f.evidence} missing="No evidence recorded." />
+        )}
+        <div>
+          <h4 className="font-medium">What to do</h4>
+          <p>{f.recommendation || "No recommendation recorded."}</p>
+        </div>
+        {f.module === "yara_scanner" && (
+          <p className="text-ink-2">
+            A YARA match is a suspicious indicator. Check the file by hand; the match alone does not confirm a backdoor.
+          </p>
+        )}
+      </div>
+      <Facts
+        className="content-start"
+        items={[
+          ["File", <span className="wrap-any font-mono text-xs">{f.file}</span>],
+          ["Basis", BASIS_LABELS[f.classification]],
+          ["Verification", needsCheck(f) ? "Needs manual verification" : "Not flagged for manual check"],
+          ["Confidence", formatPercent(f.confidence)],
+          ["CVE", f.cve && <code>{f.cve}</code>],
+          ["CWE", f.cwe && <code>{f.cwe}</code>],
+          ["CVSS", f.cvss != null ? f.cvss.toFixed(1) : null],
+          ["Component", meta.component && `${meta.component} ${meta.detected_version || ""}`],
+          ["Module", moduleLabel(f.module)],
+          ["Category", f.category && humanize(f.category)],
+          ["Rule", meta.rule_id && <code>{meta.rule_id}</code>],
+          ["Rule note", meta.explanation],
+        ]}
+      />
+    </div>
+  );
+}
+
+const options = (values, allLabel, toLabel) => [
+  { value: "all", label: allLabel },
+  ...values.map((v) => ({ value: v, label: toLabel(v) })),
+];
+
+const distinct = (rows, key) => [...new Set(rows.map((r) => r[key]).filter(Boolean))].sort();
+
+/** Findings with severity, module, category and text filters. `initialQuery` seeds the search box. */
+export default function FindingsTable({ findings, caption, empty, initialQuery = "" }) {
+  const [severities, setSeverities] = useState(() => new Set());
+  const [module, setModule] = useState("all");
+  const [category, setCategory] = useState("all");
+  const [query, setQuery] = useState(initialQuery);
+
+  // Everything except severity, so the severity buttons can show how many rows each would give.
+  const matching = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return findings.filter((item) => {
-      if (severityFilter !== "all" && item.severity !== severityFilter) return false;
-      if (moduleFilter !== "all" && item.module !== moduleFilter) return false;
-      if (
-        q &&
-        !`${item.title} ${item.file} ${item.evidence} ${item.cve || ""} ${item.type}`
-          .toLowerCase()
-          .includes(q)
-      ) {
-        return false;
-      }
-      return true;
+    return findings.filter(
+      (f) =>
+        (module === "all" || f.module === module) &&
+        (category === "all" || f.category === category) &&
+        (!q ||
+          [f.title, f.file, f.evidence, f.original_evidence, f.updated_evidence, f.cve, f.cwe, f.type, f.metadata?.rule_id]
+            .filter(Boolean)
+            .join(" ")
+            .toLowerCase()
+            .includes(q))
+    );
+  }, [findings, module, category, query]);
+
+  const rows = useMemo(
+    () => (severities.size ? matching.filter((f) => severities.has(f.severity)) : matching),
+    [matching, severities]
+  );
+
+  const filtered = severities.size > 0 || module !== "all" || category !== "all" || query !== "";
+  const reset = () => {
+    setSeverities(new Set());
+    setModule("all");
+    setCategory("all");
+    setQuery("");
+  };
+  const toggleSeverity = (s) =>
+    setSeverities((prev) => {
+      const next = new Set(prev);
+      if (!next.delete(s)) next.add(s);
+      return next;
     });
-  }, [findings, severityFilter, moduleFilter, query]);
+
+  if (findings.length === 0) return <div className="border-y border-rule py-8 text-ink-2">{empty}</div>;
 
   return (
-    <div className="rounded-xl border border-slate-800 bg-slate-900/80 p-5">
-      <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-        <h3 className="text-base font-semibold text-white">
-          Security Findings ({filtered.length} / {findings.length})
-        </h3>
-        <div className="flex flex-wrap items-center gap-2">
-          <input
-            type="text"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search CVE, file, title..."
-            className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-xs text-slate-100 placeholder-slate-500 focus:border-cyan-500 focus:outline-none"
-          />
-          <select
-            value={severityFilter}
-            onChange={(e) => setSeverityFilter(e.target.value)}
-            className="rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-xs text-slate-100"
-          >
-            <option value="all">All Severities</option>
-            <option value="critical">Critical</option>
-            <option value="high">High</option>
-            <option value="medium">Medium</option>
-            <option value="low">Low</option>
-            <option value="info">Info</option>
-          </select>
-          <select
-            value={moduleFilter}
-            onChange={(e) => setModuleFilter(e.target.value)}
-            className="rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-xs text-slate-100"
-          >
-            <option value="all">All Modules</option>
-            <option value="vuln_scanner">Vuln Scanner (M2)</option>
-            <option value="backdoor_detector">Backdoor Detector (M3)</option>
-            <option value="secret_scanner">Secret Scanner (M4)</option>
-            <option value="extractor">Extractor (M1)</option>
-          </select>
+    <div>
+      <div className="mb-2 flex flex-wrap items-center gap-2">
+        <div role="group" aria-label="Filter by severity" className="flex flex-wrap">
+          {SEVERITIES.map((s) => {
+            const count = matching.filter((f) => f.severity === s).length;
+            const on = severities.has(s);
+            return (
+              <button
+                key={s}
+                type="button"
+                aria-pressed={on}
+                onClick={() => toggleSeverity(s)}
+                className={`relative -ml-px h-8 border px-1.5 text-sm sm:px-2.5 first:ml-0 first:rounded-l last:rounded-r focus-visible:z-10 ${
+                  on ? "z-[1] border-ink bg-ink text-sheet" : "border-edge bg-sheet hover:bg-well"
+                }`}
+              >
+                {severityLabel(s)} <span className="tabular-nums">{count}</span>
+              </button>
+            );
+          })}
         </div>
+        <Select
+          label="Module"
+          value={module}
+          onChange={setModule}
+          options={options(distinct(findings, "module"), "All modules", moduleLabel)}
+        />
+        <Select
+          label="Category"
+          value={category}
+          onChange={setCategory}
+          options={options(distinct(findings, "category"), "All categories", humanize)}
+        />
+        <SearchField
+          label="Search title, file, CVE, evidence"
+          value={query}
+          onChange={setQuery}
+          className="min-w-[12rem] flex-1"
+        />
+        {filtered && (
+          <Button variant="quiet" onClick={reset}>
+            Clear filters
+          </Button>
+        )}
       </div>
-
-      <div className="overflow-x-auto">
-        <table className="w-full text-left text-sm">
-          <thead>
-            <tr className="border-b border-slate-800 text-xs uppercase text-slate-400">
-              <th className="py-2.5 pr-3">Severity</th>
-              <th className="py-2.5 pr-3">Finding</th>
-              <th className="py-2.5 pr-3">Module</th>
-              <th className="py-2.5 pr-3">File</th>
-              <th className="py-2.5">CVE / CVSS</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-800/80">
-            {filtered.map((item, idx) => {
-              const isOpen = expandedIndex === idx;
-              return (
-                <React.Fragment key={`${item.module}-${item.file}-${item.title}-${idx}`}>
-                  <tr
-                    onClick={() => setExpandedIndex(isOpen ? null : idx)}
-                    className="cursor-pointer hover:bg-slate-800/50 transition"
-                  >
-                    <td className="py-3 pr-3 align-top">
-                      <span
-                        className={`inline-block rounded border px-2 py-0.5 text-[11px] font-bold uppercase ${
-                          BADGE_CLASS[item.severity] || BADGE_CLASS.info
-                        }`}
-                      >
-                        {item.severity}
-                      </span>
-                    </td>
-                    <td className="py-3 pr-3 align-top font-medium text-slate-100">{item.title}</td>
-                    <td className="py-3 pr-3 align-top text-xs text-slate-400">
-                      <code>{item.module}</code>
-                    </td>
-                    <td className="py-3 pr-3 align-top text-xs text-cyan-300">
-                      <code>{item.file}</code>
-                    </td>
-                    <td className="py-3 align-top text-xs text-slate-300">
-                      {item.cve ? (
-                        <span className="font-semibold text-amber-300">
-                          {item.cve}
-                          {item.cvss != null ? ` (${item.cvss})` : ""}
-                        </span>
-                      ) : item.cvss != null ? (
-                        `CVSS ${item.cvss}`
-                      ) : (
-                        "—"
-                      )}
-                    </td>
-                  </tr>
-                  {isOpen && (
-                    <tr className="bg-slate-950/70">
-                      <td colSpan={5} className="p-4 text-xs space-y-2">
-                        <div>
-                          <span className="font-semibold text-slate-400">Evidence: </span>
-                          <code className="rounded bg-slate-900 px-2 py-1 text-slate-200 break-all">
-                            {item.evidence}
-                          </code>
-                        </div>
-                        <div>
-                          <span className="font-semibold text-emerald-400">Recommendation: </span>
-                          <span className="text-slate-200">{item.recommendation}</span>
-                        </div>
-                      </td>
-                    </tr>
-                  )}
-                </React.Fragment>
-              );
-            })}
-            {filtered.length === 0 && (
-              <tr>
-                <td colSpan={5} className="py-8 text-center text-slate-500">
-                  No findings match the current filters.
-                </td>
-              </tr>
-            )}
-          </tbody>
-        </table>
-      </div>
+      <p role="status" className="mb-1 text-sm text-ink-2">
+        {filtered ? `Showing ${rows.length} of ${findings.length} findings` : `${findings.length} findings`}
+      </p>
+      <DataTable
+        caption={caption}
+        columns={COLUMNS}
+        data={rows}
+        getRowId={(f, i) => String(f.id ?? f.identity ?? i)}
+        initialSorting={[{ id: "severity", desc: false }]}
+        rowLabel={(f) => f.title}
+        renderDetail={(f) => <FindingDetail finding={f} />}
+        empty="No findings match these filters."
+      />
     </div>
   );
 }

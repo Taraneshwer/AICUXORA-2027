@@ -141,12 +141,27 @@ class ScanDatabase(BaseScanRepository):
                     results_json TEXT NOT NULL
                 );
 
+                CREATE TABLE IF NOT EXISTS comparisons (
+                    id TEXT PRIMARY KEY,
+                    original_scan_id TEXT NOT NULL,
+                    updated_scan_id TEXT NOT NULL,
+                    created_at TEXT NOT NULL,
+                    comparable INTEGER NOT NULL DEFAULT 1,
+                    risk_delta INTEGER,
+                    risk_trend TEXT,
+                    summary_json TEXT NOT NULL,
+                    result_json TEXT NOT NULL,
+                    FOREIGN KEY (original_scan_id) REFERENCES scans(id) ON DELETE CASCADE,
+                    FOREIGN KEY (updated_scan_id) REFERENCES scans(id) ON DELETE CASCADE
+                );
+
                 CREATE INDEX IF NOT EXISTS idx_scans_sha256 ON scans(sha256);
                 CREATE INDEX IF NOT EXISTS idx_scans_created_at ON scans(created_at);
                 CREATE INDEX IF NOT EXISTS idx_findings_scan_id ON findings(scan_id);
                 CREATE INDEX IF NOT EXISTS idx_findings_severity ON findings(severity);
                 CREATE INDEX IF NOT EXISTS idx_findings_module ON findings(module);
                 CREATE INDEX IF NOT EXISTS idx_modexec_scan_id ON module_executions(scan_id);
+                CREATE INDEX IF NOT EXISTS idx_comparisons_created_at ON comparisons(created_at);
                 """
             )
             self._migrate_existing_columns(conn)
@@ -249,6 +264,7 @@ class ScanDatabase(BaseScanRepository):
         if fields.get("status") in (
             ScanStatus.COMPLETED.value,
             ScanStatus.PARTIAL.value,
+            ScanStatus.INCONCLUSIVE.value,
             ScanStatus.FAILED.value,
             ScanStatus.CANCELLED.value,
         ):
@@ -370,7 +386,14 @@ class ScanDatabase(BaseScanRepository):
         data = dict(row)
         data["progress"] = json.loads(data.pop("progress_json") or "{}")
         summary_raw = data.pop("summary_json")
-        data["risk_summary"] = json.loads(summary_raw) if summary_raw else None
+        risk_summary = json.loads(summary_raw) if summary_raw else None
+        if isinstance(risk_summary, dict) and "assessment_status" not in risk_summary:
+            # Backward-compatible migration for previously persisted scans
+            st = data.get("status", "completed")
+            risk_summary["assessment_status"] = (
+                "failed" if st == "failed" else "inconclusive" if st == "inconclusive" else "partial" if st == "partial" else "complete"
+            )
+        data["risk_summary"] = risk_summary
         data["is_encrypted_or_packed"] = bool(data["is_encrypted_or_packed"])
 
         meta_raw = data.pop("metadata_json", None)
@@ -465,6 +488,17 @@ class ScanDatabase(BaseScanRepository):
             mod_rows = conn.execute("SELECT module, COUNT(*) AS cnt FROM findings GROUP BY module").fetchall()
             avg_score = conn.execute("SELECT AVG(risk_score) FROM scans WHERE risk_score IS NOT NULL").fetchone()[0]
             total_findings = conn.execute("SELECT COUNT(*) FROM findings").fetchone()[0]
+            comp_rows = conn.execute("SELECT components_json FROM scans WHERE components_json IS NOT NULL").fetchall()
+            total_comparisons = conn.execute("SELECT COUNT(*) FROM comparisons").fetchone()[0]
+
+        total_components = 0
+        for row in comp_rows:
+            try:
+                parsed = json.loads(row["components_json"])
+                if isinstance(parsed, list):
+                    total_components += len(parsed)
+            except Exception:
+                continue
 
         return {
             "total_scans": total_scans,
@@ -473,7 +507,85 @@ class ScanDatabase(BaseScanRepository):
             "findings_by_severity": {r["severity"]: r["cnt"] for r in sev_rows},
             "findings_by_module": {r["module"]: r["cnt"] for r in mod_rows},
             "average_risk_score": round(float(avg_score), 2) if avg_score is not None else None,
+            "total_components": total_components,
+            "total_comparisons": total_comparisons,
         }
+
+    def save_comparison(self, comparison_id: str, result: dict[str, Any]) -> dict[str, Any]:
+        now = _utc_now_iso()
+        summary = {
+            "original_filename": (result.get("original_scan") or {}).get("filename"),
+            "updated_filename": (result.get("updated_scan") or {}).get("filename"),
+            "original_score": (result.get("original_scan") or {}).get("risk_score"),
+            "updated_score": (result.get("updated_scan") or {}).get("risk_score"),
+            "risk_delta": result.get("risk_delta"),
+            "risk_trend": result.get("risk_trend"),
+            "comparable": bool(result.get("comparable", False)),
+            "counts": result.get("counts") or {},
+        }
+        payload = {"id": comparison_id, "created_at": now, **result}
+        with self._connect() as conn:
+            conn.execute(
+                """
+                INSERT INTO comparisons
+                    (id, original_scan_id, updated_scan_id, created_at, comparable,
+                     risk_delta, risk_trend, summary_json, result_json)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    comparison_id,
+                    result["original_scan_id"],
+                    result["updated_scan_id"],
+                    now,
+                    int(bool(result.get("comparable", False))),
+                    result.get("risk_delta"),
+                    result.get("risk_trend"),
+                    json.dumps(summary),
+                    json.dumps(payload),
+                ),
+            )
+        return payload
+
+    def get_comparison(self, comparison_id: str) -> Optional[dict[str, Any]]:
+        with self._connect() as conn:
+            row = conn.execute("SELECT result_json FROM comparisons WHERE id = ?", (comparison_id,)).fetchone()
+        if not row:
+            return None
+        return json.loads(row["result_json"])
+
+    def list_comparisons(self, limit: int = 50) -> list[dict[str, Any]]:
+        with self._connect() as conn:
+            rows = conn.execute(
+                """
+                SELECT id, original_scan_id, updated_scan_id, created_at, comparable,
+                       risk_delta, risk_trend, summary_json
+                FROM comparisons
+                ORDER BY created_at DESC
+                LIMIT ?
+                """,
+                (limit,),
+            ).fetchall()
+        out = []
+        for r in rows:
+            summary = json.loads(r["summary_json"])
+            out.append(
+                {
+                    "id": r["id"],
+                    "original_scan_id": r["original_scan_id"],
+                    "updated_scan_id": r["updated_scan_id"],
+                    "created_at": r["created_at"],
+                    "comparable": bool(r["comparable"]),
+                    "risk_delta": r["risk_delta"],
+                    "risk_trend": r["risk_trend"],
+                    **summary,
+                }
+            )
+        return out
+
+    def delete_comparison(self, comparison_id: str) -> bool:
+        with self._connect() as conn:
+            cur = conn.execute("DELETE FROM comparisons WHERE id = ?", (comparison_id,))
+            return cur.rowcount > 0
 
     def save_validation_run(
         self,

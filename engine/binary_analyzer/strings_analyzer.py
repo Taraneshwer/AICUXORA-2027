@@ -11,7 +11,7 @@ from engine.models import Finding, FindingClassification, ModuleName, Severity
 from engine.utils import extract_strings
 
 _FORMAT_CMD_RE = re.compile(
-    r"(?:/bin/(?:ba|a|da)?sh\s+-c|telnetd|iptables|wget|curl|tftp|chmod)\s+[^\n]{0,80}%[sd]"
+    r"^(?:/bin/(?:ba|a|da)?sh\s+-c|(?:/(?:usr/)?s?bin/)?(?:telnetd|iptables|wget|curl|tftp|chmod))\s+[^\n]{0,80}%s"
 )
 _URL_RE = re.compile(r"https?://[A-Za-z0-9._:-]+(?:/[A-Za-z0-9._~:/?#\[\]@!$&'()*+,;=-]*)?")
 _COMPILER_STR_RE = re.compile(r"(GCC:\s*\([^)]+\)\s*[\d.]+|clang version [\d.]+)")

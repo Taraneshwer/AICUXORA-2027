@@ -18,6 +18,7 @@ def evaluate_hardening(analysis: ELFAnalysis) -> dict[str, Any]:
 
     # PIE: ET_DYN with DF_1_PIE or interpreter (shared libraries without interp are DSOs, not PIE executables)
     is_shared_lib = analysis.file.endswith(".so") or ".so." in analysis.file
+    is_kernel_module = analysis.file.endswith(".ko") or analysis.elf_type == "ET_REL"
     has_pie = analysis.elf_type == "ET_DYN" and (analysis.has_pie_flag or analysis.interpreter is not None or is_shared_lib)
 
     # Stack canary
@@ -49,6 +50,7 @@ def evaluate_hardening(analysis: ELFAnalysis) -> dict[str, Any]:
         "canary": has_canary,
         "relro": relro_mode,
         "is_shared_lib": is_shared_lib,
+        "is_kernel_module": is_kernel_module,
         "rpath": analysis.rpath,
         "runpath": analysis.runpath,
         "insecure_rpaths": insecure_rpaths,
@@ -67,8 +69,8 @@ def analyze_hardening(analysis: ELFAnalysis) -> tuple[dict[str, Any], list[Findi
     if analysis.parser_backend == "raw_fallback":
         return posture, findings
 
-    # 1. Missing binary hardening (only report executables, not every .so to keep signal high)
-    if not posture["is_shared_lib"]:
+    # 1. Missing binary hardening (only report userland executables — skip .so DSOs and .ko ET_REL kernel modules)
+    if not posture["is_shared_lib"] and not posture["is_kernel_module"]:
         missing: list[str] = []
         if not posture["nx"]:
             missing.append("NX")

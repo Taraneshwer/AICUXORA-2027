@@ -1,0 +1,232 @@
+{
+  "id": "68b1d62e8c72",
+  "manifest_path": "/app/data/validation_manifest.json",
+  "summary": {
+    "true_positives": 10,
+    "false_positives": 0,
+    "true_negatives": 3,
+    "false_negatives": 0,
+    "precision": 1.0,
+    "recall": 1.0,
+    "f1_score": 1.0,
+    "samples_total": 4,
+    "samples_executed": 4,
+    "samples_skipped": 0,
+    "synthetic_samples_executed": 1,
+    "real_firmware_samples_executed": 3,
+    "synthetic_metrics": {
+      "true_positives": 8,
+      "false_positives": 0,
+      "true_negatives": 1,
+      "false_negatives": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1_score": 1.0,
+      "samples_executed": 1,
+      "extraction_status_accuracy": 1.0,
+      "extraction_success_rate": 1.0,
+      "avg_scan_duration_s": 0.279
+    },
+    "real_firmware_metrics": {
+      "true_positives": 2,
+      "false_positives": 0,
+      "true_negatives": 2,
+      "false_negatives": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1_score": 1.0,
+      "samples_executed": 3,
+      "extraction_status_accuracy": 1.0,
+      "extraction_success_rate": 1.0,
+      "avg_scan_duration_s": 14.631
+    },
+    "disclaimer": "Executed 3 real-world firmware sample(s) and 1 synthetic fixture(s).",
+    "extraction_status_accuracy": 1.0,
+    "extraction_success_rate": 1.0,
+    "avg_scan_duration_s": 11.043,
+    "per_module_stats": {
+      "vuln_scanner": {
+        "total_findings": 31,
+        "samples_with_hits": 3
+      },
+      "backdoor_detector": {
+        "total_findings": 17,
+        "samples_with_hits": 4
+      },
+      "yara_scanner": {
+        "total_findings": 11,
+        "samples_with_hits": 3
+      },
+      "secret_scanner": {
+        "total_findings": 5,
+        "samples_with_hits": 1
+      },
+      "extractor": {
+        "total_findings": 3,
+        "samples_with_hits": 3
+      },
+      "binary_analyzer": {
+        "total_findings": 290,
+        "samples_with_hits": 3
+      }
+    }
+  },
+  "results": [
+    {
+      "sample_id": "mock_rootfs_seeded",
+      "name": "Synthetic Seeded Vulnerable RootFS (IoTGoat-style)",
+      "sample_origin": "synthetic",
+      "categories": [
+        "vulnerable",
+        "custom_seeded"
+      ],
+      "skipped": false,
+      "duration_s": 0.279,
+      "expected_extraction_status": "extracted",
+      "actual_extraction_status": "extracted",
+      "extraction_status_matched": true,
+      "expected_arch": null,
+      "actual_arch": "unknown",
+      "arch_matched": true,
+      "total_findings": 35,
+      "module_finding_counts": {
+        "vuln_scanner": 15,
+        "backdoor_detector": 11,
+        "yara_scanner": 4,
+        "secret_scanner": 5
+      },
+      "matched_expected": [
+        "BusyBox CVE-2021-42380",
+        "OpenSSL CVE-2018-0732",
+        "dnsmasq CVE-2020-25684",
+        "UID 0 Backdoor Account",
+        "Empty Shadow Password",
+        "Telnet Enabled",
+        "Embedded PEM Private Key",
+        "Hardcoded AWS Access Key"
+      ],
+      "missed_expected": [],
+      "triggered_forbidden": [],
+      "metrics": {
+        "true_positives": 8,
+        "false_positives": 0,
+        "true_negatives": 1,
+        "false_negatives": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1_score": 1.0
+      }
+    },
+    {
+      "sample_id": "iotgoat_x86_sample",
+      "name": "OWASP IoTGoat (x86)",
+      "sample_origin": "real_firmware",
+      "categories": [
+        "vulnerable"
+      ],
+      "skipped": false,
+      "duration_s": 13.252,
+      "expected_extraction_status": "extracted",
+      "actual_extraction_status": "extracted",
+      "extraction_status_matched": true,
+      "expected_arch": "x86",
+      "actual_arch": "x86",
+      "arch_matched": true,
+      "total_findings": 100,
+      "module_finding_counts": {
+        "extractor": 1,
+        "vuln_scanner": 13,
+        "binary_analyzer": 78,
+        "yara_scanner": 5,
+        "backdoor_detector": 3
+      },
+      "matched_expected": [
+        "Hardcoded or Weak Root Credential"
+      ],
+      "missed_expected": [],
+      "triggered_forbidden": [],
+      "metrics": {
+        "true_positives": 1,
+        "false_positives": 0,
+        "true_negatives": 0,
+        "false_negatives": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1_score": 1.0
+      }
+    },
+    {
+      "sample_id": "dvrf_mips_sample",
+      "name": "DVRF (Damn Vulnerable Router Firmware - MIPS)",
+      "sample_origin": "real_firmware",
+      "categories": [
+        "vulnerable",
+        "mips"
+      ],
+      "skipped": false,
+      "duration_s": 18.576,
+      "expected_extraction_status": "extracted",
+      "actual_extraction_status": "extracted",
+      "extraction_status_matched": true,
+      "expected_arch": "MIPSEL",
+      "actual_arch": "MIPSEL",
+      "arch_matched": true,
+      "total_findings": 172,
+      "module_finding_counts": {
+        "extractor": 1,
+        "vuln_scanner": 3,
+        "binary_analyzer": 165,
+        "yara_scanner": 2,
+        "backdoor_detector": 1
+      },
+      "matched_expected": [
+        "BusyBox CVE Match"
+      ],
+      "missed_expected": [],
+      "triggered_forbidden": [],
+      "metrics": {
+        "true_positives": 1,
+        "false_positives": 0,
+        "true_negatives": 0,
+        "false_negatives": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1_score": 1.0
+      }
+    },
+    {
+      "sample_id": "openwrt_control_sample",
+      "name": "Stock OpenWrt Control Image",
+      "sample_origin": "real_firmware",
+      "categories": [
+        "clean"
+      ],
+      "skipped": false,
+      "duration_s": 12.066,
+      "expected_extraction_status": "extracted",
+      "actual_extraction_status": "extracted",
+      "extraction_status_matched": true,
+      "expected_arch": null,
+      "actual_arch": "x86_64",
+      "arch_matched": true,
+      "total_findings": 50,
+      "module_finding_counts": {
+        "extractor": 1,
+        "binary_analyzer": 47,
+        "backdoor_detector": 2
+      },
+      "matched_expected": [],
+      "missed_expected": [],
+      "triggered_forbidden": [],
+      "metrics": {
+        "true_positives": 0,
+        "false_positives": 0,
+        "true_negatives": 2,
+        "false_negatives": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1_score": 1.0
+      }
+    }
+  ]
+}

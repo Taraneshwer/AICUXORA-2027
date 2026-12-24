@@ -100,11 +100,71 @@ def test_malformed_archives_and_encrypted_firmware_fail_cleanly(tmp_path: Path) 
     assert scan is not None
     assert scan["status"] == ScanStatus.FAILED.value
     assert scan["extraction_status"] == ExtractionStatus.FAILED.value
+    assert scan["risk_score"] is None
+    assert scan["risk_rating"] == "Failed"
     assert scan["error_message"]
 
 
-def test_partial_extraction_without_rootfs_marked_partial(tmp_path: Path) -> None:
-    # Valid zip containing loose files but NO /etc + /bin rootfs structure
+def test_dlink_shrs_encrypted_and_trx_embedded_carving(tmp_path: Path) -> None:
+    """Regression: D-Link SHRS fails honestly (never 0/Low); Broadcom TRX carves embedded rootfs safely."""
+    import struct
+    from api.report_gen import render_html_report
+    from tests.test_unit_modules import _build_cpio_newc, _make_minimal_elf
+
+    # 1. D-Link SHRS encrypted image -> FAILED, score=None, rating="Failed", HTML never shows "0/100 Low Risk"
+    shrs = tmp_path / "DIR868L_encrypted.bin"
+    shrs.write_bytes(b"SHRS" + os.urandom(65536))
+    db = ScanDatabase(tmp_path / "shrs.db")
+    db.create_scan("shrs01", shrs.name, "a" * 64, shrs.stat().st_size)
+    orchestrator.run_scan_pipeline("shrs01", shrs, db, extract_base_dir=tmp_path / "shrs_ext")
+    scan = db.get_scan("shrs01", include_findings=True)
+    assert scan is not None
+    assert scan["status"] == ScanStatus.FAILED.value
+    assert scan["firmware_format"] == "dlink_shrs_encrypted"
+    assert scan["risk_score"] is None
+    assert scan["risk_rating"] == "Failed"
+    html = render_html_report(scan)
+    assert "Risk Assessment Unavailable" in html
+    assert "Low Risk" not in html
+
+    # 2. Broadcom TRX header wrapping an embedded CPIO rootfs at offset 64 -> carved & extracted!
+    cpio_payload = _build_cpio_newc(
+        [
+            ("etc", b"", 0o040755),
+            ("bin", b"", 0o040755),
+            ("etc/passwd", b"root:x:0:0:root:/root:/bin/sh\n", 0o100644),
+            ("bin/busybox", _make_minimal_elf(8, elf_class=1, little_endian=True), 0o100755),
+        ]
+    )
+    trx_header = b"HDR0" + struct.pack("<IIIIII", 64 + len(cpio_payload), 0, 0, 64, 0, 0) + b"\x00" * 36
+    trx_img = tmp_path / "dvrf_style.bin"
+    trx_img.write_bytes(trx_header + cpio_payload)
+    res_trx = extractor.extract(str(trx_img), str(tmp_path / "trx_out"))
+    assert res_trx.firmware_format == "broadcom_trx"
+    assert res_trx.status == ExtractionStatus.EXTRACTED.value
+    assert res_trx.has_usable_rootfs is True
+    assert res_trx.arch == "MIPSEL"
+    assert "/etc/passwd" in res_trx.file_list
+
+    # 3. MBR disk image containing an embedded CPIO partition at LBA 1 (offset 512)
+    mbr = bytearray(512)
+    # Partition 1: boot=0x80, type=0x83 (Linux), lba_start=1, sectors=ceil(len/512)
+    sectors = (len(cpio_payload) + 511) // 512
+    mbr[446:462] = struct.pack("<BBBBBBBBII", 0x80, 0, 0, 0, 0x83, 0, 0, 0, 1, sectors)
+    mbr[510:512] = b"\x55\xaa"
+    mbr_img = tmp_path / "iotgoat_style.img"
+    mbr_img.write_bytes(bytes(mbr) + cpio_payload)
+    res_mbr = extractor.extract(str(mbr_img), str(tmp_path / "mbr_out"))
+    assert res_mbr.firmware_format == "mbr_disk_image"
+    assert res_mbr.status == ExtractionStatus.EXTRACTED.value
+    assert res_mbr.has_usable_rootfs is True
+    assert "/bin/busybox" in res_mbr.file_list
+
+
+def test_partial_extraction_without_rootfs_marked_inconclusive_or_partial(tmp_path: Path) -> None:
+    from api.report_gen import render_html_report
+
+    # Case 1: Loose benign files without rootfs -> INCONCLUSIVE (never 0 / Low Risk!)
     partial_zip = tmp_path / "loose_files.zip"
     with zipfile.ZipFile(partial_zip, "w") as zf:
         zf.writestr("notes/readme.txt", "just a text blob without rootfs")
@@ -115,7 +175,27 @@ def test_partial_extraction_without_rootfs_marked_partial(tmp_path: Path) -> Non
     scan = db.get_scan("part001", include_findings=True)
     assert scan is not None
     assert scan["extraction_status"] == ExtractionStatus.PARTIAL.value
-    assert scan["status"] == ScanStatus.PARTIAL.value
+    assert scan["status"] == ScanStatus.INCONCLUSIVE.value
+    assert scan["risk_score"] is None
+    assert scan["risk_rating"] == "Inconclusive"
+    assert scan["risk_summary"]["assessment_status"] == "inconclusive"
+    html = render_html_report(scan)
+    assert "Inconclusive" in html
+    assert "Low Risk" not in html
+
+    # Case 2: Partial extraction without rootfs that DOES uncover a real finding -> PARTIAL (lower-bound score)
+    partial_finding_zip = tmp_path / "loose_with_key.zip"
+    with zipfile.ZipFile(partial_finding_zip, "w") as zf:
+        zf.writestr("config/app.conf", "aws_access_key_id=AKIAIOSFODNN7EXAMPLE\n")
+
+    db.create_scan("part002", "loose_with_key.zip", "d" * 64, partial_finding_zip.stat().st_size)
+    orchestrator.run_scan_pipeline("part002", partial_finding_zip, db, extract_base_dir=tmp_path / "part_ext2")
+    scan2 = db.get_scan("part002", include_findings=True)
+    assert scan2 is not None
+    assert scan2["extraction_status"] == ExtractionStatus.PARTIAL.value
+    assert scan2["status"] == ScanStatus.PARTIAL.value
+    assert scan2["risk_score"] is not None and scan2["risk_score"] > 0
+    assert scan2["risk_summary"]["assessment_status"] == "partial"
 
 
 def test_extraction_timeout_enforced(tmp_path: Path) -> None:

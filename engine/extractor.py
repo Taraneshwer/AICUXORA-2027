@@ -46,7 +46,9 @@ from engine.utils import (
 )
 
 HIGH_ENTROPY_THRESHOLD = 7.5
-MAX_SCAN_SIGNATURES_BYTES = 16 * 1024 * 1024
+MAX_SCAN_SIGNATURES_BYTES = 32 * 1024 * 1024
+MAX_EMBEDDED_CARVES = 4
+_RAW_BLOB_EXTENSIONS = {".squashfs", ".sqsh", ".jffs2", ".ubi", ".ubifs", ".cramfs", ".lzma", ".xz", ".gz", ".bz2", ".bin", ".img", ".trx"}
 
 
 @dataclass
@@ -54,7 +56,7 @@ class ExtractionLimits:
     """Hard security & resource caps enforced during firmware extraction."""
 
     max_extracted_bytes: int = 1024 * 1024 * 1024  # 1 GiB
-    max_file_size_bytes: int = 256 * 1024 * 1024  # 256 MiB
+    max_file_size_bytes: int = 512 * 1024 * 1024  # 512 MiB (accommodates sparse x86/ARM .img images like IoTGoat)
     max_file_count: int = 50000
     max_recursion_depth: int = 4
     min_free_disk_bytes: int = 100 * 1024 * 1024  # 100 MiB
@@ -68,6 +70,7 @@ class _ExtractionBudget:
     extracted_bytes: int = 0
     extracted_files: int = 0
     limit_hit: Optional[str] = None
+    incomplete: Optional[str] = None  # content is known to be missing, for a reason other than a limit
     warnings: list[str] = None  # type: ignore[assignment]
     file_permissions: dict[str, int] = None  # type: ignore[assignment]
     start_time: float = 0.0
@@ -107,6 +110,11 @@ class _ExtractionBudget:
 
 # Known embedded firmware signatures: (name, magic_bytes, category)
 _SIGNATURES: list[tuple[str, bytes, str]] = [
+    # Vendor firmware container headers
+    ("Broadcom TRX Header", b"HDR0", "vendor_container"),
+    ("D-Link SHRS Encrypted Header", b"SHRS", "encrypted_container"),
+    ("SEAMA Firmware Header", b"\x5e\xa3\xa4\x17", "vendor_container"),
+    ("Netgear CHK Header", b"\x2a\x23\x24\x5e", "vendor_container"),
     ("SquashFS (LE)", b"hsqs", "filesystem"),
     ("SquashFS (BE)", b"sqsh", "filesystem"),
     ("SquashFS (LZMA/Non-std)", b"shsq", "filesystem"),
@@ -153,6 +161,14 @@ def identify_firmware_format(firmware_path: Path) -> str:
         return "raw_binary"
 
     # Check exact header signatures first
+    if head[:4] == b"SHRS":
+        return "dlink_shrs_encrypted"
+    if head[:4] == b"HDR0":
+        return "broadcom_trx"
+    if head[:4] == b"\x5e\xa3\xa4\x17":
+        return "seama"
+    if head[:4] == b"\x2a\x23\x24\x5e":
+        return "netgear_chk"
     if head[:4] in (b"hsqs", b"sqsh", b"shsq", b"qshs"):
         return "squashfs"
     if head[:4] == b"UBI#" or head[:4] == b"\x31\x18\x10\x06":
@@ -181,6 +197,8 @@ def identify_firmware_format(firmware_path: Path) -> str:
         return "fit_fdt"
     if head[:4] == b"\x7fELF":
         return "elf"
+    if _has_valid_mbr_partitions(head):
+        return "mbr_disk_image"
 
     suffix = firmware_path.suffix.lower()
     if suffix in (".tar", ".tgz", ".tbz2", ".txz"):
@@ -311,8 +329,10 @@ def _safe_extract_tar(archive_path: Path, out_dir: Path, budget: _ExtractionBudg
             for member in tf.getmembers():
                 if budget.check_timeout() or budget.limit_hit:
                     break
-                name = member.name.lstrip("./")
-                if not name:
+                name = member.name
+                while name.startswith("./"):
+                    name = name[2:]
+                if not name or name == ".":
                     continue
                 if not _is_safe_member_name(name):
                     budget.warnings.append(f"Blocked unsafe tar path: {member.name!r}")
@@ -375,7 +395,7 @@ def _safe_extract_tar(archive_path: Path, out_dir: Path, budget: _ExtractionBudg
                 rel_key = "/" + name.replace("\\", "/").lstrip("/")
                 budget.file_permissions[rel_key] = member.mode & 0o7777
         return True
-    except (tarfile.TarError, OSError, EOFError, lzma.LZMAError, zlib_or_bz2_errors()):
+    except (tarfile.TarError, OSError, EOFError, lzma.LZMAError, *zlib_or_bz2_errors()):
         return False
 
 
@@ -403,6 +423,11 @@ def _safe_extract_zip(archive_path: Path, out_dir: Path, budget: _ExtractionBudg
 
                 if not _is_safe_member_name(name):
                     budget.warnings.append(f"Blocked unsafe zip path: {name!r}")
+                    continue
+
+                if info.flag_bits & 0x1:
+                    budget.incomplete = "ZIP archive contains password-protected entries that could not be read"
+                    budget.warnings.append(f"Skipped password-protected zip entry: {name!r}")
                     continue
 
                 # Detect Unix symlink stored in zip external_attr
@@ -500,8 +525,10 @@ def _safe_extract_cpio(archive_path: Path, out_dir: Path, budget: _ExtractionBud
 
         if raw_name == "TRAILER!!!":
             break
-        clean_name = raw_name.lstrip("./")
-        if not clean_name:
+        clean_name = raw_name
+        while clean_name.startswith("./"):
+            clean_name = clean_name[2:]
+        if not clean_name or clean_name == ".":
             continue
         if not _is_safe_member_name(clean_name):
             budget.warnings.append(f"Blocked unsafe cpio path: {raw_name!r}")
@@ -536,6 +563,55 @@ def _safe_extract_cpio(archive_path: Path, out_dir: Path, budget: _ExtractionBud
     return extracted_any
 
 
+def _safe_decompress_gzip_stream(
+    src_path: Path,
+    dst_path: Path,
+    budget: _ExtractionBudget,
+) -> bool:
+    """Safely decompress a gzip stream, ignoring trailing vendor metadata (e.g., OpenWrt fwtool trailer)."""
+    import zlib
+
+    written = 0
+    decomp = zlib.decompressobj(16 + zlib.MAX_WBITS)
+    try:
+        with open(src_path, "rb") as src, open(dst_path, "wb") as dst:
+            while True:
+                if budget.check_timeout():
+                    break
+                raw_chunk = src.read(65536)
+                if not raw_chunk:
+                    break
+                out = decomp.decompress(raw_chunk, budget.limits.max_file_size_bytes - written + 1)
+                if out:
+                    written += len(out)
+                    if written > budget.limits.max_file_size_bytes or (
+                        budget.extracted_bytes + written > budget.limits.max_extracted_bytes
+                    ):
+                        budget.limit_hit = "Decompression bomb or max size limit exceeded"
+                        break
+                    dst.write(out)
+                if decomp.eof:
+                    # Stop cleanly at gzip EOF (ignores trailing OpenWrt/vendor signature metadata)
+                    break
+            if not budget.limit_hit:
+                tail = decomp.flush()
+                if tail:
+                    written += len(tail)
+                    if written > budget.limits.max_file_size_bytes or (
+                        budget.extracted_bytes + written > budget.limits.max_extracted_bytes
+                    ):
+                        budget.limit_hit = "Decompression bomb or max size limit exceeded"
+                    else:
+                        dst.write(tail)
+        if budget.limit_hit:
+            dst_path.unlink(missing_ok=True)
+            return False
+        return written > 0
+    except Exception:
+        dst_path.unlink(missing_ok=True)
+        return False
+
+
 def _safe_decompress_stream(
     src_path: Path,
     dst_path: Path,
@@ -543,6 +619,8 @@ def _safe_decompress_stream(
     budget: _ExtractionBudget,
 ) -> bool:
     """Safely decompress gzip/bzip2/xz stream with strict output size limits."""
+    if opener is gzip.open:
+        return _safe_decompress_gzip_stream(src_path, dst_path, budget)
     written = 0
     try:
         with opener(src_path, "rb") as src, open(dst_path, "wb") as dst:
@@ -568,30 +646,125 @@ def _safe_decompress_stream(
         return False
 
 
+def _has_valid_mbr_partitions(head: bytes) -> bool:
+    """Return True if the first 512 bytes contain a valid MBR signature and at least one partition entry."""
+    if len(head) < 512 or head[510:512] != b"\x55\xaa":
+        return False
+    for idx in range(4):
+        entry = head[446 + idx * 16 : 462 + idx * 16]
+        boot_flag, part_type = entry[0], entry[4]
+        lba_start, sectors = struct.unpack("<II", entry[8:16])
+        if boot_flag in (0x00, 0x80) and part_type != 0x00 and lba_start > 0 and sectors > 0:
+            return True
+    return False
+
+
+def _parse_mbr_partitions(image_path: Path) -> list[tuple[int, int, int]]:
+    """Return list of (byte_offset, byte_length, part_type) for valid MBR partitions."""
+    try:
+        file_size = image_path.stat().st_size
+        with open(image_path, "rb") as handle:
+            head = handle.read(512)
+    except OSError:
+        return []
+    if not _has_valid_mbr_partitions(head):
+        return []
+    parts: list[tuple[int, int, int]] = []
+    for idx in range(4):
+        entry = head[446 + idx * 16 : 462 + idx * 16]
+        part_type = entry[4]
+        lba_start, sectors = struct.unpack("<II", entry[8:16])
+        if part_type == 0 or lba_start == 0 or sectors == 0:
+            continue
+        offset = lba_start * 512
+        length = sectors * 512
+        if offset < file_size:
+            parts.append((offset, min(length, file_size - offset), part_type))
+    return parts
+
+
+def _parse_trx_offsets(image_path: Path) -> list[int]:
+    """Parse Broadcom TRX header partition offsets (up to 3 offsets at bytes 16..28)."""
+    try:
+        file_size = image_path.stat().st_size
+        with open(image_path, "rb") as handle:
+            hdr = handle.read(28)
+    except OSError:
+        return []
+    if len(hdr) < 28 or hdr[:4] != b"HDR0":
+        return []
+    offsets = struct.unpack("<III", hdr[16:28])
+    return sorted({off for off in offsets if 28 <= off < file_size})
+
+
+def _is_escaping_symlink(root_dir: Path, link_path: Path) -> tuple[bool, bool]:
+    """Classify a symlink as (is_escaping_relative, is_rootfs_absolute).
+
+    Avoids false-positive warnings on benign embedded rootfs symlinks like
+    `/bin/sh -> /bin/busybox` while still detecting relative `..` escapes out of root_dir.
+    """
+    try:
+        raw_target = os.readlink(link_path)
+    except OSError:
+        return False, False
+    norm_target = raw_target.replace("\\", "/")
+    if norm_target.startswith("/"):
+        return False, True
+    try:
+        resolved = (link_path.parent / raw_target).resolve()
+        resolved.relative_to(root_dir.resolve())
+        return False, False
+    except (ValueError, OSError):
+        return True, False
+
+
 def _sanitize_extracted_tree(root_dir: Path, budget: _ExtractionBudget) -> None:
-    """Remove escaping symlinks and verify file count/size caps after external tool extraction."""
+    """Remove escaping symlinks and verify file count/size caps after external tool extraction.
+
+    When a root filesystem is located inside `root_dir`, symlink sanitization still covers
+    the entire tree, while file-count and extracted-size limits are evaluated against the
+    identified rootfs only (so non-rootfs boot/carve artifacts do not falsely trip limits).
+    """
+    rootfs = find_rootfs(root_dir)
+    count_root = rootfs.resolve() if rootfs is not None else root_dir.resolve()
     total_files = 0
     total_bytes = 0
     for dirpath, dirnames, filenames in os.walk(root_dir, followlinks=False):
         for d in list(dirnames):
             dpath = Path(dirpath) / d
             if dpath.is_symlink():
-                if not validate_path_within(root_dir, dpath):
+                escaping_rel, is_abs = _is_escaping_symlink(root_dir, dpath)
+                if escaping_rel:
                     budget.warnings.append(f"Removed escaping symlink directory: {dpath.name}")
                     try:
                         dpath.unlink()
                     except OSError:
                         pass
+                elif is_abs:
+                    # Neutralize absolute rootfs symlink quietly so no tool can follow it onto host OS
+                    try:
+                        dpath.unlink()
+                    except OSError:
+                        pass
                 dirnames.remove(d)
+        in_counted_root = validate_path_within(count_root, Path(dirpath).resolve())
         for f in filenames:
             fpath = Path(dirpath) / f
             if fpath.is_symlink():
-                if not validate_path_within(root_dir, fpath):
+                escaping_rel, is_abs = _is_escaping_symlink(root_dir, fpath)
+                if escaping_rel:
                     budget.warnings.append(f"Removed escaping symlink file: {fpath.name}")
                     try:
                         fpath.unlink()
                     except OSError:
                         pass
+                elif is_abs:
+                    try:
+                        fpath.unlink()
+                    except OSError:
+                        pass
+                continue
+            if not in_counted_root:
                 continue
             try:
                 sz = fpath.stat().st_size
@@ -614,8 +787,14 @@ def _score_rootfs_candidate(directory: Path) -> int:
     """Score how likely a directory is to be a Linux/embedded root filesystem."""
     markers = {"etc": 4, "bin": 3, "usr": 3, "sbin": 2, "lib": 2, "var": 1, "www": 1, "dev": 1, "proc": 1}
     score = 0
+    entries: set[str] = set()
     try:
-        entries = {entry.name for entry in directory.iterdir() if entry.is_dir()}
+        for entry in directory.iterdir():
+            try:
+                if entry.is_dir() and not entry.is_symlink():
+                    entries.add(entry.name)
+            except OSError:
+                continue
     except OSError:
         return 0
     for marker, weight in markers.items():
@@ -648,8 +827,11 @@ def detect_architecture(rootfs_path: Path, fallback_arch: str = "unknown") -> st
     candidates: list[Path] = []
     for preferred in ("bin/busybox", "sbin/init", "bin/sh", "usr/bin/dropbear", "usr/sbin/uhttpd"):
         p = rootfs_path / preferred
-        if p.is_file() and not p.is_symlink():
-            candidates.append(p)
+        try:
+            if p.is_file() and not p.is_symlink():
+                candidates.append(p)
+        except OSError:
+            continue
 
     for bin_dir in ("bin", "sbin", "usr/bin", "usr/sbin", "lib", "usr/lib"):
         d = rootfs_path / bin_dir
@@ -659,8 +841,11 @@ def detect_architecture(rootfs_path: Path, fallback_arch: str = "unknown") -> st
             for item in sorted(d.iterdir()):
                 if len(candidates) >= 20:
                     break
-                if item.is_file() and not item.is_symlink() and is_elf_file(item):
-                    candidates.append(item)
+                try:
+                    if item.is_file() and not item.is_symlink() and is_elf_file(item):
+                        candidates.append(item)
+                except OSError:
+                    continue
         except OSError:
             continue
 
@@ -688,13 +873,121 @@ def detect_architecture(rootfs_path: Path, fallback_arch: str = "unknown") -> st
     return fallback_arch
 
 
+def _extract_carved_slice(
+    src_path: Path,
+    offset: int,
+    length: int,
+    slice_path: Path,
+    budget: _ExtractionBudget,
+) -> bool:
+    """Safely carve a bounded byte range [offset, offset+length) into slice_path."""
+    if offset < 0 or length <= 0:
+        return False
+    if length > budget.limits.max_file_size_bytes:
+        budget.warnings.append(
+            f"Skipped carving embedded region at {hex(offset)} ({length} bytes exceeds file size limit)"
+        )
+        return False
+    if budget.extracted_bytes + length > budget.limits.max_extracted_bytes:
+        budget.limit_hit = "Maximum extracted size limit reached while carving embedded region"
+        return False
+    try:
+        with open(src_path, "rb") as src, open(slice_path, "wb") as dst:
+            src.seek(offset)
+            remaining = length
+            while remaining > 0:
+                if budget.check_timeout():
+                    slice_path.unlink(missing_ok=True)
+                    return False
+                chunk = src.read(min(65536, remaining))
+                if not chunk:
+                    break
+                dst.write(chunk)
+                remaining -= len(chunk)
+        return slice_path.is_file() and slice_path.stat().st_size > 0
+    except OSError:
+        slice_path.unlink(missing_ok=True)
+        return False
+
+
+def _only_unextracted_blobs(directory: Path) -> bool:
+    """Return True if a directory contains ONLY raw container/compressed blobs and no analyzable files."""
+    files = list(iter_rootfs_files(directory, max_files=100))
+    if not files:
+        return True
+    for _, fpath in files:
+        if fpath.stat().st_size == 0:
+            continue
+        if fpath.suffix.lower() not in _RAW_BLOB_EXTENSIONS:
+            return False
+    return True
+
+
+_SQUASHFS_MAGICS = {b"hsqs": "<", b"shsq": "<", b"sqsh": ">", b"qshs": ">"}
+_MAX_SQUASHFS_CHECKS = 4
+
+
+def _squashfs_offsets(image_path: Path) -> list[int]:
+    """Offsets of plausible SquashFS superblocks inside a wrapper image."""
+    try:
+        data = image_path.read_bytes()
+    except OSError:
+        return []
+    offsets: list[int] = []
+    for magic, order in _SQUASHFS_MAGICS.items():
+        pos = data.find(magic)
+        while pos != -1:
+            if pos + 48 <= len(data):
+                block_size = struct.unpack_from(order + "I", data, pos + 12)[0]
+                block_log = struct.unpack_from(order + "H", data, pos + 22)[0]
+                major, minor = struct.unpack_from(order + "HH", data, pos + 28)
+                if (major == 4 and 12 <= block_log <= 20 and block_size == 1 << block_log) or (
+                    major in (2, 3) and minor <= 1
+                ):
+                    offsets.append(pos)
+            pos = data.find(magic, pos + 1)
+    return sorted(offsets)
+
+
+def _check_squashfs_integrity(image_path: Path, work_dir: Path, budget: _ExtractionBudget) -> None:
+    """Mark the extraction incomplete if an embedded SquashFS cannot be fully unpacked.
+
+    General-purpose extractors (binwalk, 7z) do not report a failed or partial SquashFS
+    unpack, so each embedded filesystem is unpacked once more into a throwaway folder.
+    """
+    tools = [t for t in ("unsquashfs", "sasquatch") if command_exists(t)]
+    if not tools or not image_path.is_file():
+        return
+    for offset in _squashfs_offsets(image_path)[:_MAX_SQUASHFS_CHECKS]:
+        if budget.limit_hit or budget.check_timeout():
+            return
+        scratch = work_dir / f"_verify_{offset:x}"
+        scratch.mkdir(parents=True, exist_ok=True)
+        try:
+            slice_file = scratch / "image.sqfs"
+            if not _extract_carved_slice(image_path, offset, image_path.stat().st_size - offset, slice_file, budget):
+                continue
+            for tool in tools:
+                rc, _, _ = run_cmd([tool, "-d", str(scratch / f"{tool}-root"), str(slice_file)], timeout=budget.limits.timeout)
+                if rc in (0, 2):
+                    break
+            else:
+                budget.incomplete = (
+                    f"the SquashFS filesystem at offset {hex(offset)} is damaged or unsupported "
+                    "and may only be partly unpacked"
+                )
+        finally:
+            shutil.rmtree(scratch, ignore_errors=True)
+
+
 def _extract_recursive(
     target_path: Path,
     out_dir: Path,
     budget: _ExtractionBudget,
     depth: int = 0,
+    signatures: Optional[list[dict[str, Any]]] = None,
 ) -> tuple[str, bool]:
-    """Attempt layered extraction using stdlib and available Linux firmware tools."""
+    """Attempt layered extraction using stdlib, offset-carving, and Linux firmware tools."""
     if depth > budget.limits.max_recursion_depth or budget.check_timeout() or budget.limit_hit:
         if depth > budget.limits.max_recursion_depth:
             budget.warnings.append(f"Reached max recursion depth ({budget.limits.max_recursion_depth})")
@@ -705,7 +998,14 @@ def _extract_recursive(
     tool_used = "none"
     extracted = False
 
-    # 1. Pure-Python safe handlers for standard archives & CPIO
+    # 0. Encrypted vendor wrapper (e.g., D-Link SHRS) — fail honestly instead of guessing
+    if fmt == "dlink_shrs_encrypted":
+        budget.warnings.append(
+            "Detected D-Link SHRS encrypted firmware header; decryption key is required before static extraction."
+        )
+        return "none", False
+
+    # 1. Pure-Python safe handlers for standard archives, CPIO, MBR disk images, & Broadcom TRX
     if fmt == "zip" or zipfile.is_zipfile(target_path):
         if _safe_extract_zip(target_path, out_dir, budget):
             tool_used, extracted = "zipfile", True
@@ -715,6 +1015,57 @@ def _extract_recursive(
     elif fmt == "cpio":
         if _safe_extract_cpio(target_path, out_dir, budget):
             tool_used, extracted = "cpio_py", True
+    elif fmt == "mbr_disk_image":
+        parts = _parse_mbr_partitions(target_path)
+
+        def _mbr_partition_priority(part: tuple[int, int, int]) -> tuple[int, int]:
+            p_off, _, p_type = part
+            try:
+                with open(target_path, "rb") as fh:
+                    fh.seek(p_off)
+                    magic = fh.read(4)
+            except OSError:
+                magic = b""
+            # 0: SquashFS magic, 1: Linux (0x83), 2: FAT/EFI boot partitions, 3: everything else
+            if magic in (b"hsqs", b"sqsh", b"shsq", b"qshs"):
+                return (0, p_off)
+            if p_type == 0x83:
+                return (1, p_off)
+            if p_type in (0x01, 0x04, 0x06, 0x0B, 0x0C, 0x0E, 0x0F, 0xEF):
+                return (2, p_off)
+            return (3, p_off)
+
+        ordered_parts = sorted(parts, key=_mbr_partition_priority)
+        for p_idx, (p_off, p_len, _) in enumerate(ordered_parts[:MAX_EMBEDDED_CARVES]):
+            if budget.check_timeout() or budget.limit_hit:
+                break
+            slice_file = out_dir / f"_mbr_part_{p_idx}.img"
+            if _extract_carved_slice(target_path, p_off, p_len, slice_file, budget):
+                sub_dir = out_dir / f"mbr_part_{p_idx}"
+                sub_tool, sub_ok = _extract_recursive(slice_file, sub_dir, budget, depth + 1)
+                slice_file.unlink(missing_ok=True)
+                if sub_ok:
+                    extracted = True
+                    tool_used = f"mbr+{sub_tool}" if tool_used == "none" else f"{tool_used}+{sub_tool}"
+                    if find_rootfs(out_dir) is not None:
+                        break
+    elif fmt == "broadcom_trx":
+        trx_offsets = _parse_trx_offsets(target_path)
+        fw_size = target_path.stat().st_size
+        for t_idx, off in enumerate(trx_offsets[:MAX_EMBEDDED_CARVES]):
+            if budget.check_timeout() or budget.limit_hit:
+                break
+            next_off = trx_offsets[t_idx + 1] if t_idx + 1 < len(trx_offsets) else fw_size
+            slice_file = out_dir / f"_trx_part_{t_idx}.bin"
+            if _extract_carved_slice(target_path, off, next_off - off, slice_file, budget):
+                sub_dir = out_dir / f"trx_part_{t_idx}"
+                sub_tool, sub_ok = _extract_recursive(slice_file, sub_dir, budget, depth + 1)
+                slice_file.unlink(missing_ok=True)
+                if sub_ok:
+                    extracted = True
+                    tool_used = f"trx+{sub_tool}" if tool_used == "none" else f"{tool_used}+{sub_tool}"
+                    if find_rootfs(out_dir) is not None:
+                        break
     elif fmt in ("gzip", "bzip2", "xz"):
         opener = {"gzip": gzip.open, "bzip2": bz2.open, "xz": lzma.open}[fmt]
         inner_name = target_path.stem or "decompressed.bin"
@@ -726,44 +1077,102 @@ def _extract_recursive(
                 sub_tool, sub_ok = _extract_recursive(inner_path, nested_dir, budget, depth + 1)
                 if sub_ok:
                     tool_used = f"{tool_used}+{sub_tool}"
+                    if find_rootfs(nested_dir) is not None:
+                        inner_path.unlink(missing_ok=True)
 
     # 2. Filesystem-specific external tools (Linux / WSL2 / Docker)
     if not extracted and fmt == "squashfs":
+        sq_errors: list[str] = []
         for sq_tool in ("unsquashfs", "sasquatch"):
             if command_exists(sq_tool):
-                sq_out = out_dir / "squashfs-root"
-                rc, _, _ = run_cmd([sq_tool, "-d", str(sq_out), str(target_path)], timeout=budget.limits.timeout)
-                if rc == 0 and sq_out.exists():
+                sq_out = out_dir / f"{sq_tool}-root"
+                cmd = [sq_tool, "-no-xattrs", "-d", str(sq_out), str(target_path)] if sq_tool == "unsquashfs" else [sq_tool, "-d", str(sq_out), str(target_path)]
+                rc, _, stderr = run_cmd(cmd, timeout=budget.limits.timeout)
+                # Note: unprivileged unsquashfs exits with rc=2 when skipping /dev/* character device nodes
+                # while successfully extracting all regular files.
+                if rc in (0, 2) and sq_out.exists() and not _only_unextracted_blobs(sq_out):
                     tool_used, extracted = sq_tool, True
                     _sanitize_extracted_tree(sq_out, budget)
                     break
+                if rc == 124:
+                    budget.limit_hit = stderr
+                    break
+                sq_errors.append(f"{sq_tool}(rc={rc}): {(stderr or '').strip()[:100]}")
+        if not extracted and not budget.limit_hit:
+            missing_note = " (sasquatch not installed for vendor-modified SquashFS)" if not command_exists("sasquatch") else ""
+            budget.warnings.append(f"SquashFS extraction failed{missing_note}: {'; '.join(sq_errors) or 'no extractor installed'}")
 
-    if not extracted and fmt == "jffs2" and command_exists("jefferson"):
-        jf_out = out_dir / "jffs2-root"
-        rc, _, _ = run_cmd(["jefferson", "-d", str(jf_out), str(target_path)], timeout=budget.limits.timeout)
-        if rc == 0 and jf_out.exists():
-            tool_used, extracted = "jefferson", True
-            _sanitize_extracted_tree(jf_out, budget)
+    if not extracted and fmt == "jffs2":
+        if command_exists("jefferson"):
+            jf_out = out_dir / "jffs2-root"
+            rc, _, stderr = run_cmd(["jefferson", "-d", str(jf_out), str(target_path)], timeout=budget.limits.timeout)
+            if rc == 0 and jf_out.exists() and not _only_unextracted_blobs(jf_out):
+                tool_used, extracted = "jefferson", True
+                _sanitize_extracted_tree(jf_out, budget)
+            elif rc == 124:
+                budget.limit_hit = stderr
+            else:
+                budget.warnings.append(f"JFFS2 extraction via jefferson failed (rc={rc}): {(stderr or '').strip()[:120]}")
+        else:
+            budget.warnings.append("JFFS2 filesystem detected, but 'jefferson' extractor is not installed.")
 
-    if not extracted and fmt == "ubifs" and command_exists("ubireader_extract_files"):
-        ubi_out = out_dir / "ubifs-root"
-        rc, _, _ = run_cmd(
-            ["ubireader_extract_files", "-o", str(ubi_out), str(target_path)],
-            timeout=budget.limits.timeout,
-        )
-        if rc == 0 and ubi_out.exists():
-            tool_used, extracted = "ubireader", True
-            _sanitize_extracted_tree(ubi_out, budget)
+    if not extracted and fmt == "ubifs":
+        if command_exists("ubireader_extract_files"):
+            ubi_out = out_dir / "ubifs-root"
+            rc, _, stderr = run_cmd(
+                ["ubireader_extract_files", "-o", str(ubi_out), str(target_path)],
+                timeout=budget.limits.timeout,
+            )
+            if rc == 0 and ubi_out.exists() and not _only_unextracted_blobs(ubi_out):
+                tool_used, extracted = "ubireader", True
+                _sanitize_extracted_tree(ubi_out, budget)
+            elif rc == 124:
+                budget.limit_hit = stderr
+            else:
+                budget.warnings.append(f"UBIFS extraction failed (rc={rc}): {(stderr or '').strip()[:120]}")
+        else:
+            budget.warnings.append("UBIFS/UBI filesystem detected, but 'ubireader_extract_files' is not installed.")
+
+    if not extracted and fmt == "ext_fs":
+        if command_exists("debugfs"):
+            ext_out = out_dir / "ext-root"
+            ext_out.mkdir(parents=True, exist_ok=True)
+            rc, _, stderr = run_cmd(
+                ["debugfs", "-R", f"rdump / {ext_out}", str(target_path)],
+                timeout=budget.limits.timeout,
+            )
+            if rc == 0 and not _only_unextracted_blobs(ext_out):
+                tool_used, extracted = "debugfs", True
+                _sanitize_extracted_tree(ext_out, budget)
+            elif rc == 124:
+                budget.limit_hit = stderr
+        if not extracted and command_exists("7z") and not budget.limit_hit:
+            ext_out = out_dir / "ext-7z"
+            ext_out.mkdir(parents=True, exist_ok=True)
+            rc, _, _ = run_cmd(["7z", "x", "-y", f"-o{ext_out}", str(target_path)], timeout=budget.limits.timeout)
+            if rc == 0 and not _only_unextracted_blobs(ext_out):
+                tool_used, extracted = "7z", True
+                _sanitize_extracted_tree(ext_out, budget)
+
+    if not extracted and fmt == "cramfs":
+        if command_exists("cramfsck"):
+            cr_out = out_dir / "cramfs-root"
+            rc, _, stderr = run_cmd(["cramfsck", "-x", str(cr_out), str(target_path)], timeout=budget.limits.timeout)
+            if rc == 0 and cr_out.exists():
+                tool_used, extracted = "cramfsck", True
+                _sanitize_extracted_tree(cr_out, budget)
+            elif rc == 124:
+                budget.limit_hit = stderr
 
     # 3. General-purpose firmware extractors (unblob -> binwalk -> 7z)
-    if not extracted and command_exists("unblob"):
+    if not extracted and command_exists("unblob") and not budget.limit_hit:
         unblob_out = out_dir / "unblob"
         unblob_out.mkdir(parents=True, exist_ok=True)
         rc, _, stderr = run_cmd(
             ["unblob", "--extract-dir", str(unblob_out), str(target_path)],
             timeout=budget.limits.timeout,
         )
-        if rc == 0:
+        if rc == 0 and not _only_unextracted_blobs(unblob_out):
             tool_used, extracted = "unblob", True
             _sanitize_extracted_tree(unblob_out, budget)
         elif rc == 124:
@@ -772,40 +1181,132 @@ def _extract_recursive(
     if not extracted and command_exists("binwalk") and not budget.limit_hit:
         binwalk_out = out_dir / "binwalk"
         binwalk_out.mkdir(parents=True, exist_ok=True)
+        prev_files = budget.extracted_files
+        prev_bytes = budget.extracted_bytes
         rc, _, stderr = run_cmd(
             ["binwalk", "-Me", f"--depth={budget.limits.max_recursion_depth}", "-C", str(binwalk_out), str(target_path)],
             timeout=budget.limits.timeout,
         )
-        if rc == 0:
-            tool_used, extracted = "binwalk", True
-            _sanitize_extracted_tree(binwalk_out, budget)
-        elif rc == 124:
+        if rc == 124:
             budget.limit_hit = stderr
+        elif rc == 0:
+            _sanitize_extracted_tree(binwalk_out, budget)
+            if budget.limit_hit and find_rootfs(binwalk_out) is None:
+                hit_reason = budget.limit_hit
+                shutil.rmtree(binwalk_out, ignore_errors=True)
+                budget.extracted_files = prev_files
+                budget.extracted_bytes = prev_bytes
+                budget.limit_hit = None
+                budget.warnings.append(
+                    f"Discarded binwalk output after hitting resource limit without finding a rootfs ({hit_reason}); continuing extraction."
+                )
+            elif find_rootfs(binwalk_out) is not None or not _only_unextracted_blobs(binwalk_out):
+                tool_used, extracted = "binwalk", True
+        else:
+            shutil.rmtree(binwalk_out, ignore_errors=True)
 
     if not extracted and command_exists("7z") and not budget.limit_hit:
         sz_out = out_dir / "7z"
         sz_out.mkdir(parents=True, exist_ok=True)
         rc, _, _ = run_cmd(["7z", "x", "-y", f"-o{sz_out}", str(target_path)], timeout=budget.limits.timeout)
-        if rc == 0:
+        if rc == 0 and not _only_unextracted_blobs(sz_out):
             tool_used, extracted = "7z", True
             _sanitize_extracted_tree(sz_out, budget)
 
-    # 4. Nested container extraction if rootfs not yet visible
-    if extracted and find_rootfs(out_dir) is None and depth + 1 <= budget.limits.max_recursion_depth and not budget.limit_hit:
-        nested_candidates: list[Path] = []
-        for _, fpath in iter_rootfs_files(out_dir, max_files=200):
-            inner_fmt = identify_firmware_format(fpath)
-            if inner_fmt in ("zip", "tar", "gzip", "bzip2", "xz", "cpio", "squashfs", "jffs2", "ubifs", "cramfs"):
-                nested_candidates.append(fpath)
-            if len(nested_candidates) >= 5:
+    if extracted and tool_used in ("unblob", "binwalk", "7z"):
+        if fmt == "squashfs":
+            budget.incomplete = "the SquashFS tools failed and only a fallback tool could unpack the image"
+        else:
+            _check_squashfs_integrity(target_path, out_dir, budget)
+
+    # 4. Bounded embedded-offset carving when a vendor header wraps an embedded filesystem/archive.
+    # Never carve raw bytes inside an archive (ZIP/TAR/CPIO) that was already unpacked.
+    unpacked_archive = extracted and tool_used in ("zipfile", "tarfile", "cpio_py")
+    if (
+        not unpacked_archive
+        and find_rootfs(out_dir) is None
+        and depth + 1 <= budget.limits.max_recursion_depth
+        and not budget.limit_hit
+    ):
+        sigs = signatures if signatures is not None else scan_firmware_signatures(target_path)[0]
+        fw_size = target_path.stat().st_size if target_path.is_file() else 0
+        carvable = [
+            s
+            for s in sigs
+            if s.get("offset", 0) > 0
+            and s.get("category") in ("filesystem", "archive")
+            and "BZIP2" not in s.get("type", "")
+        ]
+        # Prefer SquashFS signatures first, then other filesystems (JFFS2/CramFS/UBIFS/EXT), then archives
+        carvable.sort(
+            key=lambda s: (
+                0 if "SquashFS" in s.get("type", "") else (1 if s.get("category") == "filesystem" else 2),
+                s["offset"],
+            )
+        )
+        for c_idx, sig in enumerate(carvable[:MAX_EMBEDDED_CARVES]):
+            if budget.check_timeout() or budget.limit_hit:
                 break
-        for idx, nested_file in enumerate(nested_candidates):
+            off = int(sig["offset"])
+            slice_len = fw_size - off
+            if slice_len <= 0:
+                continue
+            slice_file = out_dir / f"_carved_{c_idx}_{hex(off)}.bin"
+            if _extract_carved_slice(target_path, off, slice_len, slice_file, budget):
+                sub_dir = out_dir / f"carved_{c_idx}_{hex(off)}"
+                sub_tool, sub_ok = _extract_recursive(slice_file, sub_dir, budget, depth + 1)
+                slice_file.unlink(missing_ok=True)
+                if sub_ok:
+                    extracted = True
+                    tool_used = f"carve+{sub_tool}" if tool_used == "none" else f"{tool_used}+carve+{sub_tool}"
+                    if find_rootfs(out_dir) is not None:
+                        break
+
+    # 5. Nested container extraction if rootfs not yet visible (including vendor .bin/.img inside unpacked archives)
+    if extracted and find_rootfs(out_dir) is None and depth + 1 <= budget.limits.max_recursion_depth and not budget.limit_hit:
+        _nested_formats = {
+            "zip",
+            "tar",
+            "gzip",
+            "bzip2",
+            "xz",
+            "cpio",
+            "squashfs",
+            "jffs2",
+            "ubifs",
+            "cramfs",
+            "ext_fs",
+            "mbr_disk_image",
+            "broadcom_trx",
+            "seama",
+            "netgear_chk",
+            "uimage",
+            "fit_fdt",
+            "dlink_shrs_encrypted",
+        }
+        _vendor_fw_suffixes = {".bin", ".img", ".trx", ".chk", ".fw", ".rom", ".seama"}
+        nested_candidates: list[Path] = []
+        for _, fpath in iter_rootfs_files(out_dir, max_files=500):
+            inner_fmt = identify_firmware_format(fpath)
+            if (
+                inner_fmt in _nested_formats
+                or inner_fmt.startswith("raw_firmware")
+                or fpath.suffix.lower() in _vendor_fw_suffixes
+            ):
+                nested_candidates.append(fpath)
+            if len(nested_candidates) >= MAX_EMBEDDED_CARVES * 2:
+                break
+        # Try largest firmware images first (e.g. main .bin inside a release ZIP before tiny metadata files)
+        nested_candidates.sort(key=lambda p: p.stat().st_size if p.is_file() else 0, reverse=True)
+        for idx, nested_file in enumerate(nested_candidates[:MAX_EMBEDDED_CARVES]):
             if budget.limit_hit or budget.check_timeout():
                 break
             nested_out = out_dir / f"_nested_{depth + 1}_{idx}"
             sub_tool, sub_ok = _extract_recursive(nested_file, nested_out, budget, depth + 1)
             if sub_ok and sub_tool != "none":
                 tool_used = f"{tool_used}+{sub_tool}"
+                if find_rootfs(out_dir) is not None:
+                    break
 
     return tool_used, extracted
 
@@ -876,6 +1377,7 @@ def extract(
             findings=findings,
             status=ExtractionStatus.EXTRACTED if file_list else ExtractionStatus.FAILED,
             status_reason=None if file_list else "Directory contains no files.",
+            has_usable_rootfs=bool(file_list),
             firmware_format="directory",
             total_extracted_bytes=total_bytes,
             extraction_duration_s=round(time.monotonic() - t0, 3),
@@ -920,24 +1422,37 @@ def extract(
     fw_format = identify_firmware_format(fw_path)
     signatures, bootloader, kernel_info = scan_firmware_signatures(fw_path)
     avg_entropy, entropy_sections = block_entropy_profile(fw_path)
-    is_high_entropy = avg_entropy >= HIGH_ENTROPY_THRESHOLD
+    is_high_entropy = avg_entropy >= HIGH_ENTROPY_THRESHOLD or fw_format == "dlink_shrs_encrypted"
 
     # 2. Safe layered extraction
     budget = _ExtractionBudget(limits=eff_limits)
-    extraction_tool, extracted_ok = _extract_recursive(fw_path, out_dir, budget, depth=0)
+    extraction_tool, extracted_ok = _extract_recursive(fw_path, out_dir, budget, depth=0, signatures=signatures)
 
-    # Emit security warnings for blocked traversal/links/limits
+    # Emit security warnings for blocked traversal/links vs informational tool diagnostics
     for warn in budget.warnings[:10]:
+        is_sec_block = warn.startswith(("Blocked", "Removed escaping"))
         findings.append(
             Finding(
                 module=ModuleName.EXTRACTOR,
-                type="extraction_security_warning",
-                severity=Severity.MEDIUM if "Blocked" in warn else Severity.INFO,
-                title="Suspicious or unsafe archive entry blocked during extraction",
+                type="extraction_security_warning" if is_sec_block else "extraction_diagnostic",
+                severity=Severity.MEDIUM if is_sec_block else Severity.INFO,
+                title=(
+                    "Suspicious or unsafe archive entry blocked during extraction"
+                    if is_sec_block
+                    else "Firmware extraction tool diagnostic"
+                ),
                 file=fw_path.name,
                 evidence=warn,
-                classification=FindingClassification.SUSPICIOUS_INDICATOR.value,
-                recommendation="Inspect the firmware container for path traversal, symlink escape, or malformed archive structures.",
+                classification=(
+                    FindingClassification.SUSPICIOUS_INDICATOR.value
+                    if is_sec_block
+                    else FindingClassification.INFORMATIONAL.value
+                ),
+                recommendation=(
+                    "Inspect the firmware container for path traversal, symlink escape, or malformed archive structures."
+                    if is_sec_block
+                    else "Run inside Docker or WSL2 with full Linux extraction utilities (sasquatch, jefferson, ubi_reader, unsquashfs, binwalk)."
+                ),
             )
         )
 
@@ -960,22 +1475,50 @@ def extract(
     all_extracted = [rel for rel, _ in iter_rootfs_files(out_dir, max_files=eff_limits.max_file_count)]
 
     if rootfs is not None:
-        file_list = [rel for rel, _ in iter_rootfs_files(rootfs, max_files=eff_limits.max_file_count)]
+        # Once a rootfs is found, count only its files/bytes towards the extraction limit.
+        file_list: list[str] = []
+        rootfs_bytes = 0
+        for rel, fpath in iter_rootfs_files(rootfs, max_files=eff_limits.max_file_count + 1):
+            if len(file_list) >= eff_limits.max_file_count:
+                budget.limit_hit = f"Extracted file count exceeded limit ({eff_limits.max_file_count})"
+                break
+            file_list.append(rel)
+            try:
+                rootfs_bytes += fpath.stat().st_size
+            except OSError:
+                pass
+        if rootfs_bytes > eff_limits.max_extracted_bytes:
+            budget.limit_hit = f"Extracted size exceeded limit ({eff_limits.max_extracted_bytes} bytes)"
+        elif (
+            budget.limit_hit
+            and "timed out" not in budget.limit_hit.lower()
+            and "timeout" not in budget.limit_hit.lower()
+            and "archive bomb" not in budget.limit_hit.lower()
+            and "compression ratio" not in budget.limit_hit.lower()
+            and len(file_list) <= eff_limits.max_file_count
+            and rootfs_bytes <= eff_limits.max_extracted_bytes
+        ):
+            budget.limit_hit = None
+
         fallback_arch = (kernel_info or {}).get("arch", "unknown")
         arch = detect_architecture(rootfs, fallback_arch=fallback_arch)
-        if budget.limit_hit:
+        if budget.limit_hit or budget.incomplete:
             status = ExtractionStatus.PARTIAL
-            status_reason = f"Root filesystem found, but extraction hit safety limit: {budget.limit_hit}"
+            status_reason = (
+                f"Root filesystem found, but extraction hit safety limit: {budget.limit_hit}"
+                if budget.limit_hit
+                else f"Root filesystem found, but extraction was incomplete: {budget.incomplete}"
+            )
             findings.append(
                 Finding(
                     module=ModuleName.EXTRACTOR,
                     type="extraction_partial",
                     severity=Severity.INFO,
-                    title="Firmware extraction completed partially due to resource limits",
+                    title="Firmware extraction completed only partially",
                     file=fw_path.name,
                     evidence=status_reason,
                     classification=FindingClassification.INFORMATIONAL.value,
-                    recommendation="Review extraction limits or inspect firmware image for archive bombs / recursive payloads.",
+                    recommendation="Unpack the unreadable parts manually (password, damaged filesystem or size limit) and scan again.",
                 )
             )
         else:
@@ -996,22 +1539,24 @@ def extract(
             findings=findings,
             status=status,
             status_reason=status_reason,
+            has_usable_rootfs=True,
             firmware_format=fw_format,
             signatures=signatures,
             bootloader=bootloader,
             kernel_info=kernel_info,
             entropy_sections=entropy_sections,
-            total_extracted_bytes=budget.extracted_bytes,
+            total_extracted_bytes=rootfs_bytes,
             extraction_duration_s=round(time.monotonic() - t0, 3),
             sha256=fw_sha256,
             warnings=budget.warnings,
             file_permissions=perms,
         )
 
-    # Partial case: files were extracted (e.g. raw binaries/configs) but no standard Linux rootfs found
-    if extracted_ok and all_extracted:
+    # Partial case: analyzable files were extracted, but no standard Linux rootfs was found
+    if extracted_ok and all_extracted and not _only_unextracted_blobs(out_dir):
         reason = (
             budget.limit_hit
+            or budget.incomplete
             or "Files were extracted, but no standard Linux root filesystem (/etc + /bin|/sbin|/usr) was identified."
         )
         findings.append(
@@ -1053,17 +1598,23 @@ def extract(
         )
 
     # Failed case: nothing usable extracted
-    if budget.limit_hit:
-        reason = budget.limit_hit
+    if budget.limit_hit or budget.incomplete:
+        reason = budget.limit_hit or budget.incomplete
+    elif fw_format == "dlink_shrs_encrypted":
+        reason = (
+            f"D-Link SHRS encrypted firmware detected (entropy={avg_entropy:.3f}/8.0); "
+            "decryption is required before static filesystem extraction."
+        )
     elif is_high_entropy:
         reason = (
             f"Firmware image appears encrypted or strongly compressed (entropy={avg_entropy:.3f}/8.0) "
             f"and could not be extracted (format={fw_format})."
         )
     else:
+        diag = f" Diagnostics: {'; '.join(budget.warnings[:3])}" if budget.warnings else ""
         reason = (
             f"No usable root filesystem or extractable container found (format={fw_format}, "
-            f"tool_used={extraction_tool}). Linux extraction utilities (unblob/binwalk/unsquashfs) may be required."
+            f"tool_used={extraction_tool}). Linux extraction utilities (unblob/binwalk/unsquashfs/sasquatch/jefferson) may be required.{diag}"
         )
 
     findings.append(

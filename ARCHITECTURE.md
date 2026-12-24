@@ -1,47 +1,56 @@
-# AICUXORA 2027 — System Architecture
+# FirmScope (AICUXORA 2027 Engine) — System Architecture
 
 ## 1. Architectural Overview
 
-AICUXORA 2027 is an offline-first, static IoT and embedded firmware security analysis platform built around a canonical Pydantic v2 data contract (`engine/models.py`), fault-isolated parallel analysis stages, a modular SQLite persistence layer (`BaseScanRepository`), and a FastAPI REST backend independent of the frontend UI.
+FirmScope is an offline-first, static analysis platform for IoT and embedded firmware. It has a shared Pydantic v2 finding format (`engine/models.py`), fault-isolated analysis stages, SQLite storage behind `BaseScanRepository`, a version comparison engine (`engine/compare.py`), a FastAPI backend and a dashboard in JavaScript with JSX (React 18, Vite 5, Tailwind CSS 3, Radix UI, TanStack Table, IBM Plex fonts bundled locally).
+
+Three engines (CVE, YARA, secrets) run in parallel. ELF analysis runs after them, then the backdoor and configuration audit.
 
 ```mermaid
 flowchart TB
-    Client["Client / React UI / Future Figma UI"] <-->|"REST JSON + Multipart Upload"| API["FastAPI Backend (api/main.py)"]
+    Client["React dashboard (port 5173)"] <-->|"REST JSON + multipart upload"| API["FastAPI backend (port 8000)"]
 
-    API --> DB[("SQLite Repository (api/database.py)")]
-    API --> Orch["Pipeline Orchestrator (api/orchestrator.py)"]
-    API --> Rep["Report Generator (HTML / JSON / PDF / SBOM)"]
+    API --> DB[("SQLite repository (api/database.py)")]
+    API --> Orch["Pipeline orchestrator (api/orchestrator.py)"]
+    API --> Rep["Reports: HTML / JSON / CycloneDX SBOM"]
 
-    Orch --> M1["M1: Extraction Engine (engine/extractor.py)"]
-    M1 -->|"RootFS + Metadata"| Par
+    Orch --> M1["Extraction (engine/extractor.py)"]
+    M1 -->|"root file system + metadata"| Par
 
-    subgraph Par["Parallel Static Analysis"]
-        M2["M2: CVE & Fingerprinter (engine/vuln_scanner.py)"]
-        M3["M3: YARA Engine (engine/yara_scanner.py)"]
-        M6["M6: Secret & Crypto Scanner (engine/secrets.py)"]
+    subgraph Par["In parallel"]
+        M2["CVE scanner (engine/vuln_scanner.py)"]
+        M3["YARA engine (engine/yara_scanner.py)"]
+        M6["Secrets scanner (engine/secrets.py)"]
     end
 
-    Par --> M4["M4: ELF Binary Analyzer (engine/binary_analyzer/)"]
-    M4 --> M5["M5: Backdoor & Config Auditor (engine/backdoor.py)"]
-    M5 --> M7["M7: ML Binary Triage (engine/ml_triage/)"]
-    M7 --> M8["M8: CycloneDX SBOM (engine/sbom/)"]
-    M8 --> Corr["Finding Correlator (engine/correlator.py)"]
-    Corr --> M9["M9: Explainable Risk Scorer (engine/scoring.py)"]
+    Par --> M4["ELF analyser (engine/binary_analyzer/)"]
+    M4 --> M5["Backdoor and configuration audit (engine/backdoor.py)"]
+    M5 --> M7["ML triage (planned: inactive, no trained model)"]
+    M7 --> M8["CycloneDX SBOM (engine/sbom/)"]
+    M8 --> Corr["Finding correlator (engine/correlator.py)"]
+    Corr --> M9["Explained risk score (engine/scoring.py)"]
     M9 --> DB
 
-    subgraph KB["Offline Local Knowledge Base"]
-        CVE[("data/cve_db.json")]
-        YARA[("data/yara_rules/*.yar")]
+    subgraph KB["Local knowledge base"]
+        CVE[("data/cve_db.json: 34 CVEs, 16 components")]
+        YARA[("data/yara_rules: 20 rules, 10 groups")]
         Rules[("data/rules.yaml")]
-        MLMod[("data/models/ml_triage/")]
     end
 
     CVE -.-> M2
     YARA -.-> M3
     Rules -.-> M5
     Rules -.-> M6
-    MLMod -.-> M7
 ```
+
+### Containers and storage
+
+| Container | Contents | Mounts |
+|---|---|---|
+| `backend` | Python 3.11, FastAPI, extraction tools. Limits: 2 CPUs, 2 GB memory, 256 processes | `./data` to `/app/data`; `./samples` (read-only) to `/app/samples`; named volume `workspace` to `/app/workspace` |
+| `frontend` | Node 20, Vite development server | `./frontend` to `/app` |
+
+Uploads and the scan database (`/app/workspace/scans.db`) live in the `workspace` volume. `docker compose down -v` removes it and deletes all saved scans.
 
 ---
 
@@ -55,8 +64,8 @@ flowchart TB
    - Resource limits enforce max extracted bytes, max single file size, max file count, max recursion depth, compression ratio cap, minimum free disk space, and wall-clock timeout.
    - Temporary extraction directories are cleaned up automatically after scan completion.
 4. **Honest Failure Semantics:** If extraction yields `FAILED` (no usable rootfs / encrypted / corrupt), the scan terminates with `status="failed"` rather than reporting a misleading 0-risk completed scan. Partial extractions without a standard rootfs are flagged `status="partial"`.
-5. **Secret Redaction:** Every secret finding and YARA credential/key match redacts raw secret interiors before persistence, logging, API responses, and HTML/JSON/PDF report rendering.
-6. **Container Hardening:** The Docker image runs as unprivileged user `aicuxora` (UID 10001) with `cap_drop: ALL` and `no-new-privileges:true`.
+5. **Secret Redaction:** Every secret finding and YARA credential/key match redacts raw secret interiors before persistence, logging, API responses, and HTML and JSON report rendering.
+6. **Container Hardening:** The backend container runs as unprivileged user `aicuxora` (UID 10001) with a read-only root file system, `cap_drop: ALL` and `no-new-privileges:true`.
 
 ---
 
@@ -69,7 +78,7 @@ AICUXORA 2027/
 │   ├── database.py                # BaseScanRepository + SQLite ScanDatabase with auto-migration
 │   ├── main.py                    # FastAPI REST API + OpenAPI docs
 │   ├── orchestrator.py            # Fault-isolated pipeline, timing, cancellation, cleanup
-│   └── report_gen.py              # HTML, JSON, SBOM, and optional WeasyPrint PDF renderer
+│   └── report_gen.py              # HTML, JSON, SBOM; PDF only if WeasyPrint is installed (not in the Docker image)
 ├── engine/
 │   ├── models.py                  # Canonical Pydantic v2 contracts (Finding, ExtractionResult, RiskSummary, ...)
 │   ├── utils.py                   # Safe subprocess, ELF arch, entropy profile, path sandbox, redaction
@@ -84,6 +93,7 @@ AICUXORA 2027/
 │   ├── sbom/                      # M8: CycloneDX 1.5 JSON SBOM generator
 │   ├── correlator.py              # Cross-module deduplication and finding corroboration
 │   ├── scoring.py                 # M9: Explainable 0-100 risk scoring & prioritized remediation
+│   ├── compare.py                 # Comparative firmware analysis & canonical Release Decision
 │   ├── validation/                # M13: Ground-truth manifest, metrics (TP/FP/TN/FN/F1), benchmark runner
 │   └── cli.py                     # Standalone CLI runner
 ├── data/
@@ -91,8 +101,8 @@ AICUXORA 2027/
 │   ├── rules.yaml                 # Service, backdoor, password, and secret regex rules
 │   ├── yara_rules/                # 10 categorized .yar rule files
 │   └── validation_manifest.json   # Documented ground-truth validation manifest
-├── reports/templates/report.html  # Print-ready standalone HTML report template
-├── frontend/                      # Existing React + Vite dashboard (preserved intact)
+├── reports/templates/             # Standalone HTML templates (report.html & comparison_report.html)
+├── frontend/                      # FirmScope React 18 + Vite + Tailwind CSS dashboard
 ├── scripts/setup_wsl.sh           # WSL2 Ubuntu toolchain setup script
 ├── tests/                         # Contract, pipeline, unit, security, API, and validation suites
 ├── Dockerfile                     # Unprivileged Linux container with firmware extraction toolchain
@@ -106,5 +116,5 @@ AICUXORA 2027/
 - **Canonical `Finding` Schema (`engine/models.py`):** Preserves all original fields (`module`, `type`, `severity`, `title`, `file`, `evidence`, `cve`, `cvss`, `recommendation`) and adds backward-compatible optional fields (`confidence`, `category`, `classification`, `needs_verification`, `cwe`, `metadata`).
 - **Database Migration & PostgreSQL Readiness (`api/database.py`):**
   - `ScanDatabase` implements `BaseScanRepository` and auto-migrates legacy `scans.db` tables via `ALTER TABLE`.
-  - Tables: `scans`, `findings`, `module_executions`, `validation_runs` with indexes on `scans(sha256)`, `scans(created_at)`, `findings(scan_id)`, `findings(severity)`, `findings(module)`, and `module_executions(scan_id)`.
-  - Future PostgreSQL support requires only adding a `PostgresScanRepository(BaseScanRepository)` without modifying the engine or routes.
+  - Tables: `scans`, `findings`, `module_executions`, `validation_runs`, `comparisons` with indexes on `scans(sha256)`, `scans(created_at)`, `findings(scan_id)`, `findings(severity)`, `findings(module)`, `module_executions(scan_id)`, and `comparisons(created_at)`.
+  - PostgreSQL is not supported today; it would need a `PostgresScanRepository(BaseScanRepository)` without modifying the engine or routes.

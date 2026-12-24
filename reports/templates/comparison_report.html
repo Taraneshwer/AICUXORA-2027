@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FirmScope — Comparative Firmware Security Report</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 32px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #f8fafc;
+      color: #0f172a;
+      line-height: 1.5;
+    }
+    .container { max-width: 1120px; margin: 0 auto; }
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 2px solid #0f172a;
+      padding-bottom: 16px;
+      margin-bottom: 24px;
+    }
+    .header h1 { margin: 0; font-size: 24px; }
+    .meta { color: #475569; font-size: 13px; margin-top: 4px; }
+    .print-btn {
+      background: #1e293b;
+      color: #fff;
+      border: none;
+      padding: 10px 16px;
+      border-radius: 6px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-bottom: 20px; }
+    .card {
+      background: #fff;
+      border: 1px solid #e2e8f0;
+      border-radius: 10px;
+      padding: 18px;
+      margin-bottom: 18px;
+    }
+    .two-col .card { margin-bottom: 0; }
+    .banner-warn {
+      background: #fffbeb;
+      border: 1px solid #f59e0b;
+      color: #92400e;
+      padding: 12px 16px;
+      border-radius: 8px;
+      font-size: 13px;
+      margin-bottom: 18px;
+    }
+    .stat-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 20px; }
+    .stat-box {
+      background: #fff;
+      border: 1px solid #e2e8f0;
+      border-top: 4px solid #64748b;
+      border-radius: 8px;
+      padding: 14px;
+      text-align: center;
+    }
+    .stat-box .num { font-size: 28px; font-weight: 800; }
+    .stat-box .lbl { font-size: 11px; text-transform: uppercase; color: #475569; font-weight: 700; }
+    .st-resolved { border-top-color: #16a34a; }
+    .st-new { border-top-color: #dc2626; }
+    .st-remaining { border-top-color: #d97706; }
+    .st-unconfirmed { border-top-color: #6366f1; }
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 4px;
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      color: #fff;
+    }
+    .sev-critical { background: #dc2626; }
+    .sev-high { background: #ea580c; }
+    .sev-medium { background: #eab308; color: #0f172a; }
+    .sev-low { background: #2563eb; }
+    .sev-info { background: #64748b; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      background: #fff;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      overflow: hidden;
+      font-size: 13px;
+      margin-bottom: 20px;
+    }
+    th {
+      background: #0f172a;
+      color: #fff;
+      text-align: left;
+      padding: 10px 12px;
+      font-size: 11px;
+      text-transform: uppercase;
+    }
+    td { padding: 10px 12px; border-bottom: 1px solid #e2e8f0; vertical-align: top; }
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 12px;
+      background: #f1f5f9;
+      padding: 2px 5px;
+      border-radius: 4px;
+      word-break: break-all;
+    }
+    h2 { font-size: 17px; margin: 22px 0 10px; }
+    @media print {
+      body { padding: 0; background: #fff; }
+      .print-btn { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <div>
+        <h1>FirmScope — Comparative Firmware Security Report</h1>
+        <div class="meta">
+          Comparison ID: <code>{{ comp.id }}</code> &bull;
+          Generated: {{ comp.created_at }} &bull;
+          Trend: <strong>{{ (comp.risk_trend or "inconclusive") | upper }}</strong>
+          {% if comp.risk_delta is not none %}
+            ({{ "+" if comp.risk_delta > 0 else "" }}{{ comp.risk_delta }} pts)
+          {% endif %}
+        </div>
+      </div>
+      <button class="print-btn" onclick="window.print()">Print / Save as PDF</button>
+    </div>
+
+    {% if comp.compatibility_warnings %}
+    <div class="banner-warn">
+      <strong>Coverage &amp; Compatibility Limitations:</strong>
+      <ul style="margin: 6px 0 0 18px; padding: 0;">
+        {% for w in comp.compatibility_warnings %}
+        <li>{{ w }}</li>
+        {% endfor %}
+      </ul>
+    </div>
+    {% endif %}
+
+    <div class="two-col">
+      <div class="card">
+        <div style="font-size: 11px; font-weight: 700; text-transform: uppercase; color: #64748b;">Original Firmware (Baseline)</div>
+        <h3 style="margin: 6px 0;">{{ comp.original_scan.filename }}</h3>
+        <div class="meta">
+          Scan ID: <code>{{ comp.original_scan.id }}</code> &bull; Arch: <strong>{{ comp.original_scan.arch }}</strong> &bull; Files: {{ comp.original_scan.file_count }}<br/>
+          Status: <strong>{{ comp.original_scan.status | upper }}</strong> &bull;
+          Score: <strong>{{ comp.original_scan.risk_score if comp.original_scan.risk_score is not none else "N/A" }}/100</strong> ({{ comp.original_scan.risk_rating or "N/A" }})<br/>
+          Release Decision: <strong>{{ comp.original_scan.release_decision.decision }}</strong>
+        </div>
+      </div>
+      <div class="card">
+        <div style="font-size: 11px; font-weight: 700; text-transform: uppercase; color: #64748b;">Updated Firmware (Candidate)</div>
+        <h3 style="margin: 6px 0;">{{ comp.updated_scan.filename }}</h3>
+        <div class="meta">
+          Scan ID: <code>{{ comp.updated_scan.id }}</code> &bull; Arch: <strong>{{ comp.updated_scan.arch }}</strong> &bull; Files: {{ comp.updated_scan.file_count }}<br/>
+          Status: <strong>{{ comp.updated_scan.status | upper }}</strong> &bull;
+          Score: <strong>{{ comp.updated_scan.risk_score if comp.updated_scan.risk_score is not none else "N/A" }}/100</strong> ({{ comp.updated_scan.risk_rating or "N/A" }})<br/>
+          Release Decision: <strong>{{ comp.updated_scan.release_decision.decision }}</strong>
+        </div>
+      </div>
+    </div>
+
+    <div class="stat-row">
+      <div class="stat-box st-resolved">
+        <div class="num">{{ comp.counts.resolved }}</div>
+        <div class="lbl">Resolved</div>
+      </div>
+      <div class="stat-box st-new">
+        <div class="num">{{ comp.counts.new }}</div>
+        <div class="lbl">New Findings</div>
+      </div>
+      <div class="stat-box st-remaining">
+        <div class="num">{{ comp.counts.remaining }}</div>
+        <div class="lbl">Remaining</div>
+      </div>
+      <div class="stat-box st-unconfirmed">
+        <div class="num">{{ comp.counts.unconfirmed }}</div>
+        <div class="lbl">Unconfirmed</div>
+      </div>
+    </div>
+
+    {% if comp.recommendations %}
+    <div class="card">
+      <h3 style="margin-top: 0;">Security Recommendations</h3>
+      <ul style="margin: 0; padding-left: 18px; font-size: 13px;">
+        {% for rec in comp.recommendations %}
+        <li>{{ rec }}</li>
+        {% endfor %}
+      </ul>
+    </div>
+    {% endif %}
+
+    {% for bucket_key, bucket_label in [('new', 'New Findings (Regressions)'), ('unconfirmed', 'Unconfirmed Findings (Insufficient Coverage)'), ('remaining', 'Remaining Findings (Persistent)'), ('resolved', 'Resolved Findings (No Longer Detected)')] %}
+    {% set items = comp.findings.get(bucket_key, []) %}
+    <h2>{{ bucket_label }} ({{ items | length }})</h2>
+    {% if items %}
+    <table>
+      <thead>
+        <tr>
+          <th style="width: 90px;">Severity</th>
+          <th>Finding &amp; Evidence</th>
+          <th style="width: 140px;">Module</th>
+          <th style="width: 180px;">File</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for f in items %}
+        <tr>
+          <td><span class="badge sev-{{ f.severity }}">{{ f.severity }}</span></td>
+          <td>
+            <strong>{{ f.title }}</strong>{% if f.cve %} <code>{{ f.cve }}</code>{% endif %}
+            {% if f.original_evidence %}<div class="meta"><strong>Original:</strong> <code>{{ f.original_evidence }}</code></div>{% endif %}
+            {% if f.updated_evidence %}<div class="meta"><strong>Updated:</strong> <code>{{ f.updated_evidence }}</code></div>{% endif %}
+            {% if f.comparison_note %}<div class="meta">{{ f.comparison_note }}</div>{% endif %}
+          </td>
+          <td><code>{{ f.module }}</code></td>
+          <td><code>{{ f.file }}</code></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+    <div class="card" style="font-size: 13px; color: #64748b;">No findings in this category.</div>
+    {% endif %}
+    {% endfor %}
+
+    <h2>Software Component Changes</h2>
+    <div class="card" style="font-size: 13px;">
+      <strong>Added:</strong> {{ comp.component_changes.added | length }} &bull;
+      <strong>Removed:</strong> {{ comp.component_changes.removed | length }} &bull;
+      <strong>Version Changed:</strong> {{ comp.component_changes.changed | length }} &bull;
+      <strong>Unchanged:</strong> {{ comp.component_changes.unchanged_count }}
+      {% if comp.component_changes.changed %}
+      <ul style="margin: 10px 0 0 18px;">
+        {% for c in comp.component_changes.changed %}
+        <li><strong>{{ c.name }}</strong>: <code>{{ c.original_version }}</code> &rarr; <code>{{ c.updated_version }}</code></li>
+        {% endfor %}
+      </ul>
+      {% endif %}
+    </div>
+
+    <div class="meta" style="margin-top: 24px; border-top: 1px solid #e2e8f0; padding-top: 12px;">
+      Generated by <strong>FirmScope</strong> (Engine: AICUXORA 2027) &bull; CVE DB: {{ comp.scanner_versions.cve_database_version }} &bull;
+      Static analysis findings represent indicators and known vulnerability matches; manual verification is recommended before production release.
+    </div>
+  </div>
+</body>
+</html>

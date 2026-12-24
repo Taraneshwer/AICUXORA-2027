@@ -1,58 +1,140 @@
 import React, { useRef, useState } from "react";
+import { FileUp } from "lucide-react";
+import Button from "./ui/Button.jsx";
+import { Facts, Notice } from "./ui/layout.jsx";
+import { DEMO_MODE } from "../api/client.js";
+import { formatBytes } from "../utils/format.js";
+import { MODULES } from "../utils/labels.js";
 
-export default function UploadPanel({ onUpload, isUploading }) {
+const FORMATS = ".bin, .img, .img.gz, .squashfs, .tar, .tar.gz, .zip, .cpio, .trx, .chk, .jffs2, .ubifs";
+
+export default function UploadPanel({ onUpload, isUploading, uploadProgress, maxUploadMb }) {
   const inputRef = useRef(null);
   const [isDragging, setIsDragging] = useState(false);
+  const [file, setFile] = useState(null);
+  const [problem, setProblem] = useState("");
 
-  const handleFiles = (files) => {
-    if (files && files.length > 0) {
-      onUpload(files[0]);
+  const choose = (files) => {
+    const next = files?.[0];
+    if (!next) return;
+    setFile(null);
+    setProblem("");
+    if (next.size === 0) {
+      setProblem(`${next.name} is empty. Choose a firmware image that contains data.`);
+    } else if (next.size > maxUploadMb * 1024 * 1024) {
+      setProblem(
+        `${next.name} is ${formatBytes(next.size)}, over the ${maxUploadMb} MB limit. If it is an unpacked disk image, upload the compressed .img.gz instead.`
+      );
+    } else {
+      setFile(next);
     }
   };
 
+  if (DEMO_MODE) {
+    return (
+      <Notice title="Uploading is turned off in this demo">
+        The scanner needs Linux extraction tools and cannot run on this site. Run FirmScope locally to scan your own
+        firmware; the scans below are saved results you can open.
+      </Notice>
+    );
+  }
+
   return (
-    <div
-      onDragOver={(e) => {
-        e.preventDefault();
-        setIsDragging(true);
-      }}
-      onDragLeave={() => setIsDragging(false)}
-      onDrop={(e) => {
-        e.preventDefault();
-        setIsDragging(false);
-        handleFiles(e.dataTransfer.files);
-      }}
-      className={`rounded-xl border-2 border-dashed p-8 text-center transition ${
-        isDragging
-          ? "border-cyan-400 bg-cyan-950/30"
-          : "border-slate-700 bg-slate-900/60 hover:border-slate-500"
-      }`}
-    >
-      <input
-        ref={inputRef}
-        type="file"
-        className="hidden"
-        onChange={(e) => {
-          handleFiles(e.target.files);
-          e.target.value = "";
-        }}
-      />
-      <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-cyan-500/15 text-cyan-400 text-xl font-bold">
-        FW
+    <div className="grid gap-x-10 gap-y-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
+      <div>
+        <div
+          onDragOver={(e) => {
+            e.preventDefault();
+            setIsDragging(true);
+          }}
+          onDragLeave={() => setIsDragging(false)}
+          onDrop={(e) => {
+            e.preventDefault();
+            setIsDragging(false);
+            if (!isUploading) choose(e.dataTransfer.files);
+          }}
+          className={`flex min-h-[13rem] flex-col items-start justify-center gap-3 rounded border border-dashed px-6 py-6 ${
+            isDragging ? "border-petrol bg-petrol-soft" : "border-edge bg-sheet"
+          }`}
+        >
+          <input
+            ref={inputRef}
+            type="file"
+            className="sr-only"
+            tabIndex={-1}
+            aria-label="Firmware image file"
+            onChange={(e) => {
+              choose(e.target.files);
+              e.target.value = "";
+            }}
+          />
+          {file ? (
+            <>
+              <div>
+                <p className="wrap-any text-lg font-semibold">{file.name}</p>
+                <p className="text-ink-2">{formatBytes(file.size)}</p>
+              </div>
+              {isUploading ? (
+                <div className="w-full max-w-sm">
+                  <div
+                    role="progressbar"
+                    aria-label="Upload"
+                    aria-valuenow={uploadProgress}
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    className="h-2 border border-edge bg-well"
+                  >
+                    <div className="h-full bg-petrol" style={{ width: `${uploadProgress}%` }} />
+                  </div>
+                  <p className="mt-1 text-sm tabular-nums text-ink-2">Uploading, {uploadProgress}%</p>
+                </div>
+              ) : (
+                <div className="flex flex-wrap gap-2">
+                  <Button variant="primary" onClick={() => onUpload(file)}>
+                    Start scan
+                  </Button>
+                  <Button onClick={() => inputRef.current?.click()}>Choose another file</Button>
+                </div>
+              )}
+            </>
+          ) : (
+            <>
+              <p className="text-lg font-semibold">Drop a firmware image here</p>
+              <Button variant="primary" icon={FileUp} onClick={() => inputRef.current?.click()}>
+                Choose file
+              </Button>
+              <p className="text-sm text-ink-2">
+                Up to {maxUploadMb} MB. <span className="font-mono text-xs">{FORMATS}</span>
+              </p>
+            </>
+          )}
+        </div>
+        {problem && (
+          <div className="mt-3">
+            <Notice role="alert" title="This file cannot be scanned">
+              {problem}
+            </Notice>
+          </div>
+        )}
       </div>
-      <h2 className="text-lg font-semibold text-white">Upload Firmware Image</h2>
-      <p className="mt-1 text-sm text-slate-400">
-        Drag &amp; drop a <code>.bin</code>, <code>.img</code>, <code>.squashfs</code>, <code>.tar</code>, or{" "}
-        <code>.zip</code> firmware archive — or browse from disk.
-      </p>
-      <button
-        type="button"
-        disabled={isUploading}
-        onClick={() => inputRef.current?.click()}
-        className="mt-4 rounded-lg bg-cyan-500 px-5 py-2.5 text-sm font-semibold text-slate-950 hover:bg-cyan-400 disabled:opacity-50"
-      >
-        {isUploading ? "Uploading..." : "Select Firmware File"}
-      </button>
+      <div>
+        <h2 className="text-lg">What the scan does</h2>
+        <ol className="mt-1 list-decimal space-y-0.5 pl-5 text-sm marker:text-ink-3">
+          {Object.entries(MODULES).map(([key, m]) => (
+            <li key={key}>
+              {m.stage}
+              {key === "ml_triage" && <span className="text-ink-2"> (inactive, no trained model)</span>}
+            </li>
+          ))}
+        </ol>
+        <Facts
+          className="mt-3 border-t border-rule pt-3"
+          items={[
+            ["Execution", "Files are read, never run"],
+            ["Network", "Not needed, all data is local"],
+          ]}
+        />
+      </div>
     </div>
   );
 }
