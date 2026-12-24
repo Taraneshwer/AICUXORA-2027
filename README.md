@@ -1,8 +1,10 @@
-# AICUXORA 2027 — Offline-First Firmware Security Analysis Platform
+# FirmScope — Intelligent IoT Firmware Security Assessment & Comparative Analysis Platform
 
-**AICUXORA 2027** is a modular, offline-first IoT and embedded firmware static security analysis platform. Upload firmware images from routers, IP cameras, IoT devices, and embedded controllers (`.bin`, `.img`, `.squashfs`, `.cpio`, `.tar`, `.gz`, `.xz`, `.bz2`, `.zip`, etc.) to safely unpack contents, fingerprint software components, match local CVEs, run YARA rules, analyze multi-architecture ELF binaries, audit backdoors and configurations, detect redacted secrets and weak cryptography, generate CycloneDX 1.5 SBOMs, compute explainable risk scores, and produce HTML, JSON, and optional PDF reports.
+**FirmScope** *(built on the AICUXORA 2027 offline static analysis engine)* is an offline-first IoT and embedded firmware security platform that identifies vulnerabilities, suspicious backdoor indicators, exposed credentials, insecure configurations, vulnerable software components, and cross-version security regressions.
 
-> **Security invariant:** AICUXORA 2027 performs **static analysis only** and **never executes extracted firmware binaries** on the host machine.
+Supported target categories: **CCTV cameras, DVR/NVR systems, routers, IP cameras, IoT devices, and embedded Linux systems.**
+
+> **Security invariant:** FirmScope performs **static analysis only** and **never executes extracted firmware binaries** on the host machine. Suspicious indicators and upstream CVE version matches are explicitly labeled when manual verification is required.
 
 ---
 
@@ -18,8 +20,9 @@
 | **M6 — Secret & Crypto Analysis** | `engine/secrets.py` | Structurally validated PEM private keys, PKCS#12/JKS/SSH host keys, X.509 expiry/key-size/signature checks, weak TLS/cipher config detection, cloud/API/JWT/SNMP/Wi-Fi credentials, context-aware entropy detection, strict secret redaction |
 | **M7 — ML-Assisted Binary Triage** | `engine/ml_triage/` | 20-feature ELF extractor, `StandardScaler` + Random Forest / Isolation Forest / optional XGBoost training & evaluation, versioned model persistence, explainable predictions, clean degradation when no trained model is installed |
 | **M8 — CycloneDX SBOM** | `engine/sbom/` | CycloneDX 1.5 JSON SBOM with component inventory, CPE/PURL metadata, licenses (only when explicitly found), and CVE-to-component mapping |
-| **M9 — Correlation & Risk Scoring** | `engine/correlator.py`, `engine/scoring.py` | Cross-module deduplication/correlation, configurable severity/CVSS/confidence weighting, exploitability bonuses, 0–100 score, per-module contributions, score explanation, prioritized remediation |
-| **M10–M12 — Orchestrator, API & Reports** | `api/`, `reports/templates/report.html` | Fault-isolated pipeline, cancellation, SQLite repository (`BaseScanRepository` abstraction), FastAPI REST API, standalone HTML/JSON/SBOM/optional PDF reports |
+| **M9 — Correlation & Risk Scoring** | `engine/correlator.py`, `engine/scoring.py` | Cross-module deduplication/correlation, configurable severity/CVSS/confidence weighting, exploitability bonuses, 0–100 score, Release Decision (`READY TO RELEASE`, `RELEASE WITH FIXES`, `HOLD RELEASE`, `CANNOT DECIDE`), score explanation, prioritized remediation |
+| **Comparative Vulnerability Analysis** | `engine/compare.py` | Compares two persisted firmware scans without re-extracting firmware; classifies findings as `RESOLVED`, `NEW`, `REMAINING`, or `UNCONFIRMED`; diffs components; blocks false `RESOLVED` on incomplete scans; generates comparison HTML/JSON reports |
+| **M10–M12 — Orchestrator, API & Reports** | `api/`, `reports/templates/` | Fault-isolated pipeline, cancellation, SQLite repository (`BaseScanRepository`), FastAPI REST API, FirmScope HTML/JSON/SBOM/optional PDF and Comparison reports |
 | **M13 — Validation & Benchmarking** | `engine/validation/`, `data/validation_manifest.json` | Ground-truth TP/FP/TN/FN, Precision, Recall, F1, extraction success rate, scan duration, and per-module stats |
 
 ---
@@ -57,13 +60,15 @@ pytest -q
 uvicorn api.main:app --reload --host 0.0.0.0 --port 8000
 ```
 
-### Starting the Frontend (Unchanged Existing React UI)
+### Starting the FirmScope Frontend (React 18 + Vite + Tailwind CSS)
 
 ```bash
 cd frontend
 npm install
 npm run dev
 ```
+
+The FirmScope dashboard runs on `http://localhost:5173` and provides 7 connected views: **Overview**, **Firmware Scans**, **Scan History**, **Firmware Comparison**, **Components / SBOM**, **Reports**, and **System Health**.
 
 ---
 
@@ -115,8 +120,24 @@ Interactive OpenAPI documentation is served at `http://localhost:8000/docs`.
 | `GET /api/scans/{scan_id}/findings/{finding_id}` | Retrieve a single finding with full metadata |
 | `GET /api/scans/{scan_id}/report?format=html\|json\|pdf\|sbom` | Download/view security report |
 | `DELETE /api/scans/{scan_id}` | Delete scan record and workspace files |
+| `POST /api/comparisons` | Compare two persisted scans (`original_scan_id`, `updated_scan_id`) and persist result |
+| `GET /api/comparisons` | List saved firmware comparisons |
+| `GET /api/comparisons/{comparison_id}` | Retrieve detailed comparison result (`RESOLVED`/`NEW`/`REMAINING`/`UNCONFIRMED`) |
+| `GET /api/comparisons/{comparison_id}/report?format=html\|json\|pdf` | Export dedicated comparison report |
+| `DELETE /api/comparisons/{comparison_id}` | Delete saved comparison |
 | `GET /api/stats` | Aggregate detection statistics across all scans |
 | `GET /api/validation/runs` | Stored ground-truth validation benchmark runs |
+
+---
+
+## Additional Documentation
+
+- [System Architecture](ARCHITECTURE.md)
+- [User Guide](docs/USER_GUIDE.md)
+- [Testing Guide](docs/TESTING.md)
+- [Demonstration Guide](docs/DEMO_GUIDE.md)
+- [Known Limitations](docs/LIMITATIONS.md)
+- [Real Firmware Benchmarking](docs/REAL_FIRMWARE_BENCHMARKING.md)
 
 Optional API key protection: set `AICUXORA_API_KEY=your-secret` and pass `X-API-Key: your-secret` on requests.
 

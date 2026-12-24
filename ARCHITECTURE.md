@@ -1,8 +1,8 @@
-# AICUXORA 2027 — System Architecture
+# FirmScope (AICUXORA 2027 Engine) — System Architecture
 
 ## 1. Architectural Overview
 
-AICUXORA 2027 is an offline-first, static IoT and embedded firmware security analysis platform built around a canonical Pydantic v2 data contract (`engine/models.py`), fault-isolated parallel analysis stages, a modular SQLite persistence layer (`BaseScanRepository`), and a FastAPI REST backend independent of the frontend UI.
+FirmScope is an offline-first, static IoT and embedded firmware security assessment and comparative vulnerability analysis platform built around a canonical Pydantic v2 data contract (`engine/models.py`), fault-isolated parallel analysis stages, a modular SQLite persistence layer (`BaseScanRepository`), a cross-version comparison engine (`engine/compare.py`), a FastAPI REST backend, and a React 18 + Tailwind CSS dashboard.
 
 ```mermaid
 flowchart TB
@@ -84,6 +84,7 @@ AICUXORA 2027/
 │   ├── sbom/                      # M8: CycloneDX 1.5 JSON SBOM generator
 │   ├── correlator.py              # Cross-module deduplication and finding corroboration
 │   ├── scoring.py                 # M9: Explainable 0-100 risk scoring & prioritized remediation
+│   ├── compare.py                 # Comparative firmware analysis & canonical Release Decision
 │   ├── validation/                # M13: Ground-truth manifest, metrics (TP/FP/TN/FN/F1), benchmark runner
 │   └── cli.py                     # Standalone CLI runner
 ├── data/
@@ -91,8 +92,8 @@ AICUXORA 2027/
 │   ├── rules.yaml                 # Service, backdoor, password, and secret regex rules
 │   ├── yara_rules/                # 10 categorized .yar rule files
 │   └── validation_manifest.json   # Documented ground-truth validation manifest
-├── reports/templates/report.html  # Print-ready standalone HTML report template
-├── frontend/                      # Existing React + Vite dashboard (preserved intact)
+├── reports/templates/             # Standalone HTML templates (report.html & comparison_report.html)
+├── frontend/                      # FirmScope React 18 + Vite + Tailwind CSS dashboard
 ├── scripts/setup_wsl.sh           # WSL2 Ubuntu toolchain setup script
 ├── tests/                         # Contract, pipeline, unit, security, API, and validation suites
 ├── Dockerfile                     # Unprivileged Linux container with firmware extraction toolchain
@@ -106,5 +107,5 @@ AICUXORA 2027/
 - **Canonical `Finding` Schema (`engine/models.py`):** Preserves all original fields (`module`, `type`, `severity`, `title`, `file`, `evidence`, `cve`, `cvss`, `recommendation`) and adds backward-compatible optional fields (`confidence`, `category`, `classification`, `needs_verification`, `cwe`, `metadata`).
 - **Database Migration & PostgreSQL Readiness (`api/database.py`):**
   - `ScanDatabase` implements `BaseScanRepository` and auto-migrates legacy `scans.db` tables via `ALTER TABLE`.
-  - Tables: `scans`, `findings`, `module_executions`, `validation_runs` with indexes on `scans(sha256)`, `scans(created_at)`, `findings(scan_id)`, `findings(severity)`, `findings(module)`, and `module_executions(scan_id)`.
+  - Tables: `scans`, `findings`, `module_executions`, `validation_runs`, `comparisons` with indexes on `scans(sha256)`, `scans(created_at)`, `findings(scan_id)`, `findings(severity)`, `findings(module)`, `module_executions(scan_id)`, and `comparisons(created_at)`.
   - Future PostgreSQL support requires only adding a `PostgresScanRepository(BaseScanRepository)` without modifying the engine or routes.
