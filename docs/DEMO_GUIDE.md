@@ -22,7 +22,7 @@ Open **`http://localhost:5173`** in a browser.
 
 ## 2. Walkthrough Flow (5 to 8 minutes)
 
-Scan the images before the demo, so that the comparison and reports are ready. Scans took about 15 to 32 seconds in our tests.
+Scan the images before the demo, so that the comparison and reports are ready. Scans took about 14 to 30 seconds in our tests.
 
 1. **System:** show the API status, CVE database (34 CVEs in 16 components), 10 YARA rule groups, extraction tools, limits and ML triage shown as inactive.
 2. **Scans, vulnerable firmware:** upload `IoTGoat-x86.img.gz` (keep it compressed; the unpacked image is over the 200 MB limit) or `IoTGoat-raspberry-pi2.img`. Show the progress, then the result: **Fix first**, score 100, **Hold release**, 1,031 files (x86) or 1,011 (Pi 2). Open the `YARA-BD-003` finding on `/usr/bin/shellback`; say that it is a suspicious indicator that needs manual checking.
