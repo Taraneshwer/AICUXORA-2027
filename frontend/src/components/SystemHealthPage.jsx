@@ -1,151 +1,134 @@
-import React from "react";
-import { CheckCircle2, Database, RefreshCw, Server, Shield, XCircle } from "lucide-react";
+import React, { useState } from "react";
+import { Check, Minus, RefreshCw } from "lucide-react";
+import Button from "./ui/Button.jsx";
+import { Facts, Notice, PageHeader, Section } from "./ui/layout.jsx";
+import { DEMO_MODE } from "../api/client.js";
+import { formatDate, formatNumber, humanize, plural } from "../utils/format.js";
+
+const TOOL_GROUPS = [
+  ["Extraction", { unblob: "Recursive extraction", binwalk: "Signature scan and carving", unsquashfs: "SquashFS", sasquatch: "Vendor SquashFS variants", jefferson: "JFFS2", ubireader: "UBI and UBIFS", cpio: "CPIO archives", debugfs: "ext2, ext3, ext4", "7z": "Generic archives" }],
+  ["Binary analysis", { file: "File type detection", strings: "String extraction", checksec: "Hardening flags", r2: "Disassembly (radare2)", ghidra: "Decompilation", lief: "ELF parsing", pyelftools: "ELF parsing", r2pipe: "radare2 bridge" }],
+  ["Detection and reports", { yara: "Rule matching", cryptography: "Keys and certificates", scikit_learn: "ML runtime", xgboost: "ML runtime", weasyprint: "PDF reports" }],
+];
+
+function ToolGroup({ title, tools, status }) {
+  const rows = Object.entries(tools).filter(([name]) => name in status);
+  if (rows.length === 0) return null;
+  return (
+    <table className="w-full self-start text-sm">
+      <caption className="border-b border-ink pb-1 text-left font-medium">{title}</caption>
+      <tbody>
+        {rows.map(([name, purpose]) => (
+          <tr key={name} className="border-b border-rule">
+            <th scope="row" className="py-1.5 pr-2 text-left font-mono text-xs font-normal leading-5">{name}</th>
+            <td className="px-2 py-1.5 text-ink-2">{purpose}</td>
+            <td className="whitespace-nowrap py-1.5 pl-2 text-right">
+              {status[name] ? (
+                <span className="flex items-center justify-end gap-1 text-petrol">
+                  <Check className="h-3.5 w-3.5" strokeWidth={2.25} aria-hidden="true" />
+                  Installed
+                </span>
+              ) : (
+                <span className="flex items-center justify-end gap-1 text-ink-2">
+                  <Minus className="h-3.5 w-3.5" strokeWidth={2.25} aria-hidden="true" />
+                  Not installed
+                </span>
+              )}
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
 
 export default function SystemHealthPage({ health, systemInfo, onRefresh }) {
+  const [busy, setBusy] = useState(false);
   const tools = systemInfo?.tools || health?.tools || {};
-  const cve = systemInfo?.cve_database || {};
-  const yara = systemInfo?.yara || {};
-  const ml = systemInfo?.ml_triage || {};
-  const limits = systemInfo?.limits || {};
-  const plat = systemInfo?.platform || {};
+  const { cve_database: cve = {}, yara = {}, ml_triage: ml = {}, limits = {}, platform: plat = {} } = systemInfo || {};
+  const known = new Set(TOOL_GROUPS.flatMap(([, g]) => Object.keys(g)));
+  const other = Object.fromEntries(Object.keys(tools).filter((t) => !known.has(t)).map((t) => [t, ""]));
+
+  const refresh = async () => {
+    setBusy(true);
+    await onRefresh();
+    setBusy(false);
+  };
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-        <div>
-          <h2 className="text-lg font-bold text-slate-900">System Health &amp; Analysis Environment</h2>
-          <p className="mt-1 text-xs text-slate-600">
-            Live host and container capabilities reported directly by <code>/api/health</code> and{" "}
-            <code>/api/system/info</code>.
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={onRefresh}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-        >
-          <RefreshCw className="h-3.5 w-3.5" />
-          Refresh Status
-        </button>
-      </div>
+    <div className="space-y-9">
+      <PageHeader
+        title="System"
+        actions={
+          !DEMO_MODE && (
+            <Button icon={RefreshCw} onClick={refresh} disabled={busy}>
+              {busy ? "Checking" : "Check again"}
+            </Button>
+          )
+        }
+      >
+        {DEMO_MODE
+          ? "The machine that produced the saved scans, as recorded when they were exported."
+          : "What the scanner on this machine can use. Missing extraction tools mean some formats end as partial, inconclusive or failed."}
+      </PageHeader>
 
-      {/* Runtime Status Cards */}
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-          <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-slate-500">
-            <Server className="h-4 w-4 text-indigo-600" />
-            Service Status
+      {!systemInfo ? (
+        <Notice title={health ? "System details are not available" : "Checking the system"}>
+          {health &&
+            (DEMO_MODE
+              ? "They are added when scans are exported into the demo."
+              : "The API did not answer. Start it, then check again.")}
+        </Notice>
+      ) : (
+        <>
+          <div className="grid gap-x-10 gap-y-8 md:grid-cols-2 xl:grid-cols-3">
+            <Section title="Detection data">
+              <Facts
+                className="border-t border-ink pt-2"
+                items={[
+                  ["CVE database", cve.valid ? `Version ${cve.version}` : "Not available"],
+                  ["Coverage", `${plural(cve.cve_count ?? 0, "CVE")} for ${plural(cve.component_count ?? 0, "component")}`],
+                  ["Updated", cve.last_updated && formatDate(cve.last_updated)],
+                  ["Source", cve.source && humanize(cve.source)],
+                  ["YARA", yara.available ? `${plural(yara.total_rules ?? 0, "rule")} in ${yara.valid_groups} of ${yara.total_groups} groups` : "Not available"],
+                  ["ML triage", ml.operational ? `Active, model ${ml.active_version}` : "Inactive, no trained model is installed"],
+                ]}
+              />
+            </Section>
+            <Section title="Limits">
+              <Facts
+                className="border-t border-ink pt-2"
+                items={[
+                  ["Upload", `${formatNumber(limits.max_upload_mb)} MB`],
+                  ["Extracted size", `${formatNumber(limits.max_extracted_mb)} MB`],
+                  ["Extracted files", formatNumber(limits.max_extracted_files)],
+                  ["Nested archives", `${formatNumber(limits.max_recursion_depth)} levels`],
+                  ["Extraction time", `${formatNumber(limits.extraction_timeout_s)} s`],
+                ]}
+              />
+            </Section>
+            <Section title="Runtime">
+              <Facts
+                className="border-t border-ink pt-2"
+                items={[
+                  ["API", DEMO_MODE ? "Saved data, no live API" : health?.status === "ok" ? "Online" : "Offline"],
+                  ["FirmScope", systemInfo.version],
+                  ["System", `${plat.system || "unknown"} ${plat.release || ""} ${plat.machine || ""}`],
+                  ["Python", plat.python_version],
+                ]}
+              />
+            </Section>
           </div>
-          <dl className="mt-3 space-y-2 text-xs">
-            <div className="flex justify-between">
-              <dt className="text-slate-600">Backend API</dt>
-              <dd className={`font-bold ${health?.status === "ok" ? "text-emerald-700" : "text-red-700"}`}>
-                {health?.status === "ok" ? "Online" : "Offline"}
-              </dd>
+          <Section title="Tools">
+            <div className="grid gap-x-10 gap-y-8 lg:grid-cols-2 xl:grid-cols-3">
+              {TOOL_GROUPS.map(([title, group]) => (
+                <ToolGroup key={title} title={title} tools={group} status={tools} />
+              ))}
+              <ToolGroup title="Other" tools={other} status={tools} />
             </div>
-            <div className="flex justify-between">
-              <dt className="text-slate-600">Frontend Dashboard</dt>
-              <dd className="font-bold text-emerald-700">Active (React 18 / Vite)</dd>
-            </div>
-            <div className="flex justify-between">
-              <dt className="text-slate-600">Operating System</dt>
-              <dd className="font-mono text-slate-900">
-                {plat.system || "—"} {plat.release || ""} ({plat.machine || "—"})
-              </dd>
-            </div>
-            <div className="flex justify-between">
-              <dt className="text-slate-600">Python Runtime</dt>
-              <dd className="font-mono text-slate-900">{plat.python_version || "—"}</dd>
-            </div>
-          </dl>
-        </div>
-
-        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-          <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-slate-500">
-            <Database className="h-4 w-4 text-indigo-600" />
-            Offline Intelligence &amp; ML
-          </div>
-          <dl className="mt-3 space-y-2 text-xs">
-            <div className="flex justify-between">
-              <dt className="text-slate-600">CVE Database</dt>
-              <dd className="font-semibold text-slate-900">
-                {cve.valid ? `Valid (v${cve.version})` : "Unavailable"}
-              </dd>
-            </div>
-            <div className="flex justify-between">
-              <dt className="text-slate-600">Indexed CVEs / Components</dt>
-              <dd className="font-semibold text-slate-900">
-                {cve.total_cves ?? 0} CVEs / {cve.component_count ?? 0} components
-              </dd>
-            </div>
-            <div className="flex justify-between">
-              <dt className="text-slate-600">YARA Rule Engine</dt>
-              <dd className="font-semibold text-slate-900">
-                {yara.yara_available ? `${yara.valid_groups} valid groups` : "Unavailable"}
-              </dd>
-            </div>
-            <div className="flex justify-between">
-              <dt className="text-slate-600">ML Triage Model</dt>
-              <dd className="font-semibold text-amber-700">
-                {ml.model_loaded ? `Loaded (${ml.active_model})` : "Inactive (No Trained Model)"}
-              </dd>
-            </div>
-          </dl>
-        </div>
-
-        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-          <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-slate-500">
-            <Shield className="h-4 w-4 text-indigo-600" />
-            Security &amp; Resource Limits
-          </div>
-          <dl className="mt-3 space-y-2 text-xs">
-            <div className="flex justify-between">
-              <dt className="text-slate-600">Max Upload Size</dt>
-              <dd className="font-semibold text-slate-900">{limits.max_upload_mb ?? 200} MB</dd>
-            </div>
-            <div className="flex justify-between">
-              <dt className="text-slate-600">Max Extracted Size</dt>
-              <dd className="font-semibold text-slate-900">{limits.max_extracted_mb ?? 1024} MB</dd>
-            </div>
-            <div className="flex justify-between">
-              <dt className="text-slate-600">Max Extracted Files</dt>
-              <dd className="font-semibold text-slate-900">{limits.max_extracted_files ?? 50000}</dd>
-            </div>
-            <div className="flex justify-between">
-              <dt className="text-slate-600">Max Depth / Timeout</dt>
-              <dd className="font-semibold text-slate-900">
-                {limits.max_recursion_depth ?? 4} levels / {limits.extraction_timeout_s ?? 120}s
-              </dd>
-            </div>
-          </dl>
-        </div>
-      </div>
-
-      {/* Extraction & Static Analysis Utilities */}
-      <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-        <h3 className="text-sm font-bold text-slate-900 mb-3">
-          Extraction &amp; Static Analysis Utilities
-        </h3>
-        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
-          {Object.entries(tools).map(([toolName, ok]) => (
-            <div
-              key={toolName}
-              className={`flex items-center justify-between rounded-lg border px-3 py-2 text-xs ${
-                ok
-                  ? "border-emerald-200 bg-emerald-50/50 text-emerald-900"
-                  : "border-slate-200 bg-slate-50 text-slate-500"
-              }`}
-            >
-              <span className="font-mono font-medium truncate">{toolName}</span>
-              {ok ? (
-                <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
-              ) : (
-                <XCircle className="h-4 w-4 text-slate-400 shrink-0" />
-              )}
-            </div>
-          ))}
-        </div>
-      </div>
+          </Section>
+        </>
+      )}
     </div>
   );
 }

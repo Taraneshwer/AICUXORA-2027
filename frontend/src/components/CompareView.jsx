@@ -1,565 +1,503 @@
-import React, { useEffect, useState } from "react";
-import {
-  AlertTriangle,
-  ArrowDownRight,
-  ArrowUpRight,
-  CheckCircle2,
-  FileText,
-  GitCompare,
-  HelpCircle,
-  Minus,
-  Trash2,
-} from "lucide-react";
-import {
-  createComparison,
-  deleteComparison,
-  fetchComparisonDetail,
-  getComparisonReportUrl,
-} from "../api/client.js";
-import { formatDate, formatDuration } from "../utils/releaseDecision.js";
+import React, { useEffect, useMemo, useState } from "react";
+import * as Tabs from "@radix-ui/react-tabs";
+import { ArrowLeftRight, ArrowRight, Check, CircleHelp, Equal, Plus, Trash2 } from "lucide-react";
+import Button from "./ui/Button.jsx";
+import IconButton from "./ui/IconButton.jsx";
+import Select from "./ui/Select.jsx";
+import DataTable from "./ui/DataTable.jsx";
+import ComparisonsTable from "./ComparisonsTable.jsx";
+import FindingsTable from "./FindingsTable.jsx";
+import { Loading, Notice, PageHeader, Section } from "./ui/layout.jsx";
+import { DecisionMark, ScoreScale, SeverityCount, Status, countsUnknown, severityLabel } from "./marks.jsx";
+import { DEMO_MODE, createComparison, fetchComparisonDetail, getComparisonReportUrl } from "../api/client.js";
+import { href, navigate } from "../hooks/useHashRoute.js";
+import { COMPARABLE_STATUSES } from "../utils/labels.js";
+import { formatDate, formatDelta, formatNumber, plural } from "../utils/format.js";
 
-const SEV_BADGE = {
-  critical: "bg-red-50 text-red-700 border-red-200",
-  high: "bg-orange-50 text-orange-700 border-orange-200",
-  medium: "bg-yellow-50 text-yellow-800 border-yellow-300",
-  low: "bg-blue-50 text-blue-700 border-blue-200",
-  info: "bg-slate-100 text-slate-600 border-slate-200",
-};
-
-const DECISION_BADGE = {
-  ready_to_release: "bg-emerald-50 text-emerald-800 border-emerald-300",
-  release_with_fixes: "bg-orange-50 text-orange-800 border-orange-300",
-  hold_release: "bg-red-50 text-red-800 border-red-300",
-  cannot_decide: "bg-amber-50 text-amber-800 border-amber-300",
-};
-
-const BUCKET_META = [
-  { key: "new", label: "New (Regressions)", accent: "border-t-red-600 text-red-700 bg-red-50/40" },
-  { key: "unconfirmed", label: "Unconfirmed", accent: "border-t-indigo-500 text-indigo-700 bg-indigo-50/40" },
-  { key: "remaining", label: "Remaining", accent: "border-t-amber-500 text-amber-800 bg-amber-50/40" },
-  { key: "resolved", label: "Resolved", accent: "border-t-emerald-600 text-emerald-700 bg-emerald-50/40" },
+const BUCKETS = [
+  {
+    key: "new",
+    label: "New",
+    icon: Plus,
+    fill: "bg-ink text-sheet",
+    means: "Found only in the updated version. Check these before release.",
+    empty: "The updated version introduced no new findings.",
+  },
+  {
+    key: "unconfirmed",
+    label: "Unconfirmed",
+    icon: CircleHelp,
+    fill: "hatch border-y border-ink text-ink",
+    means: "Missing from the updated scan, but that scan did not cover enough to call them fixed.",
+    empty: "Nothing is unconfirmed: the updated scan covered enough to judge every earlier finding.",
+  },
+  {
+    key: "remaining",
+    label: "Remaining",
+    icon: Equal,
+    fill: "bg-petrol-pale text-ink",
+    means: "Found in both versions.",
+    empty: "No findings carried over from the original.",
+  },
+  {
+    key: "resolved",
+    label: "Resolved",
+    icon: Check,
+    fill: "bg-petrol text-sheet",
+    means: "Found in the original and no longer detected in a completed scan of the updated version.",
+    empty: "No earlier finding is confirmed as resolved.",
+  },
 ];
+const BUCKET = Object.fromEntries(BUCKETS.map((b) => [b.key, b]));
 
-function FirmwareCard({ title, meta }) {
-  if (!meta) return null;
-  const dec = meta.release_decision || { decision: "CANNOT DECIDE", key: "cannot_decide" };
-  const isIncomplete = meta.status !== "completed";
+/* ---------- picking a pair ---------- */
+
+function scanOption(s) {
+  const score = s.risk_score != null ? `score ${s.risk_score}` : "no score";
+  return { value: s.id, label: s.filename, detail: `${formatDate(s.created_at)}, ${s.status}, ${score}, ${s.id}` };
+}
+
+/** Newest scan is the update, the one before it the original, unless the user came from a specific scan. */
+function defaultPair(scans, seedId) {
+  const seed = Math.max(0, scans.findIndex((s) => s.id === seedId));
+  const older = scans[seed + 1];
+  if (older) return [older.id, scans[seed].id];
+  return [scans[seed]?.id || "", scans[seed - 1]?.id || ""];
+}
+
+function PairPicker({ scans, seedId, comparisons, onCreated }) {
+  const eligible = useMemo(() => scans.filter((s) => COMPARABLE_STATUSES.has(s.status)), [scans]);
+  const [pair, setPair] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [originalId, updatedId] = pair || defaultPair(eligible, seedId);
+
+  useEffect(() => setPair(null), [seedId]);
+
+  if (eligible.length < 2) {
+    return (
+      <Notice
+        title="Two finished scans are needed"
+        action={!DEMO_MODE && <Button href={href("scans")}>Scan firmware</Button>}
+      >
+        {eligible.length === 1
+          ? `Only ${eligible[0].filename} is ready. Scan another version of it to compare.`
+          : "Scan the original and the updated firmware first. Failed and cancelled scans cannot be compared."}
+      </Notice>
+    );
+  }
+
+  const options = eligible.map(scanOption);
+  const unsavedInDemo =
+    DEMO_MODE && !comparisons.some((c) => c.original_scan_id === originalId && c.updated_scan_id === updatedId);
+
+  const run = async () => {
+    setBusy(true);
+    setError("");
+    try {
+      const created = await createComparison(originalId, updatedId);
+      await onCreated();
+      navigate("compare", created.id);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
   return (
-    <div
-      className={`rounded-xl border p-5 shadow-sm ${
-        isIncomplete ? "border-amber-300 bg-amber-50/30" : "border-slate-200 bg-white"
-      }`}
-    >
-      <div className="flex items-start justify-between gap-2">
+    <div>
+      <div className="grid items-end gap-3 lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)_auto]">
         <div className="min-w-0">
-          <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">{title}</div>
-          <div className="truncate text-base font-bold text-slate-900" title={meta.filename}>
-            {meta.filename}
-          </div>
-          <div className="mt-0.5 text-xs text-slate-500">
-            ID: <code className="font-mono text-slate-700">{meta.id}</code> &bull; Status:{" "}
-            <strong className="uppercase text-slate-700">{meta.status}</strong>
-          </div>
+          <label htmlFor="original" className="mb-1 block font-medium">
+            Original
+          </label>
+          <Select id="original" value={originalId} onChange={(v) => setPair([v, updatedId])} options={options} className="w-full" />
         </div>
-        <span
-          className={`shrink-0 rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${
-            DECISION_BADGE[dec.key] || DECISION_BADGE.cannot_decide
-          }`}
+        <IconButton label="Swap original and updated" icon={ArrowLeftRight} onClick={() => setPair([updatedId, originalId])} className="mb-0.5" />
+        <div className="min-w-0">
+          <label htmlFor="updated" className="mb-1 block font-medium">
+            Updated
+          </label>
+          <Select id="updated" value={updatedId} onChange={(v) => setPair([originalId, v])} options={options} className="w-full" />
+        </div>
+        <Button
+          variant="primary"
+          onClick={run}
+          disabled={busy || !originalId || !updatedId || originalId === updatedId || unsavedInDemo}
         >
-          {dec.decision}
-        </span>
+          {busy ? "Comparing" : "Compare"}
+        </Button>
       </div>
-
-      <div className="mt-4 grid grid-cols-2 gap-2.5 text-xs sm:grid-cols-4">
-        <div className="rounded-lg border border-slate-200 bg-slate-50 p-2.5">
-          <div className="text-slate-500">Risk Score</div>
-          <div className="mt-0.5 text-base font-extrabold text-slate-900">
-            {meta.risk_score != null ? `${meta.risk_score}/100` : "N/A"}
-          </div>
+      {originalId === updatedId && <p className="mt-2 text-ink-2">Choose two different scans.</p>}
+      {unsavedInDemo && originalId !== updatedId && (
+        <p className="mt-2 text-ink-2">
+          This demo is read-only and has no saved result for this pair. Open a saved comparison below, or run FirmScope
+          locally to compare any two scans.
+        </p>
+      )}
+      {error && (
+        <div className="mt-3">
+          <Notice role="alert" title="The comparison did not run">
+            {error}
+          </Notice>
         </div>
-        <div className="rounded-lg border border-slate-200 bg-slate-50 p-2.5">
-          <div className="text-slate-500">Architecture</div>
-          <div className="mt-0.5 text-sm font-bold text-slate-900">{meta.arch || "unknown"}</div>
-        </div>
-        <div className="rounded-lg border border-slate-200 bg-slate-50 p-2.5">
-          <div className="text-slate-500">Files</div>
-          <div className="mt-0.5 text-sm font-bold text-slate-900">{meta.file_count ?? 0}</div>
-        </div>
-        <div className="rounded-lg border border-slate-200 bg-slate-50 p-2.5">
-          <div className="text-slate-500">Duration</div>
-          <div className="mt-0.5 text-sm font-bold text-slate-900">
-            {formatDuration(meta.duration_seconds)}
-          </div>
-        </div>
-      </div>
-
-      <div className="mt-3 flex flex-wrap gap-2 text-[11px] text-slate-600">
-        <span>Crit: <strong className="text-red-700">{meta.severity_counts?.critical ?? 0}</strong></span>
-        <span>High: <strong className="text-orange-700">{meta.severity_counts?.high ?? 0}</strong></span>
-        <span>Med: <strong className="text-yellow-700">{meta.severity_counts?.medium ?? 0}</strong></span>
-        <span>Low: <strong className="text-blue-700">{meta.severity_counts?.low ?? 0}</strong></span>
-      </div>
+      )}
     </div>
   );
 }
 
-export default function CompareView({
-  scans,
-  comparisons = [],
-  preselectedScanId = "",
-  onRefreshComparisons,
-}) {
-  const comparableScans = scans.filter((s) =>
-    ["completed", "partial", "inconclusive"].includes(s.status)
+/* ---------- the result ---------- */
+
+const decisionOf = (meta) => {
+  const d = meta.release_decision || { key: "cannot_decide", decision: "Cannot decide" };
+  const text = d.decision.toLowerCase();
+  return { key: d.key, label: text.charAt(0).toUpperCase() + text.slice(1) };
+};
+
+function headline(comp) {
+  const { counts } = comp;
+  const parts = ["resolved", "new", "remaining"].map((k) => `${counts[k]}\u00a0${k}`);
+  if (counts.unconfirmed) parts.push(`${counts.unconfirmed}\u00a0unconfirmed`);
+  return parts.join(", ");
+}
+
+function scoreSentence(comp) {
+  const d = comp.risk_delta;
+  if (d == null) return "The scores cannot be compared because at least one scan is incomplete.";
+  if (d === 0) return "The risk score did not change.";
+  return `The risk score went ${d < 0 ? "down" : "up"} by ${plural(Math.abs(d), "point")}.`;
+}
+
+function VersionTable({ original, updated, delta }) {
+  const rows = [
+    ["Release decision", (m) => <DecisionMark decision={decisionOf(m)} />],
+    [
+      "Risk score",
+      (m) => (m.risk_score != null ? `${m.status === "partial" ? "at least " : ""}${m.risk_score}` : "No score"),
+      delta == null ? "–" : formatDelta(delta),
+    ],
+    ...["critical", "high", "medium", "low"].map((s) => [
+      severityLabel(s),
+      (m) => <SeverityCount severity={s} count={m.severity_counts?.[s]} unknown={countsUnknown(m)} />,
+      delta == null ? "–" : formatDelta((updated.severity_counts?.[s] ?? 0) - (original.severity_counts?.[s] ?? 0)),
+    ]),
+    ["Scan status", (m) => <Status value={m.status} />],
+    ["Files", (m) => formatNumber(m.file_count), formatDelta((updated.file_count ?? 0) - (original.file_count ?? 0))],
+    ["Architecture", (m) => m.arch || "unknown"],
+  ];
+  const name = (m) => (
+    <a href={href("scans", m.id)} className="link wrap-any font-medium">
+      {m.filename}
+    </a>
+  );
+  return (
+    <table className="w-full table-fixed text-sm">
+      <caption className="sr-only">Original and updated firmware side by side</caption>
+      <colgroup>
+        <col className="w-[24%]" />
+        <col />
+        <col />
+        <col className="w-[15%]" />
+      </colgroup>
+      <thead>
+        <tr className="border-b border-ink text-left align-bottom">
+          <td />
+          <th scope="col" className="px-2 py-1.5 font-normal">
+            <span className="block text-ink-2">Original</span>
+            {name(original)}
+          </th>
+          <th scope="col" className="px-2 py-1.5 font-normal">
+            <span className="block text-ink-2">Updated</span>
+            {name(updated)}
+          </th>
+          <th scope="col" className="py-1.5 pl-2 text-right font-normal text-ink-2">
+            Change
+          </th>
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map(([label, render, change]) => (
+          <tr key={label} className="border-b border-rule align-top">
+            <th scope="row" className="py-1.5 pr-2 text-left font-normal text-ink-2">
+              {label}
+            </th>
+            <td className="px-2 py-1.5 tabular-nums [&>span]:whitespace-normal">{render(original)}</td>
+            <td className="px-2 py-1.5 tabular-nums [&>span]:whitespace-normal">{render(updated)}</td>
+            <td className="py-1.5 pl-2 text-right font-medium tabular-nums">{change}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
+/**
+ * Two aligned bars. Findings present in both versions share a column, so what
+ * was dropped sticks out on the left and what was added sticks out on the right.
+ */
+function ChangeDiagram({ counts, onPick }) {
+  const order = ["resolved", "unconfirmed", "remaining", "new"].filter((k) => counts[k] > 0);
+  if (order.length === 0) return <p className="text-ink-2">Neither version has findings to compare.</p>;
+  const columns = order.map((k) => `minmax(2.25rem, ${counts[k]}fr)`).join(" ");
+
+  const segment = (key, name) => {
+    const b = BUCKET[key];
+    return (
+      <button
+        key={key}
+        type="button"
+        onClick={() => onPick(key)}
+        aria-label={`${counts[key]} ${b.label.toLowerCase()}, in ${name}. Show the list.`}
+        className={`h-10 text-left font-semibold tabular-nums hover:opacity-85 ${b.fill}`}
+      >
+        <span className={key === "unconfirmed" ? "ml-1.5 bg-sheet px-1" : "px-2"}>{counts[key]}</span>
+      </button>
+    );
+  };
+  const bar = (name, present) => (
+    <>
+      <div className="self-center text-sm text-ink-2">{name}</div>
+      <div className="grid" style={{ gridTemplateColumns: columns }}>
+        {order.map((k) => (present.includes(k) ? segment(k, name) : <div key={k} className="h-10 border-y border-dashed border-rule" />))}
+      </div>
+    </>
   );
 
-  const [originalId, setOriginalId] = useState(preselectedScanId || "");
-  const [updatedId, setUpdatedId] = useState("");
-  const [activeComp, setActiveComp] = useState(null);
-  const [activeBucket, setActiveBucket] = useState("new");
-  const [isRunning, setIsRunning] = useState(false);
+  return (
+    <div>
+      <div className="grid grid-cols-[4.5rem_minmax(0,1fr)] gap-y-1.5">
+        {bar("Original", ["resolved", "unconfirmed", "remaining"])}
+        {bar("Updated", ["remaining", "new"])}
+      </div>
+      <ul className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-sm sm:pl-[4.5rem]">
+        {order.map((k) => (
+          <li key={k} className="flex items-center gap-1.5">
+            <span className={`h-3 w-3 ${BUCKET[k].fill}`} aria-hidden="true" />
+            {BUCKET[k].label}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+const COMPONENT_COLUMNS = [
+  { accessorKey: "name", header: "Component", cell: ({ getValue }) => <span className="wrap-any font-medium">{getValue()}</span> },
+  { accessorKey: "change", header: "Change" },
+  {
+    accessorKey: "from",
+    header: "Original",
+    cell: ({ getValue }) => <span className="wrap-any font-mono text-xs leading-5">{getValue() || "–"}</span>,
+  },
+  {
+    accessorKey: "to",
+    header: "Updated",
+    cell: ({ getValue }) => <span className="wrap-any font-mono text-xs leading-5">{getValue() || "–"}</span>,
+  },
+];
+
+/** Without full coverage a missing component was only not found, which is not the same as removed. */
+function ComponentChanges({ changes, comparable }) {
+  const rows = useMemo(
+    () => [
+      ...(changes.changed || []).map((c) => ({ name: c.name, change: "Version changed", from: c.original_version, to: c.updated_version })),
+      ...(changes.added || []).map((c) => ({ name: c.name, change: comparable ? "Added" : "Only found in updated", from: null, to: c.version || "unknown" })),
+      ...(changes.removed || []).map((c) => ({ name: c.name, change: comparable ? "Removed" : "Not found in updated", from: c.version || "unknown", to: null })),
+    ],
+    [changes, comparable]
+  );
+  return (
+    <DataTable
+      caption="Component changes"
+      columns={COMPONENT_COLUMNS}
+      data={rows}
+      getRowId={(r) => `${r.change}-${r.name}`}
+      empty="No component was added, removed or changed version."
+    />
+  );
+}
+
+function ComparisonResult({ comp, onDelete }) {
+  const { counts, original_scan: original, updated_scan: updated } = comp;
+  const [bucket, setBucket] = useState(BUCKETS.find((b) => counts[b.key] > 0)?.key || "new");
+  const changes = comp.component_changes || {};
+  const listRef = React.useRef(null);
+
+  return (
+    <div className="space-y-8">
+      <PageHeader
+        title={headline(comp)}
+        actions={
+          <>
+            <Button href={getComparisonReportUrl(comp.id, "html")} target="_blank" rel="noreferrer">
+              HTML report
+            </Button>
+            <Button href={getComparisonReportUrl(comp.id, "json")} download={`comparison-${comp.id}.json`}>
+              JSON
+            </Button>
+            <IconButton
+              label="Delete this comparison"
+              icon={Trash2}
+              unavailable={DEMO_MODE && "Deleting is not available in the read-only demo."}
+              onClick={() => onDelete(comp)}
+            />
+          </>
+        }
+      >
+        <span className="wrap-any">{original.filename}</span>
+        <ArrowRight className="mx-1.5 inline h-4 w-4" strokeWidth={1.75} aria-label="compared with" />
+        <span className="wrap-any">{updated.filename}</span>
+        <div className="mt-2 flex flex-wrap items-center gap-x-2">
+          Updated version: <DecisionMark decision={decisionOf(updated)} />
+        </div>
+        <div>{scoreSentence(comp)}</div>
+      </PageHeader>
+
+      {comp.compatibility_warnings?.length > 0 && (
+        <Notice unknown title="This comparison has gaps">
+          <ul className="list-disc pl-5">
+            {comp.compatibility_warnings.map((w) => (
+              <li key={w}>{w}</li>
+            ))}
+          </ul>
+        </Notice>
+      )}
+
+      <Section title="What happened to the findings">
+        <ChangeDiagram
+          counts={counts}
+          onPick={(key) => {
+            setBucket(key);
+            listRef.current?.scrollIntoView({ block: "start" });
+          }}
+        />
+      </Section>
+
+      <div className="grid gap-x-10 gap-y-8 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+        <Section title="Side by side">
+          <VersionTable original={original} updated={updated} delta={comp.risk_delta} />
+        </Section>
+        <div className="space-y-8">
+          <Section title="Risk score">
+            <div className="space-y-3 border-t border-ink pt-3">
+              {[
+                ["Original", original],
+                ["Updated", updated],
+              ].map(([label, m]) => (
+                <div key={label}>
+                  <p className="mb-1">
+                    {label}: <span className="font-semibold tabular-nums">{m.risk_score ?? "no score"}</span>
+                  </p>
+                  <ScoreScale score={m.risk_score} lowerBound={m.status !== "completed"} />
+                </div>
+              ))}
+            </div>
+          </Section>
+          <Section title="Next steps">
+            <ul className="list-disc space-y-1 border-t border-ink pl-5 pt-3 marker:text-ink-3">
+              {(comp.recommendations || []).map((r) => (
+                <li key={r}>{r}</li>
+              ))}
+            </ul>
+          </Section>
+        </div>
+      </div>
+
+      <div ref={listRef} className="scroll-mt-4">
+        <Tabs.Root value={bucket} onValueChange={setBucket}>
+          <Tabs.List aria-label="Findings by change" className="grid grid-cols-2 border-b border-ink sm:grid-cols-4">
+            {BUCKETS.map((b) => {
+              const Icon = b.icon;
+              return (
+                <Tabs.Trigger
+                  key={b.key}
+                  value={b.key}
+                  className="flex items-center gap-2 border-b-[3px] border-transparent px-3 py-2 text-left text-lg text-ink-2 hover:bg-sheet data-[state=active]:border-petrol data-[state=active]:bg-sheet data-[state=active]:text-ink"
+                >
+                  <Icon className="h-4 w-4 shrink-0" strokeWidth={2} aria-hidden="true" />
+                  <span className="font-semibold tabular-nums">{counts[b.key] ?? 0}</span>
+                  {b.label}
+                </Tabs.Trigger>
+              );
+            })}
+          </Tabs.List>
+          {BUCKETS.map((b) => (
+            <Tabs.Content key={b.key} value={b.key} className="pt-3">
+              <p className="mb-3 text-ink-2">{b.means}</p>
+              <FindingsTable
+                findings={comp.findings?.[b.key] || []}
+                caption={`${b.label} findings`}
+                empty={b.empty}
+              />
+            </Tabs.Content>
+          ))}
+        </Tabs.Root>
+      </div>
+
+      <Section
+        title="Component changes"
+        note={`${plural(changes.unchanged_count ?? 0, "component")} unchanged. ${changes.original_total ?? 0} in the original, ${
+          changes.updated_total ?? 0
+        } in the updated version.`}
+      >
+        <ComponentChanges changes={changes} comparable={comp.comparable} />
+      </Section>
+    </div>
+  );
+}
+
+export default function CompareView({ comparisonId, seedId, loading, scans, comparisons, onRefresh, onDelete }) {
+  const [comp, setComp] = useState(null);
   const [error, setError] = useState("");
 
   useEffect(() => {
-    if (preselectedScanId) {
-      setOriginalId(preselectedScanId);
-    }
-  }, [preselectedScanId]);
-
-  useEffect(() => {
-    if (!originalId && comparableScans.length >= 1) {
-      setOriginalId(comparableScans[0].id);
-    }
-    if (!updatedId && comparableScans.length >= 2) {
-      const second = comparableScans.find((s) => s.id !== (originalId || comparableScans[0].id));
-      if (second) setUpdatedId(second.id);
-    }
-  }, [comparableScans, originalId, updatedId]);
-
-  const handleRunComparison = async () => {
-    if (!originalId || !updatedId) return;
-    setIsRunning(true);
+    setComp(null);
     setError("");
-    try {
-      const created = await createComparison(originalId, updatedId);
-      setActiveComp(created);
-      setActiveBucket(
-        created.counts.new > 0
-          ? "new"
-          : created.counts.unconfirmed > 0
-          ? "unconfirmed"
-          : created.counts.resolved > 0
-          ? "resolved"
-          : "remaining"
-      );
-      if (onRefreshComparisons) await onRefreshComparisons();
-    } catch (err) {
-      setError(err.message || "Comparison failed");
-    } finally {
-      setIsRunning(false);
-    }
-  };
+    if (!comparisonId) return undefined;
+    let current = true;
+    fetchComparisonDetail(comparisonId)
+      .then((data) => current && setComp(data))
+      .catch((err) => current && setError(err.message));
+    return () => {
+      current = false;
+    };
+  }, [comparisonId]);
 
-  const handleOpenSaved = async (compId) => {
-    setError("");
-    try {
-      const detail = await fetchComparisonDetail(compId);
-      setActiveComp(detail);
-      setActiveBucket(
-        detail.counts?.new > 0
-          ? "new"
-          : detail.counts?.unconfirmed > 0
-          ? "unconfirmed"
-          : detail.counts?.resolved > 0
-          ? "resolved"
-          : "remaining"
-      );
-    } catch (err) {
-      setError(err.message);
-    }
-  };
-
-  const handleDeleteSaved = async (compId) => {
-    try {
-      await deleteComparison(compId);
-      if (activeComp?.id === compId) setActiveComp(null);
-      if (onRefreshComparisons) await onRefreshComparisons();
-    } catch (err) {
-      setError(err.message);
-    }
-  };
-
-  const activeItems = activeComp?.findings?.[activeBucket] || [];
-
-  return (
-    <div className="space-y-6">
-      {/* Selector Card */}
-      <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div>
-            <h2 className="text-lg font-bold text-slate-900">Comparative Firmware Vulnerability Analysis</h2>
-            <p className="mt-1 text-xs text-slate-600">
-              Compare two persisted firmware scans using normalized finding identities without re-extracting images.
-              Missing findings are marked <strong>UNCONFIRMED</strong> whenever the updated scan is incomplete.
-            </p>
-          </div>
-        </div>
-
-        {comparableScans.length < 2 ? (
-          <div className="mt-4 rounded-lg border border-dashed border-slate-300 bg-slate-50 p-6 text-center text-sm text-slate-600">
-            At least two finished scans are required to run a comparison. Currently {comparableScans.length}{" "}
-            eligible scan{comparableScans.length === 1 ? "" : "s"} available.
-          </div>
-        ) : (
-          <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-12 items-end">
-            <div className="md:col-span-5">
-              <label htmlFor="comp-original" className="block text-xs font-semibold text-slate-700 mb-1">
-                Original Firmware (Baseline)
-              </label>
-              <select
-                id="comp-original"
-                value={originalId}
-                onChange={(e) => setOriginalId(e.target.value)}
-                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none"
-              >
-                {comparableScans.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.filename} [{s.status}] — {s.risk_score != null ? `${s.risk_score}/100` : "N/A"} ({s.id})
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="md:col-span-5">
-              <label htmlFor="comp-updated" className="block text-xs font-semibold text-slate-700 mb-1">
-                Updated Firmware (Candidate)
-              </label>
-              <select
-                id="comp-updated"
-                value={updatedId}
-                onChange={(e) => setUpdatedId(e.target.value)}
-                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none"
-              >
-                {comparableScans.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.filename} [{s.status}] — {s.risk_score != null ? `${s.risk_score}/100` : "N/A"} ({s.id})
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="md:col-span-2">
-              <button
-                type="button"
-                disabled={isRunning || !originalId || !updatedId || originalId === updatedId}
-                onClick={handleRunComparison}
-                className="w-full inline-flex items-center justify-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-indigo-700 disabled:opacity-50"
-              >
-                <GitCompare className="h-4 w-4" />
-                {isRunning ? "Comparing..." : "Compare"}
-              </button>
-            </div>
-          </div>
-        )}
-
-        {error && (
-          <div className="mt-4 rounded-lg border border-red-200 bg-red-50 px-4 py-2.5 text-xs text-red-800">
+  if (comparisonId) {
+    return (
+      <div className="space-y-4">
+        <a href={href("compare")} className="link text-sm">
+          All comparisons
+        </a>
+        {error ? (
+          <Notice role="alert" title="This comparison could not be opened">
             {error}
-          </div>
+          </Notice>
+        ) : comp ? (
+          <ComparisonResult key={comp.id} comp={comp} onDelete={onDelete} />
+        ) : (
+          <Loading>Loading comparison</Loading>
         )}
       </div>
+    );
+  }
 
-      {/* Active Comparison Results */}
-      {activeComp && (
-        <div className="space-y-5">
-          {activeComp.compatibility_warnings?.length > 0 && (
-            <div className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-xs text-amber-900">
-              <div className="flex items-center gap-2 font-bold mb-1">
-                <AlertTriangle className="h-4 w-4 text-amber-600" />
-                Coverage &amp; Compatibility Limitations
-              </div>
-              <ul className="list-disc pl-5 space-y-1">
-                {activeComp.compatibility_warnings.map((w, idx) => (
-                  <li key={idx}>{w}</li>
-                ))}
-              </ul>
-            </div>
-          )}
-
-          {/* Trend & Export Bar */}
-          <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-slate-200 bg-white px-5 py-4 shadow-sm">
-            <div className="flex items-center gap-3">
-              {activeComp.risk_trend === "improved" ? (
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-700">
-                  <ArrowDownRight className="h-4 w-4" />
-                  Security Improved ({activeComp.risk_delta} pts)
-                </span>
-              ) : activeComp.risk_trend === "regressed" ? (
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-red-200 bg-red-50 px-3 py-1 text-xs font-bold text-red-700">
-                  <ArrowUpRight className="h-4 w-4" />
-                  Security Regressed (+{activeComp.risk_delta} pts)
-                </span>
-              ) : activeComp.risk_trend === "unchanged" ? (
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-100 px-3 py-1 text-xs font-bold text-slate-700">
-                  <Minus className="h-4 w-4" />
-                  Risk Score Unchanged (0 pts)
-                </span>
-              ) : (
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-300 bg-amber-50 px-3 py-1 text-xs font-bold text-amber-800">
-                  <HelpCircle className="h-4 w-4" />
-                  Inconclusive Risk Delta
-                </span>
-              )}
-              <span className="text-xs text-slate-500">
-                Comparison ID: <code className="font-mono text-slate-700">{activeComp.id}</code>
-              </span>
-            </div>
-
-            <div className="flex flex-wrap gap-2">
-              <a
-                href={getComparisonReportUrl(activeComp.id, "html")}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-indigo-700"
-              >
-                <FileText className="h-3.5 w-3.5" />
-                Comparison HTML Report
-              </a>
-              <a
-                href={getComparisonReportUrl(activeComp.id, "json")}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-              >
-                Download JSON
-              </a>
-            </div>
-          </div>
-
-          {/* Original vs Updated Firmware Cards */}
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-            <FirmwareCard title="Original Firmware (Baseline)" meta={activeComp.original_scan} />
-            <FirmwareCard title="Updated Firmware (Candidate)" meta={activeComp.updated_scan} />
-          </div>
-
-          {/* 4 Classification Buckets */}
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            {BUCKET_META.map((b) => (
-              <button
-                key={b.key}
-                type="button"
-                onClick={() => setActiveBucket(b.key)}
-                className={`rounded-xl border border-t-4 p-4 text-left transition ${b.accent} ${
-                  activeBucket === b.key
-                    ? "ring-2 ring-indigo-500 border-slate-300 shadow-sm"
-                    : "border-slate-200 hover:border-slate-300"
-                }`}
-              >
-                <div className="text-2xl font-extrabold">{activeComp.counts?.[b.key] ?? 0}</div>
-                <div className="mt-0.5 text-xs font-semibold uppercase tracking-wide text-slate-700">
-                  {b.label}
-                </div>
-              </button>
-            ))}
-          </div>
-
-          {/* Bucket Findings Table */}
-          <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-            <h3 className="text-sm font-bold uppercase tracking-wider text-slate-800 mb-3">
-              {BUCKET_META.find((b) => b.key === activeBucket)?.label} ({activeItems.length})
-            </h3>
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-sm">
-                <thead>
-                  <tr className="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold uppercase text-slate-500">
-                    <th className="py-2.5 pl-3 pr-3">Severity</th>
-                    <th className="py-2.5 pr-3">Finding &amp; Evidence</th>
-                    <th className="py-2.5 pr-3">Module</th>
-                    <th className="py-2.5 pr-3">File Path</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-200">
-                  {activeItems.map((item, idx) => (
-                    <tr key={`${item.identity}-${idx}`} className="hover:bg-slate-50">
-                      <td className="py-3 pl-3 pr-3 align-top">
-                        <span
-                          className={`inline-block rounded border px-2 py-0.5 text-[11px] font-bold uppercase ${
-                            SEV_BADGE[item.severity] || SEV_BADGE.info
-                          }`}
-                        >
-                          {item.severity}
-                        </span>
-                      </td>
-                      <td className="py-3 pr-3 align-top">
-                        <div className="font-medium text-slate-900">
-                          {item.title}
-                          {item.cve && (
-                            <span className="ml-2 rounded bg-red-50 px-1.5 py-0.5 text-[11px] font-mono font-semibold text-red-700">
-                              {item.cve}
-                            </span>
-                          )}
-                        </div>
-                        {item.original_evidence && (
-                          <div className="mt-1 text-xs text-slate-600">
-                            <span className="font-semibold text-slate-700">Original: </span>
-                            <code className="font-mono bg-slate-100 px-1.5 py-0.5 rounded break-all">
-                              {item.original_evidence}
-                            </code>
-                          </div>
-                        )}
-                        {item.updated_evidence && (
-                          <div className="mt-1 text-xs text-slate-600">
-                            <span className="font-semibold text-slate-700">Updated: </span>
-                            <code className="font-mono bg-slate-100 px-1.5 py-0.5 rounded break-all">
-                              {item.updated_evidence}
-                            </code>
-                          </div>
-                        )}
-                        {item.comparison_note && (
-                          <div className="mt-1 text-[11px] text-slate-500">{item.comparison_note}</div>
-                        )}
-                      </td>
-                      <td className="py-3 pr-3 align-top text-xs font-mono text-slate-600">
-                        {item.module}
-                      </td>
-                      <td className="py-3 pr-3 align-top text-xs font-mono text-indigo-700 break-all">
-                        {item.file}
-                      </td>
-                    </tr>
-                  ))}
-                  {activeItems.length === 0 && (
-                    <tr>
-                      <td colSpan={4} className="py-8 text-center text-sm text-slate-500">
-                        No findings in this classification bucket.
-                      </td>
-                    </tr>
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </div>
-
-          {/* Component Changes + Recommendations */}
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-            <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-              <h3 className="text-sm font-semibold text-slate-900 mb-3">Software Component Changes</h3>
-              <div className="grid grid-cols-4 gap-2 text-center text-xs mb-3">
-                <div className="rounded-lg bg-emerald-50 border border-emerald-200 p-2">
-                  <div className="text-base font-bold text-emerald-700">
-                    {activeComp.component_changes?.added?.length ?? 0}
-                  </div>
-                  <div className="text-slate-600">Added</div>
-                </div>
-                <div className="rounded-lg bg-slate-50 border border-slate-200 p-2">
-                  <div className="text-base font-bold text-slate-700">
-                    {activeComp.component_changes?.removed?.length ?? 0}
-                  </div>
-                  <div className="text-slate-600">Removed</div>
-                </div>
-                <div className="rounded-lg bg-indigo-50 border border-indigo-200 p-2">
-                  <div className="text-base font-bold text-indigo-700">
-                    {activeComp.component_changes?.changed?.length ?? 0}
-                  </div>
-                  <div className="text-slate-600">Version Diff</div>
-                </div>
-                <div className="rounded-lg bg-slate-50 border border-slate-200 p-2">
-                  <div className="text-base font-bold text-slate-700">
-                    {activeComp.component_changes?.unchanged_count ?? 0}
-                  </div>
-                  <div className="text-slate-600">Unchanged</div>
-                </div>
-              </div>
-              {activeComp.component_changes?.changed?.length > 0 && (
-                <ul className="space-y-1 text-xs text-slate-700">
-                  {activeComp.component_changes.changed.map((c, i) => (
-                    <li key={i} className="flex items-center justify-between rounded bg-slate-50 px-2.5 py-1.5">
-                      <span className="font-semibold">{c.name}</span>
-                      <span className="font-mono text-slate-600">
-                        {c.original_version} &rarr; <strong className="text-indigo-700">{c.updated_version}</strong>
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-
-            <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-              <h3 className="text-sm font-semibold text-slate-900 mb-3">Security Recommendations</h3>
-              <ul className="space-y-2 text-xs text-slate-700">
-                {(activeComp.recommendations || []).map((rec, i) => (
-                  <li key={i} className="flex items-start gap-2">
-                    <CheckCircle2 className="h-4 w-4 text-indigo-600 shrink-0 mt-0.5" />
-                    <span>{rec}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Saved Comparisons History */}
-      {comparisons.length > 0 && (
-        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-          <h3 className="text-sm font-semibold text-slate-900 mb-3">
-            Saved Firmware Comparisons ({comparisons.length})
-          </h3>
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead>
-                <tr className="border-b border-slate-200 bg-slate-50 uppercase text-slate-500">
-                  <th className="py-2 pl-3 pr-3">Original &rarr; Updated</th>
-                  <th className="py-2 pr-3">Trend / Delta</th>
-                  <th className="py-2 pr-3">New / Resolved / Unconfirmed</th>
-                  <th className="py-2 pr-3">Date</th>
-                  <th className="py-2 pr-3 text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-200">
-                {comparisons.map((c) => (
-                  <tr key={c.id} className="hover:bg-slate-50">
-                    <td className="py-2.5 pl-3 pr-3 font-medium text-slate-900">
-                      {c.original_filename} &rarr; {c.updated_filename}
-                    </td>
-                    <td className="py-2.5 pr-3 uppercase font-semibold text-slate-700">
-                      {c.risk_trend}
-                      {c.risk_delta != null ? ` (${c.risk_delta > 0 ? "+" : ""}${c.risk_delta})` : ""}
-                    </td>
-                    <td className="py-2.5 pr-3 text-slate-700">
-                      <span className="text-red-700 font-semibold">{c.counts?.new ?? 0} new</span> &bull;{" "}
-                      <span className="text-emerald-700 font-semibold">{c.counts?.resolved ?? 0} resolved</span> &bull;{" "}
-                      <span className="text-indigo-700 font-semibold">{c.counts?.unconfirmed ?? 0} unconfirmed</span>
-                    </td>
-                    <td className="py-2.5 pr-3 text-slate-500">{formatDate(c.created_at)}</td>
-                    <td className="py-2.5 pr-3 text-right whitespace-nowrap space-x-2">
-                      <button
-                        type="button"
-                        onClick={() => handleOpenSaved(c.id)}
-                        className="font-semibold text-indigo-600 hover:text-indigo-800"
-                      >
-                        View
-                      </button>
-                      <a
-                        href={getComparisonReportUrl(c.id, "html")}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="font-medium text-slate-700 hover:text-slate-900"
-                      >
-                        HTML
-                      </a>
-                      <button
-                        type="button"
-                        onClick={() => handleDeleteSaved(c.id)}
-                        className="text-red-600 hover:text-red-800 inline-flex items-center"
-                        title="Delete comparison"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
+  return (
+    <div className="space-y-9">
+      <PageHeader title="Compare two versions">
+        See which findings an update fixed, which it left, and which it introduced. Findings missing from an incomplete
+        scan are listed as unconfirmed, never as resolved.
+      </PageHeader>
+      {loading ? (
+        <Loading>Loading scans</Loading>
+      ) : (
+        <>
+          <PairPicker scans={scans} seedId={seedId} comparisons={comparisons} onCreated={onRefresh} />
+          <Section title="Saved comparisons">
+            <ComparisonsTable comparisons={comparisons} onDelete={onDelete} />
+          </Section>
+        </>
       )}
     </div>
   );

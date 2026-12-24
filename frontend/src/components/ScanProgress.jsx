@@ -1,193 +1,146 @@
 import React, { useEffect, useState } from "react";
-import { CheckCircle2, Clock, Loader2, MinusCircle, XCircle, Ban } from "lucide-react";
-import { formatDuration } from "../utils/releaseDecision.js";
+import { Check, LoaderCircle, Minus, X } from "lucide-react";
+import Button from "./ui/Button.jsx";
+import { ACTIVE_STATUSES, MODULES, STATUS_LABELS } from "../utils/labels.js";
+import { formatDuration } from "../utils/format.js";
 
-const PIPELINE_STAGES = [
-  { key: "upload", label: "Upload & SHA-256", synthetic: "upload" },
-  { key: "extractor", label: "Firmware Extraction" },
-  { key: "vuln_scanner", label: "CVE Analysis" },
-  { key: "yara_scanner", label: "YARA Analysis" },
-  { key: "secret_scanner", label: "Secret Analysis" },
-  { key: "binary_analyzer", label: "Binary Analysis" },
-  { key: "backdoor_detector", label: "Backdoor Analysis" },
-  { key: "ml_triage", label: "ML Triage" },
-  { key: "sbom_generator", label: "SBOM Generation" },
-  { key: "scoring", label: "Risk Scoring" },
-  { key: "persistence", label: "Persistence", synthetic: "persistence" },
-];
+const FINISHED = new Set(["done", "skipped", "error"]);
 
-const TERMINAL_STATUSES = new Set(["completed", "partial", "inconclusive", "failed", "cancelled"]);
-
-const STAGE_STYLE = {
-  done: "border-emerald-200 bg-emerald-50 text-emerald-800",
-  running: "border-indigo-300 bg-indigo-50 text-indigo-800",
-  pending: "border-slate-200 bg-slate-50 text-slate-500",
-  skipped: "border-amber-200 bg-amber-50 text-amber-800",
-  error: "border-red-200 bg-red-50 text-red-800",
+const STATE = {
+  done: { icon: Check, label: "Done", cls: "text-petrol" },
+  running: { icon: LoaderCircle, label: "Running", cls: "text-ink", spin: true },
+  pending: { icon: null, label: "Waiting", cls: "text-ink-3" },
+  skipped: { icon: Minus, label: "Skipped", cls: "text-ink-2" },
+  notRun: { icon: Minus, label: "Not run", cls: "text-ink-2" },
+  error: { icon: X, label: "Did not finish", cls: "text-ink font-semibold" },
 };
 
-function StageIcon({ state }) {
-  if (state === "done") return <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />;
-  if (state === "running") return <Loader2 className="h-4 w-4 text-indigo-600 animate-spin shrink-0" />;
-  if (state === "error") return <XCircle className="h-4 w-4 text-red-600 shrink-0" />;
-  if (state === "skipped") return <MinusCircle className="h-4 w-4 text-amber-600 shrink-0" />;
-  return <Clock className="h-4 w-4 text-slate-400 shrink-0" />;
+function resolveStages(scan) {
+  const executions = Object.fromEntries((scan.module_executions || []).map((m) => [m.module, m]));
+  return Object.entries(MODULES).map(([key, m]) => {
+    const exec = executions[key];
+    let state = exec?.status || scan.progress?.[key] || "pending";
+    if (!FINISHED.has(state) && !ACTIVE_STATUSES.has(scan.status)) state = "notRun";
+    return { key, name: m.stage, state, exec };
+  });
+}
+
+/** Per-module status, duration and errors; used live and in the finished result. */
+export function PipelineTable({ scan }) {
+  return (
+    <table className="w-full max-w-3xl text-sm">
+      <caption className="sr-only">Scan steps</caption>
+      <thead>
+        <tr className="border-b border-ink text-left text-ink-2">
+          <th scope="col" className="py-1.5 pr-2 font-medium">
+            Step
+          </th>
+          <th scope="col" className="px-2 py-1.5 font-medium">
+            State
+          </th>
+          <th scope="col" className="hidden px-2 py-1.5 text-right font-medium sm:table-cell">
+            Findings
+          </th>
+          <th scope="col" className="py-1.5 pl-2 text-right font-medium">
+            Time
+          </th>
+        </tr>
+      </thead>
+      <tbody>
+        {resolveStages(scan).map(({ key, name, state, exec }) => {
+          const s = STATE[state] || STATE.pending;
+          const Icon = s.icon;
+          return (
+            <tr key={key} className="border-b border-rule align-top">
+              <td className={`py-1.5 pr-2 ${state === "pending" ? "text-ink-2" : ""}`}>
+                {name}
+                {exec?.error && <div className="break-words text-xs text-ink-2">{exec.error}</div>}
+                {key === "ml_triage" && state === "skipped" && (
+                  <div className="text-xs text-ink-2">No trained model is installed.</div>
+                )}
+              </td>
+              <td className={`whitespace-nowrap px-2 py-1.5 ${s.cls}`}>
+                <span className="inline-flex items-center gap-1.5">
+                  {Icon && (
+                    <Icon
+                      className={`h-3.5 w-3.5 ${s.spin ? "animate-spin" : ""}`}
+                      strokeWidth={2.25}
+                      aria-hidden="true"
+                    />
+                  )}
+                  {s.label}
+                </span>
+              </td>
+              <td className="hidden px-2 py-1.5 text-right tabular-nums sm:table-cell">
+                {exec?.findings_count ?? "–"}
+              </td>
+              <td className="whitespace-nowrap py-1.5 pl-2 text-right tabular-nums">
+                {exec ? formatDuration(exec.duration_ms / 1000) : "–"}
+              </td>
+            </tr>
+          );
+        })}
+      </tbody>
+    </table>
+  );
 }
 
 export default function ScanProgress({ scan, onCancel }) {
-  const [elapsedSec, setElapsedSec] = useState(null);
+  const [now, setNow] = useState(Date.now());
+  const [cancelling, setCancelling] = useState(false);
 
   useEffect(() => {
-    if (!scan) return undefined;
-    const isTerminal = TERMINAL_STATUSES.has(scan.status);
-    if (isTerminal) {
-      setElapsedSec(typeof scan.duration_seconds === "number" ? scan.duration_seconds : null);
-      return undefined;
-    }
-    const createdMs = scan.created_at ? new Date(scan.created_at).getTime() : Date.now();
-    const tick = () => {
-      const diff = Math.max(0, (Date.now() - createdMs) / 1000);
-      setElapsedSec(diff);
-    };
-    tick();
-    const timer = setInterval(tick, 1000);
+    const timer = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(timer);
-  }, [scan]);
+  }, []);
 
-  if (!scan) return null;
+  const stages = resolveStages(scan);
+  const finished = stages.filter((s) => FINISHED.has(s.state)).length;
+  const running = stages.filter((s) => s.state === "running").map((s) => s.name);
+  const elapsed = Math.max(0, (now - new Date(scan.created_at).getTime()) / 1000);
 
-  const progress = scan.progress || {};
-  const modExecMap = Object.fromEntries(
-    (scan.module_executions || []).map((m) => [m.module, m])
-  );
-  const isTerminal = TERMINAL_STATUSES.has(scan.status);
-
-  const resolvedStages = PIPELINE_STAGES.map((stage) => {
-    if (stage.synthetic === "upload") {
-      return { ...stage, state: "done", durationMs: null };
-    }
-    if (stage.synthetic === "persistence") {
-      const st = isTerminal
-        ? scan.status === "failed"
-          ? "done"
-          : "done"
-        : progress.scoring === "done"
-        ? "running"
-        : "pending";
-      return { ...stage, state: st, durationMs: null };
-    }
-    const exec = modExecMap[stage.key];
-    const state = exec?.status || progress[stage.key] || "pending";
-    return {
-      ...stage,
-      state,
-      durationMs: typeof exec?.duration_ms === "number" ? exec.duration_ms : null,
-    };
-  });
-
-  const finishedCount = resolvedStages.filter((s) =>
-    ["done", "skipped", "error"].includes(s.state)
-  ).length;
-  const pct = Math.round((finishedCount / resolvedStages.length) * 100);
-  const activeStage = resolvedStages.find((s) => s.state === "running");
+  const cancel = async () => {
+    setCancelling(true);
+    if (!(await onCancel(scan.id))) setCancelling(false);
+  };
 
   return (
-    <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-      <div className="flex flex-wrap items-start justify-between gap-4 mb-4">
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-end justify-between gap-3 border-t border-ink pt-4">
         <div>
-          <div className="flex items-center gap-2">
-            <h3 className="text-base font-semibold text-slate-900">{scan.filename}</h3>
-            <span
-              className={`rounded-full border px-2.5 py-0.5 text-[11px] font-bold uppercase ${
-                scan.status === "completed"
-                  ? "border-emerald-200 bg-emerald-50 text-emerald-700"
-                  : scan.status === "failed" || scan.status === "cancelled"
-                  ? "border-red-200 bg-red-50 text-red-700"
-                  : scan.status === "partial" || scan.status === "inconclusive"
-                  ? "border-amber-300 bg-amber-50 text-amber-800"
-                  : "border-indigo-200 bg-indigo-50 text-indigo-700"
-              }`}
-            >
-              {scan.status}
-            </span>
-          </div>
-          <p className="mt-1 text-xs text-slate-500">
-            Scan ID: <code className="font-mono text-slate-700">{scan.id}</code>
-            {" "}&bull; Extraction:{" "}
-            <strong className="uppercase text-slate-700">{scan.extraction_status || "queued"}</strong>
-            {" "}&bull; Elapsed:{" "}
-            <strong className="text-slate-700">{formatDuration(elapsedSec)}</strong>
-            {activeStage && (
-              <>
-                {" "}&bull; Active Stage:{" "}
-                <strong className="text-indigo-700">{activeStage.label}</strong>
-              </>
-            )}
+          <p role="status" className="text-xl font-semibold">
+            {cancelling
+              ? "Cancelling, waiting for the current step to stop"
+              : running.length
+                ? running.join(", ")
+                : STATUS_LABELS[scan.status]}
+          </p>
+          <p className="tabular-nums text-ink-2">
+            {finished} of {stages.length} steps finished, {formatDuration(elapsed)} elapsed
           </p>
         </div>
-
-        <div className="flex items-center gap-3">
-          <div className="text-right">
-            <div className="text-sm font-bold text-slate-900">{pct}%</div>
-            <div className="text-[11px] text-slate-500">
-              {finishedCount}/{resolvedStages.length} stages
-            </div>
-          </div>
-          {!isTerminal && onCancel && (
-            <button
-              type="button"
-              onClick={() => onCancel(scan.id)}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-red-200 bg-red-50 px-3 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-100"
-            >
-              <Ban className="h-3.5 w-3.5" />
-              Cancel Scan
-            </button>
-          )}
-        </div>
+        <Button onClick={cancel} disabled={cancelling}>
+          {cancelling ? "Cancelling" : "Cancel scan"}
+        </Button>
       </div>
-
-      <div className="h-2 w-full overflow-hidden rounded-full bg-slate-100 mb-4">
-        <div
-          className={`h-full transition-all ${
-            scan.status === "failed"
-              ? "bg-red-500"
-              : scan.status === "partial" || scan.status === "inconclusive"
-              ? "bg-amber-500"
-              : "bg-indigo-600"
-          }`}
-          style={{ width: `${pct}%` }}
-        />
-      </div>
-
-      {scan.error_message && (
-        <div className="mb-4 rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs text-red-800">
-          <strong>Pipeline Notice:</strong> {scan.error_message}
-        </div>
-      )}
-
-      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
-        {resolvedStages.map((stage) => (
+      <div
+        role="progressbar"
+        aria-label="Scan progress"
+        aria-valuemin={0}
+        aria-valuemax={stages.length}
+        aria-valuenow={finished}
+        className="flex gap-0.5"
+      >
+        {stages.map((s) => (
           <div
-            key={stage.key}
-            className={`rounded-lg border px-3 py-2 text-xs ${
-              STAGE_STYLE[stage.state] || STAGE_STYLE.pending
+            key={s.key}
+            className={`h-2 flex-1 ${
+              FINISHED.has(s.state) ? "bg-petrol" : s.state === "running" ? "animate-pulse bg-petrol-pale" : "bg-rule"
             }`}
-          >
-            <div className="flex items-center gap-1.5 font-semibold">
-              <StageIcon state={stage.state} />
-              <span className="truncate" title={stage.label}>
-                {stage.label}
-              </span>
-            </div>
-            <div className="mt-1 flex items-center justify-between text-[10px] uppercase tracking-wide opacity-80">
-              <span>{stage.state}</span>
-              {stage.durationMs !== null && (
-                <span>{(stage.durationMs / 1000).toFixed(1)}s</span>
-              )}
-            </div>
-          </div>
+          />
         ))}
       </div>
+      <PipelineTable scan={scan} />
     </div>
   );
 }
