@@ -1,0 +1,1 @@
+{"total_scans":7,"scans_by_status":{"completed":7},"total_findings":775,"findings_by_severity":{"critical":12,"medium":459,"low":260,"info":6,"high":38},"findings_by_module":{"backdoor_detector":15,"binary_analyzer":691,"extractor":6,"vuln_scanner":45,"yara_scanner":13,"secret_scanner":5},"average_risk_score":78.14,"total_components":719,"total_comparisons":2}
