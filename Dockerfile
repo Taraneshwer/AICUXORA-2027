@@ -9,14 +9,16 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     zlib1g-dev \
     liblzma-dev \
     liblzo2-dev \
+    liblz4-dev \
+    libzstd-dev \
     ca-certificates \
     && rm -rf /var/lib/apt/lists/*
 
 # Build GCC-12/Bookworm-compatible sasquatch fork for non-standard vendor SquashFS (DVRF, Broadcom, Linksys, D-Link)
+# EXTRA_CFLAGS appends to the Makefile's flags; overriding CFLAGS would drop its -I and -D options.
 RUN git clone --depth 1 https://github.com/onekey-sec/sasquatch.git /tmp/sasquatch \
-    && make -C /tmp/sasquatch/squashfs-tools CFLAGS="-O2 -fcommon" \
-    && install -m 0755 /tmp/sasquatch/squashfs-tools/sasquatch /usr/local/bin/sasquatch \
-    && /usr/local/bin/sasquatch -version || true
+    && make -C /tmp/sasquatch/squashfs-tools EXTRA_CFLAGS="-fcommon" \
+    && install -m 0755 /tmp/sasquatch/squashfs-tools/sasquatch /usr/local/bin/sasquatch
 
 # Stage 2: Hardened, unprivileged runtime image
 FROM python:3.11-slim-bookworm
@@ -46,10 +48,20 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     curl \
     libmagic1 \
     liblzo2-2 \
+    liblz4-1 \
+    libzstd1 \
     && rm -rf /var/lib/apt/lists/*
 
 # Copy sasquatch binary built in stage 1
 COPY --from=tool-builder /usr/local/bin/sasquatch /usr/local/bin/sasquatch
+
+# Fail the build if sasquatch is missing or has unresolved shared libraries.
+# It is not executed here: `sasquatch -version` exits 1 when no image is given.
+RUN test -x /usr/local/bin/sasquatch \
+    && ldd /usr/local/bin/sasquatch > /tmp/sasquatch.ldd \
+    && cat /tmp/sasquatch.ldd \
+    && if grep -q "not found" /tmp/sasquatch.ldd; then exit 1; fi \
+    && rm /tmp/sasquatch.ldd
 
 # Create unprivileged analysis user
 RUN useradd --create-home --shell /bin/bash --uid 10001 aicuxora
