@@ -1,19 +1,19 @@
 {
-  "id": "afbfbd572c8d",
-  "manifest_path": "C:\\Users\\taran\\Documents\\GitHub\\AICUXORA 2027\\data\\validation_manifest.json",
+  "id": "31f77c775faa",
+  "manifest_path": "/app/data/validation_manifest.json",
   "summary": {
-    "true_positives": 8,
+    "true_positives": 10,
     "false_positives": 0,
-    "true_negatives": 1,
-    "false_negatives": 2,
+    "true_negatives": 3,
+    "false_negatives": 0,
     "precision": 1.0,
-    "recall": 0.8,
-    "f1_score": 0.8889,
+    "recall": 1.0,
+    "f1_score": 1.0,
     "samples_total": 4,
-    "samples_executed": 3,
-    "samples_skipped": 1,
+    "samples_executed": 4,
+    "samples_skipped": 0,
     "synthetic_samples_executed": 1,
-    "real_firmware_samples_executed": 2,
+    "real_firmware_samples_executed": 3,
     "synthetic_metrics": {
       "true_positives": 8,
       "false_positives": 0,
@@ -25,49 +25,49 @@
       "samples_executed": 1,
       "extraction_status_accuracy": 1.0,
       "extraction_success_rate": 1.0,
-      "avg_scan_duration_s": 0.406
+      "avg_scan_duration_s": 0.438
     },
     "real_firmware_metrics": {
-      "true_positives": 0,
+      "true_positives": 2,
       "false_positives": 0,
-      "true_negatives": 0,
-      "false_negatives": 2,
-      "precision": 0.0,
-      "recall": 0.0,
-      "f1_score": 0.0,
-      "samples_executed": 2,
-      "extraction_status_accuracy": 0.0,
-      "extraction_success_rate": 0.0,
-      "avg_scan_duration_s": 53.047
+      "true_negatives": 2,
+      "false_negatives": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1_score": 1.0,
+      "samples_executed": 3,
+      "extraction_status_accuracy": 1.0,
+      "extraction_success_rate": 1.0,
+      "avg_scan_duration_s": 15.232
     },
-    "disclaimer": "Executed 2 real-world firmware sample(s) and 1 synthetic fixture(s).",
-    "extraction_status_accuracy": 0.3333,
-    "extraction_success_rate": 0.3333,
-    "avg_scan_duration_s": 35.5,
+    "disclaimer": "Executed 3 real-world firmware sample(s) and 1 synthetic fixture(s).",
+    "extraction_status_accuracy": 1.0,
+    "extraction_success_rate": 1.0,
+    "avg_scan_duration_s": 11.533,
     "per_module_stats": {
       "vuln_scanner": {
-        "total_findings": 15,
-        "samples_with_hits": 1
+        "total_findings": 31,
+        "samples_with_hits": 3
       },
       "backdoor_detector": {
-        "total_findings": 10,
-        "samples_with_hits": 1
+        "total_findings": 17,
+        "samples_with_hits": 4
       },
       "yara_scanner": {
-        "total_findings": 20,
-        "samples_with_hits": 2
+        "total_findings": 11,
+        "samples_with_hits": 3
       },
       "secret_scanner": {
         "total_findings": 5,
         "samples_with_hits": 1
       },
       "extractor": {
-        "total_findings": 6,
-        "samples_with_hits": 2
+        "total_findings": 3,
+        "samples_with_hits": 3
       },
       "binary_analyzer": {
-        "total_findings": 6,
-        "samples_with_hits": 1
+        "total_findings": 290,
+        "samples_with_hits": 3
       }
     }
   },
@@ -81,17 +81,17 @@
         "custom_seeded"
       ],
       "skipped": false,
-      "duration_s": 0.406,
+      "duration_s": 0.438,
       "expected_extraction_status": "extracted",
       "actual_extraction_status": "extracted",
       "extraction_status_matched": true,
       "expected_arch": null,
       "actual_arch": "unknown",
       "arch_matched": true,
-      "total_findings": 34,
+      "total_findings": 35,
       "module_finding_counts": {
         "vuln_scanner": 15,
-        "backdoor_detector": 10,
+        "backdoor_detector": 11,
         "yara_scanner": 4,
         "secret_scanner": 5
       },
@@ -125,32 +125,34 @@
         "vulnerable"
       ],
       "skipped": false,
-      "duration_s": 104.516,
+      "duration_s": 15.374,
       "expected_extraction_status": "extracted",
-      "actual_extraction_status": "partial",
-      "extraction_status_matched": false,
+      "actual_extraction_status": "extracted",
+      "extraction_status_matched": true,
       "expected_arch": "x86",
-      "actual_arch": "unknown",
-      "arch_matched": false,
-      "total_findings": 25,
+      "actual_arch": "x86",
+      "arch_matched": true,
+      "total_findings": 100,
       "module_finding_counts": {
-        "extractor": 3,
-        "yara_scanner": 16,
-        "binary_analyzer": 6
+        "extractor": 1,
+        "vuln_scanner": 13,
+        "binary_analyzer": 78,
+        "yara_scanner": 5,
+        "backdoor_detector": 3
       },
-      "matched_expected": [],
-      "missed_expected": [
+      "matched_expected": [
         "Hardcoded or Weak Root Credential"
       ],
+      "missed_expected": [],
       "triggered_forbidden": [],
       "metrics": {
-        "true_positives": 0,
+        "true_positives": 1,
         "false_positives": 0,
         "true_negatives": 0,
-        "false_negatives": 1,
-        "precision": 0.0,
-        "recall": 0.0,
-        "f1_score": 0.0
+        "false_negatives": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1_score": 1.0
       }
     },
     {
@@ -162,30 +164,34 @@
         "mips"
       ],
       "skipped": false,
-      "duration_s": 1.578,
+      "duration_s": 17.894,
       "expected_extraction_status": "extracted",
-      "actual_extraction_status": "partial",
-      "extraction_status_matched": false,
+      "actual_extraction_status": "extracted",
+      "extraction_status_matched": true,
       "expected_arch": "MIPSEL",
-      "actual_arch": "unknown",
-      "arch_matched": false,
-      "total_findings": 3,
+      "actual_arch": "MIPSEL",
+      "arch_matched": true,
+      "total_findings": 172,
       "module_finding_counts": {
-        "extractor": 3
+        "extractor": 1,
+        "vuln_scanner": 3,
+        "binary_analyzer": 165,
+        "yara_scanner": 2,
+        "backdoor_detector": 1
       },
-      "matched_expected": [],
-      "missed_expected": [
+      "matched_expected": [
         "BusyBox CVE Match"
       ],
+      "missed_expected": [],
       "triggered_forbidden": [],
       "metrics": {
-        "true_positives": 0,
+        "true_positives": 1,
         "false_positives": 0,
         "true_negatives": 0,
-        "false_negatives": 1,
-        "precision": 0.0,
-        "recall": 0.0,
-        "f1_score": 0.0
+        "false_negatives": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1_score": 1.0
       }
     },
     {
@@ -195,9 +201,32 @@
       "categories": [
         "clean"
       ],
-      "skipped": true,
-      "reason": "Sample path not present locally: samples/openwrt-control.bin",
-      "metrics": null
+      "skipped": false,
+      "duration_s": 12.427,
+      "expected_extraction_status": "extracted",
+      "actual_extraction_status": "extracted",
+      "extraction_status_matched": true,
+      "expected_arch": null,
+      "actual_arch": "x86_64",
+      "arch_matched": true,
+      "total_findings": 50,
+      "module_finding_counts": {
+        "extractor": 1,
+        "binary_analyzer": 47,
+        "backdoor_detector": 2
+      },
+      "matched_expected": [],
+      "missed_expected": [],
+      "triggered_forbidden": [],
+      "metrics": {
+        "true_positives": 0,
+        "false_positives": 0,
+        "true_negatives": 2,
+        "false_negatives": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1_score": 1.0
+      }
     }
   ]
 }
