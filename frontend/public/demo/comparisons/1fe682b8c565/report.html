@@ -1,0 +1,1039 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FirmScope — Comparative Firmware Security Report</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 32px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #f8fafc;
+      color: #0f172a;
+      line-height: 1.5;
+    }
+    .container { max-width: 1120px; margin: 0 auto; }
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 2px solid #0f172a;
+      padding-bottom: 16px;
+      margin-bottom: 24px;
+    }
+    .header h1 { margin: 0; font-size: 24px; }
+    .meta { color: #475569; font-size: 13px; margin-top: 4px; }
+    .print-btn {
+      background: #1e293b;
+      color: #fff;
+      border: none;
+      padding: 10px 16px;
+      border-radius: 6px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-bottom: 20px; }
+    .card {
+      background: #fff;
+      border: 1px solid #e2e8f0;
+      border-radius: 10px;
+      padding: 18px;
+      margin-bottom: 18px;
+    }
+    .two-col .card { margin-bottom: 0; }
+    .banner-warn {
+      background: #fffbeb;
+      border: 1px solid #f59e0b;
+      color: #92400e;
+      padding: 12px 16px;
+      border-radius: 8px;
+      font-size: 13px;
+      margin-bottom: 18px;
+    }
+    .stat-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 20px; }
+    .stat-box {
+      background: #fff;
+      border: 1px solid #e2e8f0;
+      border-top: 4px solid #64748b;
+      border-radius: 8px;
+      padding: 14px;
+      text-align: center;
+    }
+    .stat-box .num { font-size: 28px; font-weight: 800; }
+    .stat-box .lbl { font-size: 11px; text-transform: uppercase; color: #475569; font-weight: 700; }
+    .st-resolved { border-top-color: #16a34a; }
+    .st-new { border-top-color: #dc2626; }
+    .st-remaining { border-top-color: #d97706; }
+    .st-unconfirmed { border-top-color: #6366f1; }
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 4px;
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      color: #fff;
+    }
+    .sev-critical { background: #dc2626; }
+    .sev-high { background: #ea580c; }
+    .sev-medium { background: #eab308; color: #0f172a; }
+    .sev-low { background: #2563eb; }
+    .sev-info { background: #64748b; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      background: #fff;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      overflow: hidden;
+      font-size: 13px;
+      margin-bottom: 20px;
+    }
+    th {
+      background: #0f172a;
+      color: #fff;
+      text-align: left;
+      padding: 10px 12px;
+      font-size: 11px;
+      text-transform: uppercase;
+    }
+    td { padding: 10px 12px; border-bottom: 1px solid #e2e8f0; vertical-align: top; }
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 12px;
+      background: #f1f5f9;
+      padding: 2px 5px;
+      border-radius: 4px;
+      word-break: break-all;
+    }
+    h2 { font-size: 17px; margin: 22px 0 10px; }
+    @media print {
+      body { padding: 0; background: #fff; }
+      .print-btn { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <div>
+        <h1>FirmScope — Comparative Firmware Security Report</h1>
+        <div class="meta">
+          Comparison ID: <code>1fe682b8c565</code> &bull;
+          Generated: 2026-12-24T13:54:18.913011+00:00 &bull;
+          Trend: <strong>IMPROVED</strong>
+          
+            (-30 pts)
+          
+        </div>
+      </div>
+      <button class="print-btn" onclick="window.print()">Print / Save as PDF</button>
+    </div>
+
+    
+
+    <div class="two-col">
+      <div class="card">
+        <div style="font-size: 11px; font-weight: 700; text-transform: uppercase; color: #64748b;">Original Firmware (Baseline)</div>
+        <h3 style="margin: 6px 0;">openwrt-22.03.7-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin</h3>
+        <div class="meta">
+          Scan ID: <code>197c9e736197</code> &bull; Arch: <strong>MIPS</strong> &bull; Files: 1046<br/>
+          Status: <strong>COMPLETED</strong> &bull;
+          Score: <strong>83/100</strong> (Critical)<br/>
+          Release Decision: <strong>HOLD RELEASE</strong>
+        </div>
+      </div>
+      <div class="card">
+        <div style="font-size: 11px; font-weight: 700; text-transform: uppercase; color: #64748b;">Updated Firmware (Candidate)</div>
+        <h3 style="margin: 6px 0;">openwrt-23.05.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin</h3>
+        <div class="meta">
+          Scan ID: <code>6a0c17d58008</code> &bull; Arch: <strong>MIPS</strong> &bull; Files: 1051<br/>
+          Status: <strong>COMPLETED</strong> &bull;
+          Score: <strong>53/100</strong> (High)<br/>
+          Release Decision: <strong>HOLD RELEASE</strong>
+        </div>
+      </div>
+    </div>
+
+    <div class="stat-row">
+      <div class="stat-box st-resolved">
+        <div class="num">5</div>
+        <div class="lbl">Resolved</div>
+      </div>
+      <div class="stat-box st-new">
+        <div class="num">0</div>
+        <div class="lbl">New Findings</div>
+      </div>
+      <div class="stat-box st-remaining">
+        <div class="num">45</div>
+        <div class="lbl">Remaining</div>
+      </div>
+      <div class="stat-box st-unconfirmed">
+        <div class="num">0</div>
+        <div class="lbl">Unconfirmed</div>
+      </div>
+    </div>
+
+    
+    <div class="card">
+      <h3 style="margin-top: 0;">Security Recommendations</h3>
+      <ul style="margin: 0; padding-left: 18px; font-size: 13px;">
+        
+        <li>Remediate 1 persistent Critical finding(s) that remain unresolved across both firmware versions.</li>
+        
+        <li>5 finding(s) from the original were not detected in the updated firmware, and the risk score is 30 point(s) lower. Confirm important fixes against vendor release notes.</li>
+        
+      </ul>
+    </div>
+    
+
+    
+    
+    <h2>New Findings (Regressions) (0)</h2>
+    
+    <div class="card" style="font-size: 13px; color: #64748b;">No findings in this category.</div>
+    
+    
+    
+    <h2>Unconfirmed Findings (Insufficient Coverage) (0)</h2>
+    
+    <div class="card" style="font-size: 13px; color: #64748b;">No findings in this category.</div>
+    
+    
+    
+    <h2>Remaining Findings (Persistent) (45)</h2>
+    
+    <table>
+      <thead>
+        <tr>
+          <th style="width: 90px;">Severity</th>
+          <th>Finding &amp; Evidence</th>
+          <th style="width: 140px;">Module</th>
+          <th style="width: 180px;">File</th>
+        </tr>
+      </thead>
+      <tbody>
+        
+        <tr>
+          <td><span class="badge sev-critical">critical</span></td>
+          <td>
+            <strong>Account &#39;root&#39; has an empty password in /etc/shadow</strong>
+            <div class="meta"><strong>Original:</strong> <code>root:: (empty password hash)</code></div>
+            <div class="meta"><strong>Updated:</strong> <code>root:: (empty password hash)</code></div>
+            
+          </td>
+          <td><code>backdoor_detector</code></td>
+          <td><code>/etc/shadow</code></td>
+        </tr>
+        
+        <tr>
+          <td><span class="badge sev-medium">medium</span></td>
+          <td>
+            <strong>Binary imports inherently unsafe C function(s): mktemp</strong>
+            <div class="meta"><strong>Original:</strong> <code>Imported unsafe symbol(s): mktemp (unbounded buffer/temp race risk)</code></div>
+            <div class="meta"><strong>Updated:</strong> <code>Imported unsafe symbol(s): mktemp (unbounded buffer/temp race risk)</code></div>
+            
+          </td>
+          <td><code>binary_analyzer</code></td>
+          <td><code>/bin/busybox</code></td>
+        </tr>
+        
+        <tr>
+          <td><span class="badge sev-medium">medium</span></td>
+          <td>
+            <strong>Missing ELF hardening protections (Canary)</strong>
+            <div class="meta"><strong>Original:</strong> <code>NX=True, PIE=True, Canary=False, RELRO=full</code></div>
+            <div class="meta"><strong>Updated:</strong> <code>NX=True, PIE=True, Canary=False, RELRO=full</code></div>
+            
+          </td>
+          <td><code>binary_analyzer</code></td>
+          <td><code>/bin/ubus</code></td>
+        </tr>
+        
+        <tr>
+          <td><span class="badge sev-medium">medium</span></td>
+          <td>
+            <strong>Missing ELF hardening protections (Canary)</strong>
+            <div class="meta"><strong>Original:</strong> <code>NX=True, PIE=True, Canary=False, RELRO=full</code></div>
+            <div class="meta"><strong>Updated:</strong> <code>NX=True, PIE=True, Canary=False, RELRO=full</code></div>
+            
+          </td>
+          <td><code>binary_analyzer</code></td>
+          <td><code>/sbin/askfirst</code></td>
+        </tr>
+        
+        <tr>
+          <td><span class="badge sev-medium">medium</span></td>
+          <td>
+            <strong>Missing ELF hardening protections (Canary)</strong>
+            <div class="meta"><strong>Original:</strong> <code>NX=True, PIE=True, Canary=False, RELRO=full</code></div>
+            <div class="meta"><strong>Updated:</strong> <code>NX=True, PIE=True, Canary=False, RELRO=full</code></div>
+            
+          </td>
+          <td><code>binary_analyzer</code></td>
+          <td><code>/sbin/udevtrigger</code></td>
+        </tr>
+        
+        <tr>
+          <td><span class="badge sev-medium">medium</span></td>
+          <td>
+            <strong>Missing ELF hardening protections (Canary)</strong>
+            <div class="meta"><strong>Original:</strong> <code>NX=True, PIE=True, Canary=False, RELRO=full</code></div>
+            <div class="meta"><strong>Updated:</strong> <code>NX=True, PIE=True, Canary=False, RELRO=full</code></div>
+            
+          </td>
+          <td><code>binary_analyzer</code></td>
+          <td><code>/sbin/ujail</code></td>
+        </tr>
+        
+        <tr>
+          <td><span class="badge sev-medium">medium</span></td>
+          <td>
+            <strong>Missing ELF hardening protections (Canary)</strong>
+            <div class="meta"><strong>Original:</strong> <code>NX=True, PIE=True, Canary=False, RELRO=full</code></div>
+            <div class="meta"><strong>Updated:</strong> <code>NX=True, PIE=True, Canary=False, RELRO=full</code></div>
+            
+          </td>
+          <td><code>binary_analyzer</code></td>
+          <td><code>/sbin/utrace</code></td>
+        </tr>
+        
+        <tr>
+          <td><span class="badge sev-medium">medium</span></td>
+          <td>
+            <strong>Missing ELF hardening protections (PIE, Canary)</strong>
+            <div class="meta"><strong>Original:</strong> <code>NX=True, PIE=False, Canary=False, RELRO=full</code></div>
+            <div class="meta"><strong>Updated:</strong> <code>NX=True, PIE=False, Canary=False, RELRO=full</code></div>
+            
+          </td>
+          <td><code>binary_analyzer</code></td>
+          <td><code>/sbin/jffs2reset</code></td>
+        </tr>
+        
+        <tr>
+          <td><span class="badge sev-medium">medium</span></td>
+          <td>
+            <strong>Missing ELF hardening protections (PIE, Canary)</strong>
+            <div class="meta"><strong>Original:</strong> <code>NX=True, PIE=False, Canary=False, RELRO=full</code></div>
+            <div class="meta"><strong>Updated:</strong> <code>NX=True, PIE=False, Canary=False, RELRO=full</code></div>
+            
+          </td>
+          <td><code>binary_analyzer</code></td>
+          <td><code>/sbin/logd</code></td>
+        </tr>
+        
+        <tr>
+          <td><span class="badge sev-medium">medium</span></td>
+          <td>
+            <strong>Missing ELF hardening protections (PIE, Canary)</strong>
+            <div class="meta"><strong>Original:</strong> <code>NX=True, PIE=False, Canary=False, RELRO=full</code></div>
+            <div class="meta"><strong>Updated:</strong> <code>NX=True, PIE=False, Canary=False, RELRO=full</code></div>
+            
+          </td>
+          <td><code>binary_analyzer</code></td>
+          <td><code>/sbin/mount_root</code></td>
+        </tr>
+        
+        <tr>
+          <td><span class="badge sev-medium">medium</span></td>
+          <td>
+            <strong>Missing ELF hardening protections (PIE, Canary)</strong>
+            <div class="meta"><strong>Original:</strong> <code>NX=True, PIE=False, Canary=False, RELRO=full</code></div>
+            <div class="meta"><strong>Updated:</strong> <code>NX=True, PIE=False, Canary=False, RELRO=full</code></div>
+            
+          </td>
+          <td><code>binary_analyzer</code></td>
+          <td><code>/sbin/uci</code></td>
+        </tr>
+        
+        <tr>
+          <td><span class="badge sev-medium">medium</span></td>
+          <td>
+            <strong>Missing ELF hardening protections (PIE, Canary)</strong>
+            <div class="meta"><strong>Original:</strong> <code>NX=True, PIE=False, Canary=False, RELRO=full</code></div>
+            <div class="meta"><strong>Updated:</strong> <code>NX=True, PIE=False, Canary=False, RELRO=full</code></div>
+            
+          </td>
+          <td><code>binary_analyzer</code></td>
+          <td><code>/sbin/validate_data</code></td>
+        </tr>
+        
+        <tr>
+          <td><span class="badge sev-medium">medium</span></td>
+          <td>
+            <strong>Missing ELF hardening protections (PIE, Canary)</strong>
+            <div class="meta"><strong>Original:</strong> <code>NX=True, PIE=False, Canary=False, RELRO=full</code></div>
+            <div class="meta"><strong>Updated:</strong> <code>NX=True, PIE=False, Canary=False, RELRO=full</code></div>
+            
+          </td>
+          <td><code>binary_analyzer</code></td>
+          <td><code>/usr/sbin/nft</code></td>
+        </tr>
+        
+        <tr>
+          <td><span class="badge sev-medium">medium</span></td>
+          <td>
+            <strong>Network-capable binary imports shell/command execution functions</strong>
+            <div class="meta"><strong>Original:</strong> <code>Command exec imports=[&#39;execl&#39;, &#39;execlp&#39;, &#39;execv&#39;, &#39;execve&#39;]; network imports=[&#39;bind&#39;, &#39;connect&#39;, &#39;recv&#39;, &#39;recvfrom&#39;]. Requires manual dataflow review for command injection.</code></div>
+            <div class="meta"><strong>Updated:</strong> <code>Command exec imports=[&#39;execl&#39;, &#39;execlp&#39;, &#39;execv&#39;, &#39;execve&#39;]; network imports=[&#39;bind&#39;, &#39;connect&#39;, &#39;recv&#39;, &#39;recvfrom&#39;]. Requires manual dataflow review for command injection.</code></div>
+            
+          </td>
+          <td><code>binary_analyzer</code></td>
+          <td><code>/bin/busybox</code></td>
+        </tr>
+        
+        <tr>
+          <td><span class="badge sev-medium">medium</span></td>
+          <td>
+            <strong>Network-capable binary imports shell/command execution functions</strong>
+            <div class="meta"><strong>Original:</strong> <code>Command exec imports=[&#39;execvp&#39;, &#39;popen&#39;]; network imports=[&#39;socket&#39;]. Requires manual dataflow review for command injection.</code></div>
+            <div class="meta"><strong>Updated:</strong> <code>Command exec imports=[&#39;execvp&#39;, &#39;popen&#39;]; network imports=[&#39;socket&#39;]. Requires manual dataflow review for command injection.</code></div>
+            
+          </td>
+          <td><code>binary_analyzer</code></td>
+          <td><code>/sbin/netifd</code></td>
+        </tr>
+        
+        <tr>
+          <td><span class="badge sev-medium">medium</span></td>
+          <td>
+            <strong>Network-capable binary imports shell/command execution functions</strong>
+            <div class="meta"><strong>Original:</strong> <code>Command exec imports=[&#39;execl&#39;, &#39;execlp&#39;, &#39;execve&#39;, &#39;execvp&#39;]; network imports=[&#39;bind&#39;, &#39;recv&#39;, &#39;socket&#39;]. Requires manual dataflow review for command injection.</code></div>
+            <div class="meta"><strong>Updated:</strong> <code>Command exec imports=[&#39;execl&#39;, &#39;execlp&#39;, &#39;execve&#39;, &#39;execvp&#39;]; network imports=[&#39;bind&#39;, &#39;recv&#39;, &#39;socket&#39;]. Requires manual dataflow review for command injection.</code></div>
+            
+          </td>
+          <td><code>binary_analyzer</code></td>
+          <td><code>/sbin/procd</code></td>
+        </tr>
+        
+        <tr>
+          <td><span class="badge sev-medium">medium</span></td>
+          <td>
+            <strong>Network-capable binary imports shell/command execution functions</strong>
+            <div class="meta"><strong>Original:</strong> <code>Command exec imports=[&#39;execl&#39;, &#39;popen&#39;]; network imports=[&#39;accept&#39;, &#39;bind&#39;, &#39;connect&#39;, &#39;listen&#39;]. Requires manual dataflow review for command injection.</code></div>
+            <div class="meta"><strong>Updated:</strong> <code>Command exec imports=[&#39;execl&#39;, &#39;popen&#39;]; network imports=[&#39;accept&#39;, &#39;bind&#39;, &#39;connect&#39;, &#39;listen&#39;]. Requires manual dataflow review for command injection.</code></div>
+            
+          </td>
+          <td><code>binary_analyzer</code></td>
+          <td><code>/usr/sbin/dnsmasq</code></td>
+        </tr>
+        
+        <tr>
+          <td><span class="badge sev-medium">medium</span></td>
+          <td>
+            <strong>Network-capable binary imports shell/command execution functions</strong>
+            <div class="meta"><strong>Original:</strong> <code>Command exec imports=[&#39;execv&#39;, &#39;execvp&#39;]; network imports=[&#39;accept&#39;, &#39;bind&#39;, &#39;connect&#39;, &#39;listen&#39;]. Requires manual dataflow review for command injection.</code></div>
+            <div class="meta"><strong>Updated:</strong> <code>Command exec imports=[&#39;execv&#39;, &#39;execvp&#39;]; network imports=[&#39;accept&#39;, &#39;bind&#39;, &#39;connect&#39;, &#39;listen&#39;]. Requires manual dataflow review for command injection.</code></div>
+            
+          </td>
+          <td><code>binary_analyzer</code></td>
+          <td><code>/usr/sbin/dropbear</code></td>
+        </tr>
+        
+        <tr>
+          <td><span class="badge sev-medium">medium</span></td>
+          <td>
+            <strong>Network-capable binary imports shell/command execution functions</strong>
+            <div class="meta"><strong>Original:</strong> <code>Command exec imports=[&#39;execv&#39;]; network imports=[&#39;bind&#39;, &#39;connect&#39;, &#39;recv&#39;, &#39;recvmsg&#39;]. Requires manual dataflow review for command injection.</code></div>
+            <div class="meta"><strong>Updated:</strong> <code>Command exec imports=[&#39;execv&#39;]; network imports=[&#39;bind&#39;, &#39;connect&#39;, &#39;recv&#39;, &#39;recvmsg&#39;]. Requires manual dataflow review for command injection.</code></div>
+            
+          </td>
+          <td><code>binary_analyzer</code></td>
+          <td><code>/usr/sbin/odhcp6c</code></td>
+        </tr>
+        
+        <tr>
+          <td><span class="badge sev-medium">medium</span></td>
+          <td>
+            <strong>Network-capable binary imports shell/command execution functions</strong>
+            <div class="meta"><strong>Original:</strong> <code>Command exec imports=[&#39;execv&#39;]; network imports=[&#39;bind&#39;, &#39;connect&#39;, &#39;recvmsg&#39;, &#39;socket&#39;]. Requires manual dataflow review for command injection.</code></div>
+            <div class="meta"><strong>Updated:</strong> <code>Command exec imports=[&#39;execv&#39;]; network imports=[&#39;bind&#39;, &#39;connect&#39;, &#39;recvmsg&#39;, &#39;socket&#39;]. Requires manual dataflow review for command injection.</code></div>
+            
+          </td>
+          <td><code>binary_analyzer</code></td>
+          <td><code>/usr/sbin/odhcpd</code></td>
+        </tr>
+        
+        <tr>
+          <td><span class="badge sev-medium">medium</span></td>
+          <td>
+            <strong>Network-capable binary imports shell/command execution functions</strong>
+            <div class="meta"><strong>Original:</strong> <code>Command exec imports=[&#39;execl&#39;, &#39;execve&#39;]; network imports=[&#39;bind&#39;, &#39;connect&#39;, &#39;recvmsg&#39;, &#39;socket&#39;]. Requires manual dataflow review for command injection.</code></div>
+            <div class="meta"><strong>Updated:</strong> <code>Command exec imports=[&#39;execl&#39;, &#39;execve&#39;]; network imports=[&#39;bind&#39;, &#39;connect&#39;, &#39;recvmsg&#39;, &#39;socket&#39;]. Requires manual dataflow review for command injection.</code></div>
+            
+          </td>
+          <td><code>binary_analyzer</code></td>
+          <td><code>/usr/sbin/pppd</code></td>
+        </tr>
+        
+        <tr>
+          <td><span class="badge sev-medium">medium</span></td>
+          <td>
+            <strong>Network-capable binary imports shell/command execution functions</strong>
+            <div class="meta"><strong>Original:</strong> <code>Command exec imports=[&#39;execl&#39;]; network imports=[&#39;accept&#39;, &#39;bind&#39;, &#39;listen&#39;, &#39;socket&#39;]. Requires manual dataflow review for command injection.</code></div>
+            <div class="meta"><strong>Updated:</strong> <code>Command exec imports=[&#39;execl&#39;]; network imports=[&#39;accept&#39;, &#39;bind&#39;, &#39;listen&#39;, &#39;socket&#39;]. Requires manual dataflow review for command injection.</code></div>
+            
+          </td>
+          <td><code>binary_analyzer</code></td>
+          <td><code>/usr/sbin/uhttpd</code></td>
+        </tr>
+        
+        <tr>
+          <td><span class="badge sev-low">low</span></td>
+          <td>
+            <strong>Missing ELF hardening protections (PIE)</strong>
+            <div class="meta"><strong>Original:</strong> <code>NX=True, PIE=False, Canary=True, RELRO=full</code></div>
+            <div class="meta"><strong>Updated:</strong> <code>NX=True, PIE=False, Canary=True, RELRO=full</code></div>
+            
+          </td>
+          <td><code>binary_analyzer</code></td>
+          <td><code>/bin/busybox</code></td>
+        </tr>
+        
+        <tr>
+          <td><span class="badge sev-low">low</span></td>
+          <td>
+            <strong>Missing ELF hardening protections (PIE)</strong>
+            <div class="meta"><strong>Original:</strong> <code>NX=True, PIE=False, Canary=True, RELRO=full</code></div>
+            <div class="meta"><strong>Updated:</strong> <code>NX=True, PIE=False, Canary=True, RELRO=full</code></div>
+            
+          </td>
+          <td><code>binary_analyzer</code></td>
+          <td><code>/bin/opkg</code></td>
+        </tr>
+        
+        <tr>
+          <td><span class="badge sev-low">low</span></td>
+          <td>
+            <strong>Missing ELF hardening protections (PIE)</strong>
+            <div class="meta"><strong>Original:</strong> <code>NX=True, PIE=False, Canary=True, RELRO=full</code></div>
+            <div class="meta"><strong>Updated:</strong> <code>NX=True, PIE=False, Canary=True, RELRO=full</code></div>
+            
+          </td>
+          <td><code>binary_analyzer</code></td>
+          <td><code>/bin/uclient-fetch</code></td>
+        </tr>
+        
+        <tr>
+          <td><span class="badge sev-low">low</span></td>
+          <td>
+            <strong>Missing ELF hardening protections (PIE)</strong>
+            <div class="meta"><strong>Original:</strong> <code>NX=True, PIE=False, Canary=True, RELRO=full</code></div>
+            <div class="meta"><strong>Updated:</strong> <code>NX=True, PIE=False, Canary=True, RELRO=full</code></div>
+            
+          </td>
+          <td><code>binary_analyzer</code></td>
+          <td><code>/sbin/kmodloader</code></td>
+        </tr>
+        
+        <tr>
+          <td><span class="badge sev-low">low</span></td>
+          <td>
+            <strong>Missing ELF hardening protections (PIE)</strong>
+            <div class="meta"><strong>Original:</strong> <code>NX=True, PIE=False, Canary=True, RELRO=full</code></div>
+            <div class="meta"><strong>Updated:</strong> <code>NX=True, PIE=False, Canary=True, RELRO=full</code></div>
+            
+          </td>
+          <td><code>binary_analyzer</code></td>
+          <td><code>/sbin/logread</code></td>
+        </tr>
+        
+        <tr>
+          <td><span class="badge sev-low">low</span></td>
+          <td>
+            <strong>Missing ELF hardening protections (PIE)</strong>
+            <div class="meta"><strong>Original:</strong> <code>NX=True, PIE=False, Canary=True, RELRO=full</code></div>
+            <div class="meta"><strong>Updated:</strong> <code>NX=True, PIE=False, Canary=True, RELRO=full</code></div>
+            
+          </td>
+          <td><code>binary_analyzer</code></td>
+          <td><code>/sbin/mtd</code></td>
+        </tr>
+        
+        <tr>
+          <td><span class="badge sev-low">low</span></td>
+          <td>
+            <strong>Missing ELF hardening protections (PIE)</strong>
+            <div class="meta"><strong>Original:</strong> <code>NX=True, PIE=False, Canary=True, RELRO=full</code></div>
+            <div class="meta"><strong>Updated:</strong> <code>NX=True, PIE=False, Canary=True, RELRO=full</code></div>
+            
+          </td>
+          <td><code>binary_analyzer</code></td>
+          <td><code>/sbin/netifd</code></td>
+        </tr>
+        
+        <tr>
+          <td><span class="badge sev-low">low</span></td>
+          <td>
+            <strong>Missing ELF hardening protections (PIE)</strong>
+            <div class="meta"><strong>Original:</strong> <code>NX=True, PIE=False, Canary=True, RELRO=full</code></div>
+            <div class="meta"><strong>Updated:</strong> <code>NX=True, PIE=False, Canary=True, RELRO=full</code></div>
+            
+          </td>
+          <td><code>binary_analyzer</code></td>
+          <td><code>/sbin/swconfig</code></td>
+        </tr>
+        
+        <tr>
+          <td><span class="badge sev-low">low</span></td>
+          <td>
+            <strong>Missing ELF hardening protections (PIE)</strong>
+            <div class="meta"><strong>Original:</strong> <code>NX=True, PIE=False, Canary=True, RELRO=full</code></div>
+            <div class="meta"><strong>Updated:</strong> <code>NX=True, PIE=False, Canary=True, RELRO=full</code></div>
+            
+          </td>
+          <td><code>binary_analyzer</code></td>
+          <td><code>/sbin/urngd</code></td>
+        </tr>
+        
+        <tr>
+          <td><span class="badge sev-low">low</span></td>
+          <td>
+            <strong>Missing ELF hardening protections (PIE)</strong>
+            <div class="meta"><strong>Original:</strong> <code>NX=True, PIE=False, Canary=True, RELRO=full</code></div>
+            <div class="meta"><strong>Updated:</strong> <code>NX=True, PIE=False, Canary=True, RELRO=full</code></div>
+            
+          </td>
+          <td><code>binary_analyzer</code></td>
+          <td><code>/usr/bin/fwtool</code></td>
+        </tr>
+        
+        <tr>
+          <td><span class="badge sev-low">low</span></td>
+          <td>
+            <strong>Missing ELF hardening protections (PIE)</strong>
+            <div class="meta"><strong>Original:</strong> <code>NX=True, PIE=False, Canary=True, RELRO=full</code></div>
+            <div class="meta"><strong>Updated:</strong> <code>NX=True, PIE=False, Canary=True, RELRO=full</code></div>
+            
+          </td>
+          <td><code>binary_analyzer</code></td>
+          <td><code>/usr/bin/getrandom</code></td>
+        </tr>
+        
+        <tr>
+          <td><span class="badge sev-low">low</span></td>
+          <td>
+            <strong>Missing ELF hardening protections (PIE)</strong>
+            <div class="meta"><strong>Original:</strong> <code>NX=True, PIE=False, Canary=True, RELRO=full</code></div>
+            <div class="meta"><strong>Updated:</strong> <code>NX=True, PIE=False, Canary=True, RELRO=full</code></div>
+            
+          </td>
+          <td><code>binary_analyzer</code></td>
+          <td><code>/usr/bin/iwinfo</code></td>
+        </tr>
+        
+        <tr>
+          <td><span class="badge sev-low">low</span></td>
+          <td>
+            <strong>Missing ELF hardening protections (PIE)</strong>
+            <div class="meta"><strong>Original:</strong> <code>NX=True, PIE=False, Canary=True, RELRO=full</code></div>
+            <div class="meta"><strong>Updated:</strong> <code>NX=True, PIE=False, Canary=True, RELRO=full</code></div>
+            
+          </td>
+          <td><code>binary_analyzer</code></td>
+          <td><code>/usr/bin/jshn</code></td>
+        </tr>
+        
+        <tr>
+          <td><span class="badge sev-low">low</span></td>
+          <td>
+            <strong>Missing ELF hardening protections (PIE)</strong>
+            <div class="meta"><strong>Original:</strong> <code>NX=True, PIE=False, Canary=True, RELRO=full</code></div>
+            <div class="meta"><strong>Updated:</strong> <code>NX=True, PIE=False, Canary=True, RELRO=full</code></div>
+            
+          </td>
+          <td><code>binary_analyzer</code></td>
+          <td><code>/usr/bin/jsonfilter</code></td>
+        </tr>
+        
+        <tr>
+          <td><span class="badge sev-low">low</span></td>
+          <td>
+            <strong>Missing ELF hardening protections (PIE)</strong>
+            <div class="meta"><strong>Original:</strong> <code>NX=True, PIE=False, Canary=True, RELRO=full</code></div>
+            <div class="meta"><strong>Updated:</strong> <code>NX=True, PIE=False, Canary=True, RELRO=full</code></div>
+            
+          </td>
+          <td><code>binary_analyzer</code></td>
+          <td><code>/usr/bin/luci-bwc</code></td>
+        </tr>
+        
+        <tr>
+          <td><span class="badge sev-low">low</span></td>
+          <td>
+            <strong>Missing ELF hardening protections (PIE)</strong>
+            <div class="meta"><strong>Original:</strong> <code>NX=True, PIE=False, Canary=True, RELRO=full</code></div>
+            <div class="meta"><strong>Updated:</strong> <code>NX=True, PIE=False, Canary=True, RELRO=full</code></div>
+            
+          </td>
+          <td><code>binary_analyzer</code></td>
+          <td><code>/usr/bin/ucode</code></td>
+        </tr>
+        
+        <tr>
+          <td><span class="badge sev-low">low</span></td>
+          <td>
+            <strong>Missing ELF hardening protections (PIE)</strong>
+            <div class="meta"><strong>Original:</strong> <code>NX=True, PIE=False, Canary=True, RELRO=full</code></div>
+            <div class="meta"><strong>Updated:</strong> <code>NX=True, PIE=False, Canary=True, RELRO=full</code></div>
+            
+          </td>
+          <td><code>binary_analyzer</code></td>
+          <td><code>/usr/bin/usign</code></td>
+        </tr>
+        
+        <tr>
+          <td><span class="badge sev-low">low</span></td>
+          <td>
+            <strong>Missing ELF hardening protections (PIE)</strong>
+            <div class="meta"><strong>Original:</strong> <code>NX=True, PIE=False, Canary=True, RELRO=full</code></div>
+            <div class="meta"><strong>Updated:</strong> <code>NX=True, PIE=False, Canary=True, RELRO=full</code></div>
+            
+          </td>
+          <td><code>binary_analyzer</code></td>
+          <td><code>/usr/libexec/cgi-io</code></td>
+        </tr>
+        
+        <tr>
+          <td><span class="badge sev-low">low</span></td>
+          <td>
+            <strong>Missing ELF hardening protections (PIE)</strong>
+            <div class="meta"><strong>Original:</strong> <code>NX=True, PIE=False, Canary=True, RELRO=full</code></div>
+            <div class="meta"><strong>Updated:</strong> <code>NX=True, PIE=False, Canary=True, RELRO=full</code></div>
+            
+          </td>
+          <td><code>binary_analyzer</code></td>
+          <td><code>/usr/sbin/fw_printenv</code></td>
+        </tr>
+        
+        <tr>
+          <td><span class="badge sev-low">low</span></td>
+          <td>
+            <strong>Missing ELF hardening protections (PIE)</strong>
+            <div class="meta"><strong>Original:</strong> <code>NX=True, PIE=False, Canary=True, RELRO=full</code></div>
+            <div class="meta"><strong>Updated:</strong> <code>NX=True, PIE=False, Canary=True, RELRO=full</code></div>
+            
+          </td>
+          <td><code>binary_analyzer</code></td>
+          <td><code>/usr/sbin/iw</code></td>
+        </tr>
+        
+        <tr>
+          <td><span class="badge sev-low">low</span></td>
+          <td>
+            <strong>Missing ELF hardening protections (PIE)</strong>
+            <div class="meta"><strong>Original:</strong> <code>NX=True, PIE=False, Canary=True, RELRO=full</code></div>
+            <div class="meta"><strong>Updated:</strong> <code>NX=True, PIE=False, Canary=True, RELRO=full</code></div>
+            
+          </td>
+          <td><code>binary_analyzer</code></td>
+          <td><code>/usr/sbin/odhcp6c</code></td>
+        </tr>
+        
+        <tr>
+          <td><span class="badge sev-low">low</span></td>
+          <td>
+            <strong>Missing ELF hardening protections (PIE)</strong>
+            <div class="meta"><strong>Original:</strong> <code>NX=True, PIE=False, Canary=True, RELRO=full</code></div>
+            <div class="meta"><strong>Updated:</strong> <code>NX=True, PIE=False, Canary=True, RELRO=full</code></div>
+            
+          </td>
+          <td><code>binary_analyzer</code></td>
+          <td><code>/usr/sbin/px5g</code></td>
+        </tr>
+        
+        <tr>
+          <td><span class="badge sev-low">low</span></td>
+          <td>
+            <strong>Network binary uses unsafe string functions without full memory hardening</strong>
+            <div class="meta"><strong>Original:</strong> <code>Imports [&#39;strcpy&#39;] with NX=True, Canary=False (requires manual verification)</code></div>
+            <div class="meta"><strong>Updated:</strong> <code>Imports [&#39;strcpy&#39;] with NX=True, Canary=False (requires manual verification)</code></div>
+            
+          </td>
+          <td><code>binary_analyzer</code></td>
+          <td><code>/sbin/logd</code></td>
+        </tr>
+        
+      </tbody>
+    </table>
+    
+    
+    
+    <h2>Resolved Findings (No Longer Detected) (5)</h2>
+    
+    <table>
+      <thead>
+        <tr>
+          <th style="width: 90px;">Severity</th>
+          <th>Finding &amp; Evidence</th>
+          <th style="width: 140px;">Module</th>
+          <th style="width: 180px;">File</th>
+        </tr>
+      </thead>
+      <tbody>
+        
+        <tr>
+          <td><span class="badge sev-high">high</span></td>
+          <td>
+            <strong>BusyBox use-after-free in awk applet processing crafted input (busybox 1.35.0)</strong> <code>CVE-2022-30065</code>
+            <div class="meta"><strong>Original:</strong> <code>Detected busybox 1.35.0 via package_manifest (affected &lt;= 1.35.0 (fixed in 1.35.1)) [vendor release &#39;1.35.0-5&#39; detected — verify whether patch was backported]</code></div>
+            
+            <div class="meta">No longer detected in completed updated firmware scan.</div>
+          </td>
+          <td><code>vuln_scanner</code></td>
+          <td><code>/usr/lib/opkg/status</code></td>
+        </tr>
+        
+        <tr>
+          <td><span class="badge sev-high">high</span></td>
+          <td>
+            <strong>dnsmasq default EDNS0 packet size allows DNS amplification/fragmentation attacks (dnsmasq 2.86)</strong> <code>CVE-2023-28450</code>
+            <div class="meta"><strong>Original:</strong> <code>Detected dnsmasq 2.86 via package_manifest (affected &lt;= 2.89 (fixed in 2.90)) [vendor release &#39;2.86-16&#39; detected — verify whether patch was backported]</code></div>
+            
+            <div class="meta">No longer detected in completed updated firmware scan.</div>
+          </td>
+          <td><code>vuln_scanner</code></td>
+          <td><code>/usr/lib/opkg/status</code></td>
+        </tr>
+        
+        <tr>
+          <td><span class="badge sev-medium">medium</span></td>
+          <td>
+            <strong>Network-capable binary imports shell/command execution functions</strong>
+            <div class="meta"><strong>Original:</strong> <code>Command exec imports=[&#39;execv&#39;, &#39;execve&#39;, &#39;execvp&#39;]; network imports=[&#39;accept&#39;, &#39;bind&#39;, &#39;connect&#39;, &#39;listen&#39;]. Requires manual dataflow review for command injection.</code></div>
+            
+            <div class="meta">No longer detected in completed updated firmware scan.</div>
+          </td>
+          <td><code>binary_analyzer</code></td>
+          <td><code>/usr/lib/lua/nixio.so</code></td>
+        </tr>
+        
+        <tr>
+          <td><span class="badge sev-medium">medium</span></td>
+          <td>
+            <strong>YARA [YARA-CMD-002]: Firmware Dynamic Eval Command Injection</strong>
+            <div class="meta"><strong>Original:</strong> <code>$q3=luci.http.formvalue; $e3=io.popen( — Detects CGI/Lua/Shell scripts passing untrusted query/HTTP variables directly to shell eval or os.execute.</code></div>
+            
+            <div class="meta">No longer detected in completed updated firmware scan.</div>
+          </td>
+          <td><code>yara_scanner</code></td>
+          <td><code>/usr/lib/lua/luci/model/cbi/admin_system/backupfiles.lua</code></td>
+        </tr>
+        
+        <tr>
+          <td><span class="badge sev-low">low</span></td>
+          <td>
+            <strong>Missing ELF hardening protections (PIE)</strong>
+            <div class="meta"><strong>Original:</strong> <code>NX=True, PIE=False, Canary=True, RELRO=full</code></div>
+            
+            <div class="meta">No longer detected in completed updated firmware scan.</div>
+          </td>
+          <td><code>binary_analyzer</code></td>
+          <td><code>/usr/bin/lua5.1</code></td>
+        </tr>
+        
+      </tbody>
+    </table>
+    
+    
+
+    <h2>Software Component Changes</h2>
+    <div class="card" style="font-size: 13px;">
+      <strong>Added:</strong> 22 &bull;
+      <strong>Removed:</strong> 20 &bull;
+      <strong>Version Changed:</strong> 89 &bull;
+      <strong>Unchanged:</strong> 38
+      
+      <ul style="margin: 10px 0 0 18px;">
+        
+        <li><strong>base-files</strong>: <code>1506</code> &rarr; <code>1562</code></li>
+        
+        <li><strong>busybox</strong>: <code>1.35.0</code> &rarr; <code>1.36.1</code></li>
+        
+        <li><strong>dnsmasq</strong>: <code>2.86</code> &rarr; <code>2.90</code></li>
+        
+        <li><strong>firewall4</strong>: <code>2022</code> &rarr; <code>2023</code></li>
+        
+        <li><strong>fstools</strong>: <code>2022</code> &rarr; <code>2023</code></li>
+        
+        <li><strong>getrandom</strong>: <code>2021</code> &rarr; <code>2022</code></li>
+        
+        <li><strong>hostapd</strong>: <code>2022</code> &rarr; <code>2023</code></li>
+        
+        <li><strong>iw</strong>: <code>5.16</code> &rarr; <code>5.19</code></li>
+        
+        <li><strong>iwinfo</strong>: <code>2022</code> &rarr; <code>2023</code></li>
+        
+        <li><strong>jansson4</strong>: <code>2.13.1</code> &rarr; <code>2.14</code></li>
+        
+        <li><strong>jshn</strong>: <code>2022</code> &rarr; <code>2023</code></li>
+        
+        <li><strong>kmod-ath</strong>: <code>5.10.221</code> &rarr; <code>5.15.167</code></li>
+        
+        <li><strong>kmod-ath10k-ct</strong>: <code>5.10.221</code> &rarr; <code>5.15.167</code></li>
+        
+        <li><strong>kmod-ath9k</strong>: <code>5.10.221</code> &rarr; <code>5.15.167</code></li>
+        
+        <li><strong>kmod-ath9k-common</strong>: <code>5.10.221</code> &rarr; <code>5.15.167</code></li>
+        
+        <li><strong>kmod-cfg80211</strong>: <code>5.10.221</code> &rarr; <code>5.15.167</code></li>
+        
+        <li><strong>kmod-crypto-aead</strong>: <code>5.10.221</code> &rarr; <code>5.15.167</code></li>
+        
+        <li><strong>kmod-crypto-ccm</strong>: <code>5.10.221</code> &rarr; <code>5.15.167</code></li>
+        
+        <li><strong>kmod-crypto-cmac</strong>: <code>5.10.221</code> &rarr; <code>5.15.167</code></li>
+        
+        <li><strong>kmod-crypto-crc32c</strong>: <code>5.10.221</code> &rarr; <code>5.15.167</code></li>
+        
+        <li><strong>kmod-crypto-ctr</strong>: <code>5.10.221</code> &rarr; <code>5.15.167</code></li>
+        
+        <li><strong>kmod-crypto-gcm</strong>: <code>5.10.221</code> &rarr; <code>5.15.167</code></li>
+        
+        <li><strong>kmod-crypto-gf128</strong>: <code>5.10.221</code> &rarr; <code>5.15.167</code></li>
+        
+        <li><strong>kmod-crypto-ghash</strong>: <code>5.10.221</code> &rarr; <code>5.15.167</code></li>
+        
+        <li><strong>kmod-crypto-hash</strong>: <code>5.10.221</code> &rarr; <code>5.15.167</code></li>
+        
+        <li><strong>kmod-crypto-hmac</strong>: <code>5.10.221</code> &rarr; <code>5.15.167</code></li>
+        
+        <li><strong>kmod-crypto-manager</strong>: <code>5.10.221</code> &rarr; <code>5.15.167</code></li>
+        
+        <li><strong>kmod-crypto-null</strong>: <code>5.10.221</code> &rarr; <code>5.15.167</code></li>
+        
+        <li><strong>kmod-crypto-rng</strong>: <code>5.10.221</code> &rarr; <code>5.15.167</code></li>
+        
+        <li><strong>kmod-crypto-seqiv</strong>: <code>5.10.221</code> &rarr; <code>5.15.167</code></li>
+        
+        <li><strong>kmod-gpio-button-hotplug</strong>: <code>5.10.221</code> &rarr; <code>5.15.167</code></li>
+        
+        <li><strong>kmod-hwmon-core</strong>: <code>5.10.221</code> &rarr; <code>5.15.167</code></li>
+        
+        <li><strong>kmod-lib-crc-ccitt</strong>: <code>5.10.221</code> &rarr; <code>5.15.167</code></li>
+        
+        <li><strong>kmod-lib-crc32c</strong>: <code>5.10.221</code> &rarr; <code>5.15.167</code></li>
+        
+        <li><strong>kmod-mac80211</strong>: <code>5.10.221</code> &rarr; <code>5.15.167</code></li>
+        
+        <li><strong>kmod-nf-conntrack</strong>: <code>5.10.221</code> &rarr; <code>5.15.167</code></li>
+        
+        <li><strong>kmod-nf-conntrack6</strong>: <code>5.10.221</code> &rarr; <code>5.15.167</code></li>
+        
+        <li><strong>kmod-nf-flow</strong>: <code>5.10.221</code> &rarr; <code>5.15.167</code></li>
+        
+        <li><strong>kmod-nf-log</strong>: <code>5.10.221</code> &rarr; <code>5.15.167</code></li>
+        
+        <li><strong>kmod-nf-log6</strong>: <code>5.10.221</code> &rarr; <code>5.15.167</code></li>
+        
+        <li><strong>kmod-nf-nat</strong>: <code>5.10.221</code> &rarr; <code>5.15.167</code></li>
+        
+        <li><strong>kmod-nf-reject</strong>: <code>5.10.221</code> &rarr; <code>5.15.167</code></li>
+        
+        <li><strong>kmod-nf-reject6</strong>: <code>5.10.221</code> &rarr; <code>5.15.167</code></li>
+        
+        <li><strong>kmod-nfnetlink</strong>: <code>5.10.221</code> &rarr; <code>5.15.167</code></li>
+        
+        <li><strong>kmod-nft-core</strong>: <code>5.10.221</code> &rarr; <code>5.15.167</code></li>
+        
+        <li><strong>kmod-nft-fib</strong>: <code>5.10.221</code> &rarr; <code>5.15.167</code></li>
+        
+        <li><strong>kmod-nft-nat</strong>: <code>5.10.221</code> &rarr; <code>5.15.167</code></li>
+        
+        <li><strong>kmod-nft-offload</strong>: <code>5.10.221</code> &rarr; <code>5.15.167</code></li>
+        
+        <li><strong>kmod-nls-base</strong>: <code>5.10.221</code> &rarr; <code>5.15.167</code></li>
+        
+        <li><strong>kmod-phy-ath79-usb</strong>: <code>5.10.221</code> &rarr; <code>5.15.167</code></li>
+        
+        <li><strong>kmod-ppp</strong>: <code>5.10.221</code> &rarr; <code>5.15.167</code></li>
+        
+        <li><strong>kmod-pppoe</strong>: <code>5.10.221</code> &rarr; <code>5.15.167</code></li>
+        
+        <li><strong>kmod-pppox</strong>: <code>5.10.221</code> &rarr; <code>5.15.167</code></li>
+        
+        <li><strong>kmod-slhc</strong>: <code>5.10.221</code> &rarr; <code>5.15.167</code></li>
+        
+        <li><strong>kmod-usb-core</strong>: <code>5.10.221</code> &rarr; <code>5.15.167</code></li>
+        
+        <li><strong>kmod-usb-ehci</strong>: <code>5.10.221</code> &rarr; <code>5.15.167</code></li>
+        
+        <li><strong>kmod-usb-ledtrig-usbport</strong>: <code>5.10.221</code> &rarr; <code>5.15.167</code></li>
+        
+        <li><strong>kmod-usb2</strong>: <code>5.10.221</code> &rarr; <code>5.15.167</code></li>
+        
+        <li><strong>libc</strong>: <code>1.2.3</code> &rarr; <code>1.2.4</code></li>
+        
+        <li><strong>libgcc1</strong>: <code>11.2.0</code> &rarr; <code>12.3.0</code></li>
+        
+        <li><strong>libiwinfo-data</strong>: <code>2022</code> &rarr; <code>2023</code></li>
+        
+        <li><strong>libjson-c5</strong>: <code>0.15</code> &rarr; <code>0.16</code></li>
+        
+        <li><strong>libnftnl11</strong>: <code>1.2.1</code> &rarr; <code>1.2.6</code></li>
+        
+        <li><strong>libnl-tiny1</strong>: <code>2021</code> &rarr; <code>2023</code></li>
+        
+        <li><strong>libpthread</strong>: <code>1.2.3</code> &rarr; <code>1.2.4</code></li>
+        
+        <li><strong>libuci20130104</strong>: <code>2021</code> &rarr; <code>2023</code></li>
+        
+        <li><strong>linux_kernel</strong>: <code>5.10.221</code> &rarr; <code>5.15.167</code></li>
+        
+        <li><strong>logd</strong>: <code>2021</code> &rarr; <code>2022</code></li>
+        
+        <li><strong>netifd</strong>: <code>2022</code> &rarr; <code>2024</code></li>
+        
+        <li><strong>nftables-json</strong>: <code>1.0.2</code> &rarr; <code>1.0.8</code></li>
+        
+        <li><strong>odhcp6c</strong>: <code>2022</code> &rarr; <code>2023</code></li>
+        
+        <li><strong>openwrt</strong>: <code>22.03.7</code> &rarr; <code>23.05.5</code></li>
+        
+        <li><strong>procd</strong>: <code>2022</code> &rarr; <code>2023</code></li>
+        
+        <li><strong>procd-seccomp</strong>: <code>2022</code> &rarr; <code>2023</code></li>
+        
+        <li><strong>procd-ujail</strong>: <code>2022</code> &rarr; <code>2023</code></li>
+        
+        <li><strong>rpcd</strong>: <code>2022</code> &rarr; <code>2023</code></li>
+        
+        <li><strong>rpcd-mod-file</strong>: <code>2022</code> &rarr; <code>2023</code></li>
+        
+        <li><strong>rpcd-mod-iwinfo</strong>: <code>2022</code> &rarr; <code>2023</code></li>
+        
+        <li><strong>rpcd-mod-luci</strong>: <code>20210614</code> &rarr; <code>20240305</code></li>
+        
+        <li><strong>uboot-envtools</strong>: <code>2022.01</code> &rarr; <code>2023.04</code></li>
+        
+        <li><strong>ubox</strong>: <code>2021</code> &rarr; <code>2022</code></li>
+        
+        <li><strong>ubus</strong>: <code>2022</code> &rarr; <code>2023</code></li>
+        
+        <li><strong>ubusd</strong>: <code>2022</code> &rarr; <code>2023</code></li>
+        
+        <li><strong>uci</strong>: <code>2021</code> &rarr; <code>2023</code></li>
+        
+        <li><strong>ucode</strong>: <code>2022</code> &rarr; <code>2024</code></li>
+        
+        <li><strong>ucode-mod-fs</strong>: <code>2022</code> &rarr; <code>2024</code></li>
+        
+        <li><strong>ucode-mod-ubus</strong>: <code>2022</code> &rarr; <code>2024</code></li>
+        
+        <li><strong>ucode-mod-uci</strong>: <code>2022</code> &rarr; <code>2024</code></li>
+        
+        <li><strong>wpa_supplicant</strong>: <code>2.10</code> &rarr; <code>2.11</code></li>
+        
+      </ul>
+      
+    </div>
+
+    <div class="meta" style="margin-top: 24px; border-top: 1px solid #e2e8f0; padding-top: 12px;">
+      Generated by <strong>FirmScope</strong> (Engine: AICUXORA 2027) &bull; CVE DB: 2.0.0 &bull;
+      Static analysis findings represent indicators and known vulnerability matches; manual verification is recommended before production release.
+    </div>
+  </div>
+</body>
+</html>
