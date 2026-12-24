@@ -1,5 +1,5 @@
 {
-  "id": "31f77c775faa",
+  "id": "68b1d62e8c72",
   "manifest_path": "/app/data/validation_manifest.json",
   "summary": {
     "true_positives": 10,
@@ -25,7 +25,7 @@
       "samples_executed": 1,
       "extraction_status_accuracy": 1.0,
       "extraction_success_rate": 1.0,
-      "avg_scan_duration_s": 0.438
+      "avg_scan_duration_s": 0.279
     },
     "real_firmware_metrics": {
       "true_positives": 2,
@@ -38,12 +38,12 @@
       "samples_executed": 3,
       "extraction_status_accuracy": 1.0,
       "extraction_success_rate": 1.0,
-      "avg_scan_duration_s": 15.232
+      "avg_scan_duration_s": 14.631
     },
     "disclaimer": "Executed 3 real-world firmware sample(s) and 1 synthetic fixture(s).",
     "extraction_status_accuracy": 1.0,
     "extraction_success_rate": 1.0,
-    "avg_scan_duration_s": 11.533,
+    "avg_scan_duration_s": 11.043,
     "per_module_stats": {
       "vuln_scanner": {
         "total_findings": 31,
@@ -81,7 +81,7 @@
         "custom_seeded"
       ],
       "skipped": false,
-      "duration_s": 0.438,
+      "duration_s": 0.279,
       "expected_extraction_status": "extracted",
       "actual_extraction_status": "extracted",
       "extraction_status_matched": true,
@@ -125,7 +125,7 @@
         "vulnerable"
       ],
       "skipped": false,
-      "duration_s": 15.374,
+      "duration_s": 13.252,
       "expected_extraction_status": "extracted",
       "actual_extraction_status": "extracted",
       "extraction_status_matched": true,
@@ -164,7 +164,7 @@
         "mips"
       ],
       "skipped": false,
-      "duration_s": 17.894,
+      "duration_s": 18.576,
       "expected_extraction_status": "extracted",
       "actual_extraction_status": "extracted",
       "extraction_status_matched": true,
@@ -202,7 +202,7 @@
         "clean"
       ],
       "skipped": false,
-      "duration_s": 12.427,
+      "duration_s": 12.066,
       "expected_extraction_status": "extracted",
       "actual_extraction_status": "extracted",
       "extraction_status_matched": true,
