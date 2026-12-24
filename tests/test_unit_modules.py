@@ -539,3 +539,30 @@ def test_sbom_correlation_and_explainable_scoring(tmp_path: Path) -> None:
     assert cdx["specVersion"] == "1.5"
     assert len(cdx["components"]) >= 4
     assert len(cdx["vulnerabilities"]) >= 3
+
+
+def test_program_without_readable_version_is_listed_but_never_matched_to_cves(tmp_path: Path) -> None:
+    rootfs = tmp_path / "rootfs"
+    (rootfs / "bin").mkdir(parents=True)
+    (rootfs / "usr" / "bin").mkdir(parents=True)
+    (rootfs / "bin" / "busybox").write_bytes(_make_minimal_elf(40) + b"\x00BusyBox custom build\x00")
+    # A text file with a program's name is not proof that the program is present
+    (rootfs / "usr" / "bin" / "nginx").write_text("notes about nginx", encoding="utf-8")
+    extraction = ExtractionResult(
+        firmware_path=str(tmp_path / "fw.bin"),
+        extract_dir=str(tmp_path),
+        rootfs_path=str(rootfs),
+        file_count=2,
+        arch="ARM",
+        status=ExtractionStatus.EXTRACTED.value,
+    )
+
+    findings, components = vuln_scanner.scan_with_inventory(extraction)
+
+    assert [(c.name, c.version) for c in components] == [("busybox", None)]
+    assert not [f for f in findings if f.cve]
+
+    # A readable version replaces the presence-only entry
+    (rootfs / "bin" / "busybox").write_bytes(_make_minimal_elf(40) + b"\x00BusyBox v1.36.1\x00")
+    _, components = vuln_scanner.scan_with_inventory(extraction)
+    assert [(c.name, c.version) for c in components] == [("busybox", "1.36.1")]

@@ -73,6 +73,29 @@ _SHARED_LIB_RELEASE_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
     ("zlib", re.compile(r"libz\.so\.(\d+\.\d+\.\d+)$", re.IGNORECASE)),
 ]
 
+# Program filenames that prove a component is present even when no version string can be read.
+# Inventory ONLY (version=None), so they never trigger CVE matches.
+_PROGRAM_FILENAMES: dict[str, tuple[str, str]] = {
+    "busybox": ("busybox", "application"),
+    "dropbear": ("dropbear", "application"),
+    "dropbearmulti": ("dropbear", "application"),
+    "dnsmasq": ("dnsmasq", "application"),
+    "lighttpd": ("lighttpd", "application"),
+    "miniupnpd": ("miniupnpd", "application"),
+    "hostapd": ("hostapd", "application"),
+    "wpad": ("hostapd", "application"),
+    "uhttpd": ("uhttpd", "application"),
+    "nginx": ("nginx", "application"),
+    "wpa_supplicant": ("wpa_supplicant", "application"),
+    "smbd": ("samba", "application"),
+    "openssl": ("openssl", "application"),
+    "curl": ("curl", "application"),
+    "sqlite3": ("sqlite", "application"),
+    "boa": ("boa", "application"),
+    "goahead": ("goahead", "application"),
+    "pppd": ("pppd", "application"),
+}
+
 # Map distro package names to canonical CVE DB component names
 _PACKAGE_NAME_MAP: dict[str, tuple[str, str]] = {
     "busybox": ("busybox", "application"),
@@ -292,7 +315,7 @@ def fingerprint_components(extraction: ExtractionResult) -> list[ComponentInfo]:
         _register(comp)
 
     # 2. Binary strings & shared library fingerprinting
-    abi_only_detected: dict[str, ComponentInfo] = {}
+    presence_only: dict[str, ComponentInfo] = {}
 
     for rel_path, abs_path in iter_rootfs_files(rootfs, max_size_bytes=8 * 1024 * 1024):
         fname = abs_path.name
@@ -300,10 +323,10 @@ def fingerprint_components(extraction: ExtractionResult) -> list[ComponentInfo]:
         # record presence for inventory ONLY (version=None) so ABI numbers never trigger false-positive CVEs.
         for comp_name, lib_re in _SHARED_LIB_ABI_PATTERNS:
             m = lib_re.match(fname)
-            if m and comp_name not in abi_only_detected:
+            if m and comp_name not in presence_only:
                 abi_ver = m.group(1)
                 arch = detect_elf_arch(abs_path) or extraction.arch
-                abi_only_detected[comp_name] = ComponentInfo(
+                presence_only[comp_name] = ComponentInfo(
                     name=comp_name,
                     version=None,
                     component_type="library",
@@ -334,6 +357,18 @@ def fingerprint_components(extraction: ExtractionResult) -> list[ComponentInfo]:
                     )
                 )
 
+        program = _PROGRAM_FILENAMES.get(fname.lower())
+        if program and program[0] not in presence_only and is_elf_file(abs_path):
+            presence_only[program[0]] = ComponentInfo(
+                name=program[0],
+                version=None,
+                component_type=program[1],
+                architecture=detect_elf_arch(abs_path) or extraction.arch,
+                source_file=rel_path,
+                detection_method="program_filename",
+                confidence=0.50,
+            )
+
         if not (rel_path.startswith(_TARGET_DIRS) or is_elf_file(abs_path)):
             continue
 
@@ -361,11 +396,11 @@ def fingerprint_components(extraction: ExtractionResult) -> list[ComponentInfo]:
                         )
                     )
 
-    # Only include ABI-only entries when no actual release version was identified for that component
+    # Only include presence-only entries when no actual release version was identified for that component
     resolved_names = {c.name for c in by_key.values() if c.version is not None}
-    for comp_name, abi_comp in abi_only_detected.items():
+    for comp_name, presence_comp in presence_only.items():
         if comp_name not in resolved_names:
-            _register(abi_comp)
+            _register(presence_comp)
 
     # Prefer higher-fidelity manifest/binary_string detections over filename-only heuristics for the same component
     strong_methods = {"package_manifest", "binary_string", "os_release"}
