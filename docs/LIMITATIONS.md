@@ -33,3 +33,7 @@ FirmScope prioritizes correctness, honesty, and safety over inflated claims. Use
 11. **Cancelling and Restarts:**
     - Cancelling can take up to about 2 minutes while a file is being unpacked.
     - A scan interrupted by a server restart is marked failed and has to be uploaded again.
+12. **Online version:**
+   - Uploads are limited to 64 MB, one scan runs at a time, and each connection has 270 seconds including the upload. About 512 MB of temporary disk is available, so very large images need a local install.
+   - Results exist only in the visitor's browser. Clearing the browser's site data deletes them.
+   - It runs on a free hosting plan with a monthly usage limit and has no user accounts. Use a local install for confidential firmware.

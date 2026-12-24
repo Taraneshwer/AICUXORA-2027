@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import { Check, Minus, RefreshCw } from "lucide-react";
 import Button from "./ui/Button.jsx";
 import { Facts, Notice, PageHeader, Section } from "./ui/layout.jsx";
-import { DEMO_MODE } from "../api/client.js";
+import { DEMO_MODE, HOSTED_MAX_UPLOAD_MB } from "../api/client.js";
 import { formatDate, formatNumber, humanize, plural } from "../utils/format.js";
 
 const TOOL_GROUPS = [
@@ -68,7 +68,7 @@ export default function SystemHealthPage({ health, systemInfo, onRefresh }) {
         }
       >
         {DEMO_MODE
-          ? "The local FirmScope install that produced the saved scans, as recorded when they were exported. These tools and limits do not run on this site."
+          ? `The local FirmScope install that produced the saved scans, as recorded when they were exported. The online scanner uses the same engines and rules, with lower limits: ${HOSTED_MAX_UPLOAD_MB} MB per upload and one scan at a time.`
           : "What the scanner on this machine can use. Missing extraction tools mean some formats end as partial, inconclusive or failed."}
       </PageHeader>
 

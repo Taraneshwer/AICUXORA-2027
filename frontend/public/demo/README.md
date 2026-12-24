@@ -1,8 +1,8 @@
 # Demo data
 
-The hosted demo is a read-only build of the FirmScope UI. The scanner needs Linux
-extraction tools and cannot run on a static host, so the demo serves saved API
-responses from this folder instead of calling `/api`.
+The hosted site has no `/api`. Its sample scans are saved API responses in this
+folder. New scans run in the scan service set by `VITE_SCANNER_URL` (`api/hosted.py`)
+and are kept in the visitor's browser. Without that variable the site is read-only.
 
 **Only real scan exports belong here.** Do not write or edit these files by hand.
 Until an export is added, the demo says that it contains no saved scans.

@@ -1,7 +1,9 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import * as Tooltip from "@radix-ui/react-tooltip";
 import {
+  CAN_SCAN,
   DEMO_MODE,
+  HOSTED_MAX_UPLOAD_MB,
   cancelScan,
   deleteComparison,
   deleteScan,
@@ -48,7 +50,7 @@ function Header({ section, health }) {
     nav.scrollLeft += current.getBoundingClientRect().left - nav.getBoundingClientRect().left - nav.clientWidth / 3;
   }, [section]);
 
-  const api = DEMO_MODE ? "Demo data" : !health ? "Connecting" : health.status === "ok" ? "API online" : "API offline";
+  const api = DEMO_MODE ? (CAN_SCAN ? "Online scanner" : "Demo data") : !health ? "Connecting" : health.status === "ok" ? "API online" : "API offline";
   return (
     <header className="on-dark bg-petrol-deep text-paper">
       <div className="mx-auto flex max-w-[1440px] flex-wrap items-center gap-x-8 px-4 sm:px-6">
@@ -250,7 +252,7 @@ export default function App() {
     (s) =>
       setConfirm({
         title: "Delete this scan?",
-        body: `${s.filename} (${s.id}) will be removed with its findings, uploaded file and every comparison that uses it. This cannot be undone.`,
+        body: `${s.filename} (${s.id}) will be removed with its findings${DEMO_MODE ? "" : ", uploaded file"} and every comparison that uses it. This cannot be undone.`,
         action: "Delete scan",
         run: () => remove(() => deleteScan(s.id), openScanId === s.id ? ["history"] : null),
       }),
@@ -288,8 +290,17 @@ export default function App() {
       {DEMO_MODE && (
         <div role="note" className="border-b border-ink bg-petrol-soft">
           <p className="mx-auto max-w-[1440px] px-4 py-2 text-sm sm:px-6">
-            <strong className="font-semibold">Read-only demo of saved scans.</strong> Nothing is scanned on this site.
-            Live scanning runs in a local FirmScope install.
+            {CAN_SCAN ? (
+              <>
+                <strong className="font-semibold">Scan your own firmware here,</strong> or open the saved sample scans.
+                Your results stay in this browser.
+              </>
+            ) : (
+              <>
+                <strong className="font-semibold">Read-only demo of saved scans.</strong> Nothing is scanned on this
+                site. Live scanning runs in a local FirmScope install.
+              </>
+            )}
           </p>
         </div>
       )}
@@ -325,7 +336,7 @@ export default function App() {
               onUpload: handleUpload,
               isUploading,
               uploadProgress,
-              maxUploadMb: systemInfo?.limits?.max_upload_mb ?? 200,
+              maxUploadMb: DEMO_MODE ? HOSTED_MAX_UPLOAD_MB : (systemInfo?.limits?.max_upload_mb ?? 200),
             }}
             onCancel={handleCancel}
             onDelete={askDeleteScan}

@@ -3,7 +3,7 @@ import { GitCompare, Trash2 } from "lucide-react";
 import DataTable from "./ui/DataTable.jsx";
 import IconButton from "./ui/IconButton.jsx";
 import { DecisionMark, Score, SeverityCount, Status, countsUnknown, severityLabel } from "./marks.jsx";
-import { DEMO_MODE } from "../api/client.js";
+import { deleteBlocked } from "../api/client.js";
 import { href, navigate } from "../hooks/useHashRoute.js";
 import { ACTIVE_STATUSES, COMPARABLE_STATUSES } from "../utils/labels.js";
 import { getReleaseDecision } from "../utils/releaseDecision.js";
@@ -116,7 +116,7 @@ export default function ScansTable({ scans, caption, empty, onDelete, full = fal
               <IconButton
                 label={`Delete scan of ${s.filename}`}
                 icon={Trash2}
-                unavailable={DEMO_MODE && "Deleting is not available in the read-only demo."}
+                unavailable={deleteBlocked(s)}
                 onClick={() => onDelete(s)}
               />
             )}

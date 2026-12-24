@@ -12,6 +12,7 @@ from __future__ import annotations
 import bz2
 import gzip
 import lzma
+import errno
 import os
 import re
 import shutil
@@ -574,6 +575,25 @@ def _safe_extract_cpio(archive_path: Path, out_dir: Path, budget: _ExtractionBud
     return extracted_any
 
 
+def _note_full_disk(exc: Exception, budget: _ExtractionBudget) -> None:
+    """A full disk is our limit, not a damaged image."""
+    if getattr(exc, "errno", None) == errno.ENOSPC:
+        budget.limit_hit = "The scanner ran out of disk space while unpacking"
+
+
+def _write_sparse(dst: Any, data: bytes) -> None:
+    """Write data, leaving zero blocks as holes: disk images are mostly empty space.
+
+    Call ``dst.truncate()`` after the last write so that a trailing hole keeps its length.
+    """
+    for start in range(0, len(data), 65536):
+        block = data[start : start + 65536]
+        if block.count(0) == len(block):
+            dst.seek(len(block), os.SEEK_CUR)
+        else:
+            dst.write(block)
+
+
 def _safe_decompress_gzip_stream(
     src_path: Path,
     dst_path: Path,
@@ -600,7 +620,7 @@ def _safe_decompress_gzip_stream(
                     ):
                         budget.limit_hit = "Decompression bomb or max size limit exceeded"
                         break
-                    dst.write(out)
+                    _write_sparse(dst, out)
                 if decomp.eof:
                     # Stop cleanly at gzip EOF (ignores trailing OpenWrt/vendor signature metadata)
                     break
@@ -613,15 +633,17 @@ def _safe_decompress_gzip_stream(
                     ):
                         budget.limit_hit = "Decompression bomb or max size limit exceeded"
                     else:
-                        dst.write(tail)
+                        _write_sparse(dst, tail)
+            dst.truncate()
         if budget.limit_hit:
             dst_path.unlink(missing_ok=True)
             return False
         if not decomp.eof:
             budget.incomplete = "the GZIP stream is truncated"
         return written > 0
-    except Exception:
+    except Exception as exc:
         dst_path.unlink(missing_ok=True)
+        _note_full_disk(exc, budget)
         return False
 
 
@@ -649,13 +671,15 @@ def _safe_decompress_stream(
                 ):
                     budget.limit_hit = "Decompression bomb or max size limit exceeded"
                     break
-                dst.write(chunk)
+                _write_sparse(dst, chunk)
+            dst.truncate()
         if budget.limit_hit:
             dst_path.unlink(missing_ok=True)
             return False
         return written > 0
-    except Exception:
+    except Exception as exc:
         dst_path.unlink(missing_ok=True)
+        _note_full_disk(exc, budget)
         return False
 
 
@@ -935,11 +959,14 @@ def _extract_carved_slice(
                 chunk = src.read(min(65536, remaining))
                 if not chunk:
                     break
-                dst.write(chunk)
+                _write_sparse(dst, chunk)
                 remaining -= len(chunk)
+            dst.truncate()
         return slice_path.is_file() and slice_path.stat().st_size > 0
-    except OSError:
+    except OSError as exc:
         slice_path.unlink(missing_ok=True)
+        _note_full_disk(exc, budget)
+        budget.incomplete = f"the region at offset {hex(offset)} could not be copied ({exc.strerror})"
         return False
 
 

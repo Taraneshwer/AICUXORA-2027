@@ -2,7 +2,7 @@ import React, { useRef, useState } from "react";
 import { FileUp } from "lucide-react";
 import Button from "./ui/Button.jsx";
 import { Facts, Notice } from "./ui/layout.jsx";
-import { DEMO_MODE } from "../api/client.js";
+import { CAN_SCAN, DEMO_MODE } from "../api/client.js";
 import { formatBytes } from "../utils/format.js";
 import { MODULES } from "../utils/labels.js";
 
@@ -30,7 +30,7 @@ export default function UploadPanel({ onUpload, isUploading, uploadProgress, max
     }
   };
 
-  if (DEMO_MODE) {
+  if (!CAN_SCAN) {
     return (
       <Notice title="Uploading is turned off in this demo">
         The scanner needs Linux extraction tools and cannot run on this site. Run FirmScope locally to scan your own
@@ -86,7 +86,9 @@ export default function UploadPanel({ onUpload, isUploading, uploadProgress, max
                   >
                     <div className="h-full bg-petrol" style={{ width: `${uploadProgress}%` }} />
                   </div>
-                  <p className="mt-1 text-sm tabular-nums text-ink-2">Uploading, {uploadProgress}%</p>
+                  <p className="mt-1 text-sm tabular-nums text-ink-2">
+                    {uploadProgress < 100 ? `Uploading, ${uploadProgress}%` : "Uploaded, waiting for the scanner"}
+                  </p>
                 </div>
               ) : (
                 <div className="flex flex-wrap gap-2">
@@ -131,9 +133,18 @@ export default function UploadPanel({ onUpload, isUploading, uploadProgress, max
           className="mt-3 border-t border-rule pt-3"
           items={[
             ["Execution", "Files are read, never run"],
-            ["Network", "Not needed, all data is local"],
-          ]}
+            DEMO_MODE
+              ? ["Your file", "Deleted from the server after the scan"]
+              : ["Network", "Not needed, all data is local"],
+            DEMO_MODE && ["Your results", "Kept only in this browser"],
+          ].filter(Boolean)}
         />
+        {DEMO_MODE && (
+          <p className="mt-3 text-sm text-ink-2">
+            Keep this page open until the scan ends. Do not upload confidential firmware here; scan it with a local
+            FirmScope install instead.
+          </p>
+        )}
       </div>
     </div>
   );

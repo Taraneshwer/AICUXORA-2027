@@ -52,6 +52,15 @@ flowchart TB
 
 Uploads and the scan database (`/app/workspace/scans.db`) live in the `workspace` volume. `docker compose down -v` removes it and deletes all saved scans.
 
+### Online version
+
+The public website is a static build of the same dashboard, plus one container that runs `api/hosted.py` from the same Docker image (`FIRMSCOPE_APP=api.hosted:app`).
+
+- The full API is not public. The only scan route is one WebSocket (`/ws`), which accepts browser connections from the project's own sites only.
+- Each connection gets its own temporary folder and database. They are deleted when it ends, so no visitor can see another visitor's scan.
+- Results are stored in the visitor's browser (IndexedDB). Reports and SBOMs are opened from there.
+- Limits: 64 MB per upload, one scan at a time, three connections per container and 270 seconds per connection. Reaching a limit gives an error, never a result.
+
 ---
 
 ## 2. Security Design Controls

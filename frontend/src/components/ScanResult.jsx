@@ -8,7 +8,7 @@ import FixFirst from "./FixFirst.jsx";
 import ScanProgress, { PipelineTable } from "./ScanProgress.jsx";
 import { Facts, Notice, PageHeader, Section } from "./ui/layout.jsx";
 import { ScoreScale, SeverityCount, Status, Verdict, countsUnknown, severityLabel } from "./marks.jsx";
-import { DEMO_MODE, getReportUrl, getSbomUrl } from "../api/client.js";
+import { deleteBlocked, getReportUrl, getSbomUrl } from "../api/client.js";
 import { href } from "../hooks/useHashRoute.js";
 import { ACTIVE_STATUSES, COMPARABLE_STATUSES, SEVERITIES, moduleLabel } from "../utils/labels.js";
 import { formatBytes, formatDate, formatDuration, formatNumber, humanize, plural } from "../utils/format.js";
@@ -38,14 +38,19 @@ function Hash({ value }) {
 }
 
 function Exports({ scan }) {
+  const html = getReportUrl(scan.id, "html"); // null for an online scan that stopped before its report
   return (
     <span className="flex flex-wrap gap-x-3 gap-y-1 text-sm">
-      <a className="link" href={getReportUrl(scan.id, "html")} target="_blank" rel="noreferrer">
-        HTML report
-      </a>
-      <a className="link" href={getReportUrl(scan.id, "pdf")} target="_blank" rel="noreferrer">
-        Print view
-      </a>
+      {html && (
+        <>
+          <a className="link" href={html} target="_blank" rel="noreferrer">
+            HTML report
+          </a>
+          <a className="link" href={getReportUrl(scan.id, "pdf")} target="_blank" rel="noreferrer">
+            Print view
+          </a>
+        </>
+      )}
       <a className="link" href={getReportUrl(scan.id, "json")} download={`report-${scan.id}.json`}>
         JSON
       </a>
@@ -283,7 +288,7 @@ export default function ScanResult({ scan, onCancel, onDelete }) {
             <IconButton
               label="Delete this scan"
               icon={Trash2}
-              unavailable={DEMO_MODE && "Deleting is not available in the read-only demo."}
+              unavailable={deleteBlocked(scan)}
               onClick={() => onDelete(scan)}
             />
           </>

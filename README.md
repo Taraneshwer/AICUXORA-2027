@@ -11,9 +11,13 @@ It works on the firmware file, not on the device: no hardware, no remote access 
 
 > **Static analysis only.** FirmScope never executes programs taken from a firmware image. Use it only on firmware you are allowed to analyse.
 
-## Online demo (read-only)
+## Online version
 
-https://firmscope-navy.vercel.app shows saved results from real scans of seven public firmware images. You cannot upload or scan there. The scanner is not hosted online, by design: it runs on your own computer with Docker, so firmware never leaves it. To scan your own files, follow the setup steps below.
+https://firmscope-lac.vercel.app scans firmware you upload, up to 64 MB per file, with the same engines and rules as a local install. It also shows saved results from real scans of seven public firmware images.
+
+- The uploaded file is deleted from the server when the scan ends. Results are kept only in your browser.
+- One scan runs at a time and each has 270 seconds, including the upload. Larger or slower images need a local install.
+- Do not upload confidential firmware there. A local install runs with Docker on your own computer, so firmware never leaves it. The setup steps are below.
 
 ## Problem and objectives
 
@@ -146,7 +150,7 @@ Scan time was about 14 to 30 seconds in our tests.
 
 **Ground-truth validation** ([results](docs/validation_results.json)): 4 samples (1 synthetic, 3 real images), all 4 unpacked; 10 of 10 expected issues found (8 of them in the synthetic sample); 0 of 3 forbidden findings triggered. This set is too small for an accuracy percentage, and no false-positive rate can be claimed from it.
 
-**Tests:** 102 of 102 pass inside the Docker container. On Windows 101 pass and 1 is skipped because it needs Linux file permissions.
+**Tests:** 120 of 120 pass inside the Docker container. On Windows 119 pass and 1 is skipped because it needs Linux file permissions.
 
 ## Using the API
 

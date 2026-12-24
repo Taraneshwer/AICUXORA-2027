@@ -9,7 +9,7 @@ import ComparisonsTable from "./ComparisonsTable.jsx";
 import FindingsTable from "./FindingsTable.jsx";
 import { Loading, Notice, PageHeader, Section } from "./ui/layout.jsx";
 import { DecisionMark, ScoreScale, SeverityCount, Status, countsUnknown, severityLabel } from "./marks.jsx";
-import { DEMO_MODE, createComparison, fetchComparisonDetail, getComparisonReportUrl } from "../api/client.js";
+import { CAN_SCAN, createComparison, deleteBlocked, fetchComparisonDetail, getComparisonReportUrl } from "../api/client.js";
 import { href, navigate } from "../hooks/useHashRoute.js";
 import { COMPARABLE_STATUSES } from "../utils/labels.js";
 import { formatDate, formatDelta, formatNumber, plural } from "../utils/format.js";
@@ -78,7 +78,7 @@ function PairPicker({ scans, seedId, comparisons, onCreated }) {
     return (
       <Notice
         title="Two finished scans are needed"
-        action={!DEMO_MODE && <Button href={href("scans")}>Scan firmware</Button>}
+        action={CAN_SCAN && <Button href={href("scans")}>Scan firmware</Button>}
       >
         {eligible.length === 1
           ? `Only ${eligible[0].filename} is ready. Scan another version of it to compare.`
@@ -89,7 +89,7 @@ function PairPicker({ scans, seedId, comparisons, onCreated }) {
 
   const options = eligible.map(scanOption);
   const unsavedInDemo =
-    DEMO_MODE && !comparisons.some((c) => c.original_scan_id === originalId && c.updated_scan_id === updatedId);
+    !CAN_SCAN && !comparisons.some((c) => c.original_scan_id === originalId && c.updated_scan_id === updatedId);
 
   const run = async () => {
     setBusy(true);
@@ -339,7 +339,7 @@ function ComparisonResult({ comp, onDelete }) {
             <IconButton
               label="Delete this comparison"
               icon={Trash2}
-              unavailable={DEMO_MODE && "Deleting is not available in the read-only demo."}
+              unavailable={deleteBlocked(comp)}
               onClick={() => onDelete(comp)}
             />
           </>

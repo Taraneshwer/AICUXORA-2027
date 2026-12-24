@@ -6,7 +6,7 @@ import ScansTable from "./ScansTable.jsx";
 import ComparisonsTable from "./ComparisonsTable.jsx";
 import { Facts, Loading, Notice, PageHeader, Section } from "./ui/layout.jsx";
 import { ScoreScale, Verdict } from "./marks.jsx";
-import { DEMO_MODE } from "../api/client.js";
+import { CAN_SCAN } from "../api/client.js";
 import { href } from "../hooks/useHashRoute.js";
 import { ACTIVE_STATUSES, RESULT_STATUSES, STATUS_LABELS } from "../utils/labels.js";
 import { formatDate, formatNumber, plural } from "../utils/format.js";
@@ -93,7 +93,7 @@ export default function OverviewPage({ loading, scans, comparisons, stats, syste
             <Button href={href("compare")} icon={GitCompare}>
               Compare versions
             </Button>
-            {!DEMO_MODE && (
+            {CAN_SCAN && (
               <Button href={href("scans")} variant="primary" icon={Upload}>
                 Scan firmware
               </Button>
@@ -130,7 +130,7 @@ export default function OverviewPage({ loading, scans, comparisons, stats, syste
             caption="Scanned firmware"
             onDelete={onDeleteScan}
             empty={
-              DEMO_MODE ? (
+              !CAN_SCAN ? (
                 "This demo build does not contain any saved scans yet."
               ) : (
                 <>
