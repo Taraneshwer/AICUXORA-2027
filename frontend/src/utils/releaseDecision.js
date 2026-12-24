@@ -1,21 +1,30 @@
 /**
- * Compute the firmware release decision strictly from real API scan data.
+ * FirmScope Release Decision utility derived strictly from real API scan data.
  *
- * Rules:
- *  - "Cannot decide": scan is failed, inconclusive, partial, or lacks a complete assessment
+ * Rules (Critical takes precedence):
+ *  - "Cannot decide": scan is failed, inconclusive, partial, cancelled, or lacks a complete assessment
  *  - "Hold release": any Critical finding, OR score >= 75
  *  - "Release with fixes": any High or Medium finding, OR score in 25..74
- *  - "Ready to release": everything else
+ *  - "Ready to release": no findings above Low and score < 25
  */
 
-const INCOMPLETE_STATUSES = new Set(["failed", "inconclusive", "partial", "cancelled"]);
+const INCOMPLETE_STATUSES = new Set([
+  "failed",
+  "inconclusive",
+  "partial",
+  "cancelled",
+  "queued",
+  "extracting",
+  "scanning",
+  "scoring",
+]);
 
 export function getReleaseDecision(scan) {
   if (!scan) {
     return {
       label: "Cannot decide",
       key: "cannot_decide",
-      badgeClass: "bg-amber-500/20 text-amber-200 border-amber-500/50",
+      badgeClass: "bg-amber-50 text-amber-800 border-amber-300",
       reason: "No scan data available.",
     };
   }
@@ -38,7 +47,7 @@ export function getReleaseDecision(scan) {
     return {
       label: "Cannot decide",
       key: "cannot_decide",
-      badgeClass: "bg-amber-500/20 text-amber-200 border-amber-500/50",
+      badgeClass: "bg-amber-50 text-amber-800 border-amber-300",
       reason: `Scan status is ${statusLabel}; incomplete analysis cannot certify firmware safety.`,
     };
   }
@@ -55,7 +64,7 @@ export function getReleaseDecision(scan) {
     return {
       label: "Hold release",
       key: "hold_release",
-      badgeClass: "bg-red-500/20 text-red-200 border-red-500/50",
+      badgeClass: "bg-red-50 text-red-800 border-red-300",
       reason: `Release blocked due to ${parts.join(" and ")}.`,
     };
   }
@@ -68,7 +77,7 @@ export function getReleaseDecision(scan) {
     return {
       label: "Release with fixes",
       key: "release_with_fixes",
-      badgeClass: "bg-orange-500/20 text-orange-200 border-orange-500/50",
+      badgeClass: "bg-orange-50 text-orange-800 border-orange-300",
       reason: `Remediation recommended before production (${parts.join(", ")}).`,
     };
   }
@@ -76,7 +85,7 @@ export function getReleaseDecision(scan) {
   return {
     label: "Ready to release",
     key: "ready_to_release",
-    badgeClass: "bg-emerald-500/20 text-emerald-200 border-emerald-500/50",
+    badgeClass: "bg-emerald-50 text-emerald-800 border-emerald-300",
     reason: `Complete scan with 0 Critical/High/Medium findings and low risk score (${rawScore}/100).`,
   };
 }
@@ -87,4 +96,20 @@ export function formatDuration(seconds) {
   const mins = Math.floor(seconds / 60);
   const rem = (seconds % 60).toFixed(1);
   return `${mins}m ${rem}s`;
+}
+
+export function formatBytes(bytes) {
+  if (typeof bytes !== "number" || Number.isNaN(bytes)) return "0 B";
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+}
+
+export function formatDate(iso) {
+  if (!iso) return "—";
+  try {
+    return new Date(iso).toLocaleString();
+  } catch {
+    return iso;
+  }
 }
