@@ -304,6 +304,20 @@ class ScanDatabase(BaseScanRepository):
                 values,
             )
 
+    def fail_interrupted_scans(self) -> list[str]:
+        """Close scans that were still running when the API stopped; nothing is working on them any more."""
+        active = [s.value for s in (ScanStatus.QUEUED, ScanStatus.EXTRACTING, ScanStatus.SCANNING, ScanStatus.SCORING)]
+        with self._connect() as conn:
+            rows = conn.execute("SELECT id FROM scans WHERE status IN (?, ?, ?, ?)", active).fetchall()
+        ids = [row["id"] for row in rows]
+        for scan_id in ids:
+            self.update_scan(
+                scan_id,
+                status=ScanStatus.FAILED,
+                error_message="The scan was interrupted when the server stopped. Upload the firmware again.",
+            )
+        return ids
+
     def replace_findings(self, scan_id: str, findings: list[Finding]) -> None:
         with self._connect() as conn:
             conn.execute("DELETE FROM findings WHERE scan_id = ?", (scan_id,))

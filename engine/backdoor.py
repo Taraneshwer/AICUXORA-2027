@@ -30,6 +30,7 @@ from engine.utils import (
     extract_strings,
     is_elf_file,
     iter_rootfs_files,
+    mask_credentials,
     safe_resolve_in_rootfs,
 )
 
@@ -122,11 +123,6 @@ def _load_rules(rules_path: Optional[str]) -> dict:
 
 
 _LOCKED_PASSWORD_FIELDS = ("", "x", "*", "!", "!!", "!*")
-_CRYPT_HASH_RE = re.compile(r"(\$(?:1|2[abxy]?|5|6|y|apr1)\$)[^\s:'\"]+")
-_USER_PASSWORD_OPT_RE = re.compile(
-    r"""(?<![\w-])(-u|--user)([ \t=]*)(?:(["'])([^:"'\n]*):(?!/)[^"'\n]*\3|([^\s:"'-][^\s:"']*):(?!/)[^\s;&|]+)"""
-)
-_URL_PASSWORD_RE = re.compile(r"(://[^/\s:@'\"]+):[^/\s@'\"]+@")
 
 
 def _mask_hash(pw_field: str) -> str:
@@ -142,15 +138,6 @@ def _mask_passwd_line(line: str) -> str:
     if parts[1] not in _LOCKED_PASSWORD_FIELDS:
         parts[1] = _mask_hash(parts[1])
     return ":".join(parts)
-
-
-def _mask_credentials(text: str) -> str:
-    """Mask crypt hashes, `-u user:password` options and URL passwords in a text snippet."""
-    text = _CRYPT_HASH_RE.sub(r"\1... (hash redacted)", text)
-    text = _USER_PASSWORD_OPT_RE.sub(
-        lambda m: f"{m.group(1)}{m.group(2)}{m.group(4) or m.group(5)}:(redacted)", text
-    )
-    return _URL_PASSWORD_RE.sub(r"\1:(redacted)@", text)
 
 
 def _try_crack_password(password_hash: str, wordlist: list[str]) -> Optional[str]:
@@ -389,7 +376,7 @@ def _audit_services(rootfs: Path, service_rules: list[dict]) -> list[Finding]:
                     severity=Severity(rule.get("severity", "high")),
                     title=rule["title"],
                     file=rel_path,
-                    evidence=_mask_credentials(snippet),
+                    evidence=mask_credentials(snippet),
                     cve=None,
                     cvss=rule.get("cvss"),
                     confidence=0.88,
@@ -435,7 +422,7 @@ def _audit_persistence(rootfs: Path) -> list[Finding]:
                     severity=sev,
                     title=title,
                     file=rel_path,
-                    evidence=_mask_credentials(snippet),
+                    evidence=mask_credentials(snippet),
                     cvss=9.0 if sev == Severity.CRITICAL else 7.5,
                     confidence=0.82,
                     category="persistence",
@@ -588,7 +575,7 @@ def _audit_suspicious_binaries(rootfs: Path, backdoor_strings: list[dict], max_b
                     severity=Severity(rule.get("severity", "high")),
                     title=rule["title"],
                     file=rel_path,
-                    evidence=f"Matched indicator: {_mask_credentials(match.group(0))}",
+                    evidence=f"Matched indicator: {mask_credentials(match.group(0))}",
                     cve=None,
                     cvss=rule.get("cvss"),
                     confidence=0.88,

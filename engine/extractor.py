@@ -94,6 +94,7 @@ class _ExtractionBudget:
             self.limit_hit = f"Maximum file count limit ({self.limits.max_file_count}) reached"
             return False
         if size > self.limits.max_file_size_bytes:
+            self.incomplete = f"a file of {size} bytes is over the size limit and was skipped"
             self.warnings.append(
                 f"Skipped oversized file ({size} bytes > {self.limits.max_file_size_bytes} bytes limit)"
             )
@@ -394,6 +395,11 @@ def _safe_extract_tar(archive_path: Path, out_dir: Path, budget: _ExtractionBudg
                 # Preserve POSIX mode bits (SUID/SGID/world-writable) in metadata for permission auditing
                 rel_key = "/" + name.replace("\\", "/").lstrip("/")
                 budget.file_permissions[rel_key] = member.mode & 0o7777
+            if not budget.limit_hit:
+                # tarfile stops silently at a cut or damaged header; a complete archive ends in a zero block.
+                tf.fileobj.seek(tf.offset)
+                if tf.fileobj.read(512) != b"\x00" * 512:
+                    budget.incomplete = "the TAR archive is truncated or has a damaged header"
         return True
     except (tarfile.TarError, OSError, EOFError, lzma.LZMAError, *zlib_or_bz2_errors()):
         return False
@@ -498,6 +504,7 @@ def _safe_extract_cpio(archive_path: Path, out_dir: Path, budget: _ExtractionBud
 
     pos = 0
     extracted_any = False
+    reached_trailer = False
     while pos + 110 <= len(data):
         if budget.check_timeout() or budget.limit_hit:
             break
@@ -517,14 +524,16 @@ def _safe_extract_cpio(archive_path: Path, out_dir: Path, budget: _ExtractionBud
             break
         raw_name = data[name_start:name_end].rstrip(b"\x00").decode("utf-8", errors="replace")
 
+        if raw_name == "TRAILER!!!":
+            reached_trailer = True
+            break
+
         data_start = (name_end + 3) & ~3
         data_end = data_start + filesize
         if data_end > len(data):
             break
         pos = (data_end + 3) & ~3
 
-        if raw_name == "TRAILER!!!":
-            break
         clean_name = raw_name
         while clean_name.startswith("./"):
             clean_name = clean_name[2:]
@@ -560,6 +569,8 @@ def _safe_extract_cpio(archive_path: Path, out_dir: Path, budget: _ExtractionBud
         budget.file_permissions["/" + clean_name.replace("\\", "/").lstrip("/")] = mode & 0o7777
         extracted_any = True
 
+    if not reached_trailer and not budget.limit_hit:
+        budget.incomplete = "the CPIO archive is truncated or has a damaged header"
     return extracted_any
 
 
@@ -606,6 +617,8 @@ def _safe_decompress_gzip_stream(
         if budget.limit_hit:
             dst_path.unlink(missing_ok=True)
             return False
+        if not decomp.eof:
+            budget.incomplete = "the GZIP stream is truncated"
         return written > 0
     except Exception:
         dst_path.unlink(missing_ok=True)
@@ -718,6 +731,25 @@ def _is_escaping_symlink(root_dir: Path, link_path: Path) -> tuple[bool, bool]:
         return True, False
 
 
+def _make_tree_readable(root_dir: Path) -> None:
+    """Add owner read (and folder access) bits, so files stored as mode 000 are scanned and can be deleted."""
+    def grant(path: str, bits: int) -> None:
+        try:
+            mode = stat.S_IMODE(os.lstat(path).st_mode)
+            if mode & bits != bits:
+                os.chmod(path, mode | bits)
+        except OSError:
+            pass
+
+    grant(str(root_dir), 0o700)
+    for dirpath, dirnames, filenames in os.walk(root_dir, followlinks=False):
+        for names, bits in ((dirnames, 0o700), (filenames, 0o400)):
+            for name in names:
+                path = os.path.join(dirpath, name)
+                if not os.path.islink(path):
+                    grant(path, bits)
+
+
 def _sanitize_extracted_tree(root_dir: Path, budget: _ExtractionBudget) -> None:
     """Remove escaping symlinks and verify file count/size caps after external tool extraction.
 
@@ -725,6 +757,7 @@ def _sanitize_extracted_tree(root_dir: Path, budget: _ExtractionBudget) -> None:
     the entire tree, while file-count and extracted-size limits are evaluated against the
     identified rootfs only (so non-rootfs boot/carve artifacts do not falsely trip limits).
     """
+    _make_tree_readable(root_dir)
     rootfs = find_rootfs(root_dir)
     count_root = rootfs.resolve() if rootfs is not None else root_dir.resolve()
     total_files = 0
@@ -1009,9 +1042,13 @@ def _extract_recursive(
     if fmt == "zip" or zipfile.is_zipfile(target_path):
         if _safe_extract_zip(target_path, out_dir, budget):
             tool_used, extracted = "zipfile", True
+        elif fmt == "zip":
+            budget.incomplete = "the ZIP archive could not be read completely"
     elif fmt == "tar" or (fmt in ("gzip", "bzip2", "xz") and tarfile.is_tarfile(target_path)):
         if _safe_extract_tar(target_path, out_dir, budget):
             tool_used, extracted = "tarfile", True
+        else:
+            budget.incomplete = "the TAR archive could not be read completely"
     elif fmt == "cpio":
         if _safe_extract_cpio(target_path, out_dir, budget):
             tool_used, extracted = "cpio_py", True
@@ -1079,6 +1116,8 @@ def _extract_recursive(
                     tool_used = f"{tool_used}+{sub_tool}"
                     if find_rootfs(nested_dir) is not None:
                         inner_path.unlink(missing_ok=True)
+        elif not budget.limit_hit:
+            budget.incomplete = f"the {fmt.upper()} stream is damaged"
 
     # 2. Filesystem-specific external tools (Linux / WSL2 / Docker)
     if not extracted and fmt == "squashfs":
@@ -1254,8 +1293,11 @@ def _extract_recursive(
             slice_file = out_dir / f"_carved_{c_idx}_{hex(off)}.bin"
             if _extract_carved_slice(target_path, off, slice_len, slice_file, budget):
                 sub_dir = out_dir / f"carved_{c_idx}_{hex(off)}"
+                incomplete_before = budget.incomplete
                 sub_tool, sub_ok = _extract_recursive(slice_file, sub_dir, budget, depth + 1)
                 slice_file.unlink(missing_ok=True)
+                if not sub_ok:
+                    budget.incomplete = incomplete_before  # a chance signature match, not a real archive
                 if sub_ok:
                     extracted = True
                     tool_used = f"carve+{sub_tool}" if tool_used == "none" else f"{tool_used}+carve+{sub_tool}"
@@ -1491,10 +1533,9 @@ def extract(
             budget.limit_hit = f"Extracted size exceeded limit ({eff_limits.max_extracted_bytes} bytes)"
         elif (
             budget.limit_hit
-            and "timed out" not in budget.limit_hit.lower()
-            and "timeout" not in budget.limit_hit.lower()
-            and "archive bomb" not in budget.limit_hit.lower()
-            and "compression ratio" not in budget.limit_hit.lower()
+            # Only the "Extracted ..." limits are re-measured above for the rootfs alone. Any other
+            # limit (zip bomb, reader size/count cap, timeout) means content was left out.
+            and budget.limit_hit.startswith("Extracted ")
             and len(file_list) <= eff_limits.max_file_count
             and rootfs_bytes <= eff_limits.max_extracted_bytes
         ):

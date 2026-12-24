@@ -528,6 +528,8 @@ def run_scan_pipeline(
             failed_modules = [
                 r.module for r in mod_records if r.status == "error" and r.module != "ml_triage"
             ]
+            if binary_aggregate.get("truncation_reason"):
+                failed_modules.append("binary_analyzer")  # time or count cap: some programs were not analysed
             actionable_findings = [
                 f for f in correlated_findings if str(f.severity).lower() != "info"
             ]

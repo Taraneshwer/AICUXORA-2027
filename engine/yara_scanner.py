@@ -20,7 +20,7 @@ from engine.models import (
     ModuleName,
     Severity,
 )
-from engine.utils import iter_rootfs_files, redact_secret
+from engine.utils import iter_rootfs_files, mask_credentials, redact_secret
 
 logger = logging.getLogger(__name__)
 
@@ -163,6 +163,7 @@ def _extract_match_snippet(match: Any, redact: bool) -> str:
                 text = raw.decode("utf-8", errors="replace").strip()
                 if redact:
                     text = redact_secret(text)
+                text = mask_credentials(text)
                 snippets.append(f"{ident}={text[:80]}")
         elif isinstance(s, tuple) and len(s) >= 3:
             # Older yara-python tuple format: (offset, identifier, data)
@@ -171,6 +172,7 @@ def _extract_match_snippet(match: Any, redact: bool) -> str:
             text = raw.decode("utf-8", errors="replace").strip() if isinstance(raw, bytes) else str(raw)
             if redact:
                 text = redact_secret(text)
+            text = mask_credentials(text)
             snippets.append(f"{ident}={text[:80]}")
     return "; ".join(snippets) if snippets else f"Matched YARA rule {match.rule}"
 

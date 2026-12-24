@@ -6,6 +6,8 @@ import logging
 import platform
 import shutil
 import uuid
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any, Optional
 
@@ -81,7 +83,16 @@ class DeleteComparisonResponse(BaseModel):
     comparison_id: str
 
 
+@asynccontextmanager
+async def _lifespan(_: FastAPI) -> AsyncIterator[None]:
+    for scan_id in db.fail_interrupted_scans():
+        logger.warning("Scan %s was interrupted by a restart and is marked failed.", scan_id)
+        shutil.rmtree(EXTRACTS_DIR / scan_id, ignore_errors=True)
+    yield
+
+
 app = FastAPI(
+    lifespan=_lifespan,
     title="FirmScope Firmware Security Assessment API",
     version="2.0.0",
     description="Offline-first IoT and embedded firmware static security assessment and comparative vulnerability analysis REST API.",

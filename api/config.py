@@ -30,7 +30,7 @@ CLEANUP_EXTRACTS_AFTER_SCAN = os.getenv("CLEANUP_EXTRACTS_AFTER_SCAN", "true").l
 API_KEY = os.getenv("AICUXORA_API_KEY", "").strip() or None
 CORS_ALLOW_ORIGINS = [
     origin.strip()
-    for origin in os.getenv("CORS_ALLOW_ORIGINS", "*").split(",")
+    for origin in os.getenv("CORS_ALLOW_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173").split(",")
     if origin.strip()
 ]
 
