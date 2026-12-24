@@ -5,17 +5,19 @@ FirmScope prioritizes correctness, honesty, and safety over inflated claims. Use
 1. **Static Analysis Only (No Firmware Execution):**
    - FirmScope never executes extracted firmware binaries on the host or inside QEMU. Runtime-only vulnerabilities, dynamic configuration states generated at boot, and obfuscated runtime payloads are outside static analysis scope.
 2. **Encrypted & Proprietary Firmware Containers:**
-   - A password-protected ZIP entry, a damaged SquashFS file system or a crashed analysis module (including missing or unloadable detection rules) gives a partial scan, and the decision is **Cannot decide**.
+   - A scan is partial, and the decision is **Cannot decide**, when any of these happens: a ZIP entry is password-protected; a SquashFS file system is damaged; a ZIP, TAR, CPIO or GZIP is truncated or damaged; unpacking reaches the zip-bomb, size or file-count limit; program analysis runs out of time or reaches its cap; or an analysis module crashes (including missing or unloadable detection rules). Files stored without read permission are made readable and scanned.
    - Firmware images protected with vendor encryption (e.g., D-Link `SHRS` headers) cannot be unpacked without the vendor decryption key. FirmScope reports these honestly as `FAILED` with **Release Decision: Cannot decide** rather than producing a misleading zero-risk result.
 3. **Host OS Extraction Tool Availability:**
    - Standard archives (`zip`, `tar`, `gzip`, `bzip2`, `xz`, `cpio`) and MBR/TRX/offset carving work natively in Python on Windows, macOS, and Linux.
    - Extracting SquashFS, non-standard vendor LZMA SquashFS (`shsq`, e.g. `DVRF_v03.bin`), JFFS2, UBIFS, and EXT filesystems requires Linux utilities (`unsquashfs`, `sasquatch`, `jefferson`, `ubireader_extract_files`, `debugfs`, `binwalk`). Use **Docker Compose** or **WSL2** on Windows hosts.
 4. **Suspicious Indicators & CVE Verification:**
+   - Every YARA result is marked as needing manual verification, in the dashboard and in the reports.
    - YARA backdoor matches (including `YARA-BD-003` behavioral bind/reverse-shell binary detection) indicate suspicious traits requiring manual reverse engineering — they do not constitute cryptographic proof of malicious intent.
    - Upstream CVE matching compares detected component versions against the offline CVE database and cannot always detect silent vendor backport patches; findings are marked with confidence scores and verification flags accordingly.
    - In a comparison, Resolved means no longer detected in the updated firmware, not verified as fixed. A missing CVE is reported as Unconfirmed when the component is still present but no copy has a readable version. A renamed program, or a second copy whose version cannot be read, can still show a missing CVE as Resolved.
+   - A file that was moved shows as Resolved plus New in a comparison.
    - The CVE database holds 34 CVEs in 16 components, so a clean result does not prove safety.
-5. **ML Binary Triage Status (planned feature):**
+5. **ML Binary Triage Status (planned feature, under "Later" on the roadmap):**
    - The M7 ML triage pipeline (`engine/ml_triage/`) provides complete 20-feature ELF extraction, training, evaluation, and model management infrastructure, but **no pre-trained production model is bundled** because no verified labelled embedded-malware dataset is shipped in the repository. ML triage transparently reports `Inactive (No Trained Model)` and does not fabricate predictions.
    - Binary taint analysis is also planned and not built. Radare2 is an optional hook and is not in the Docker image.
 6. **No PDF in the Docker image:**
@@ -27,4 +29,7 @@ FirmScope prioritizes correctness, honesty, and safety over inflated claims. Use
 9. **Deleting Saved Data:**
    - In Docker, saved scans are in the `workspace` volume. `docker compose down -v` deletes them all.
 10. **Small Validation Set:**
-   - 4 samples (1 synthetic, 3 real images). No accuracy percentage or false-positive rate is claimed.
+   - 4 samples (1 synthetic, 3 real images). 8 of the 10 expected issues come from the synthetic sample and 2 from the three real images. No accuracy percentage or false-positive rate is claimed.
+11. **Cancelling and Restarts:**
+    - Cancelling can take up to about 2 minutes while a file is being unpacked.
+    - A scan interrupted by a server restart is marked failed and has to be uploaded again.

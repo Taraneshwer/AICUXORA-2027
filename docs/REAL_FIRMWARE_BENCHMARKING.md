@@ -12,15 +12,15 @@ Default upload limit: `MAX_UPLOAD_MB=200`. Measured on 24 December 2026 in Docke
 
 | Image file | Processor | Files | Score | Critical / High / Medium / Low / Info | Seconds |
 |---|---|---|---|---|---|
-| `IoTGoat-x86.img.gz` | x86 | 1,031 | 100 | 3 / 11 / 63 / 22 / 1 | 16.4 |
-| `IoTGoat-raspberry-pi2.img` | ARM | 1,011 | 100 | 3 / 12 / 65 / 22 / 0 | 15.1 |
-| `DIR-868L_fw_revB_2-05b02_eu_multi_20161117.zip` | ARM | 2,099 | 100 | 3 / 8 / 151 / 91 / 1 | 31.7 |
-| `DVRF_v03.bin` | MIPSEL | 235 | 58 | 0 / 5 / 113 / 53 / 1 | 19.5 |
-| `openwrt-23.05.5-x86-64-generic-squashfs-combined.img.gz` | x86_64 | 1,069 | 53 | 1 / 0 / 23 / 25 / 1 | 14.8 |
-| `openwrt-22.03.7-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin` | MIPS | 1,046 | 83 | 1 / 2 / 23 / 24 / 1 | 19.8 |
-| `openwrt-23.05.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin` | MIPS | 1,051 | 53 | 1 / 0 / 21 / 23 / 1 | 19.5 |
+| `IoTGoat-x86.img.gz` | x86 | 1,031 | 100 | 3 / 11 / 63 / 22 / 1 | 17.0 |
+| `IoTGoat-raspberry-pi2.img` | ARM | 1,011 | 100 | 3 / 12 / 65 / 22 / 0 | 14.0 |
+| `DIR-868L_fw_revB_2-05b02_eu_multi_20161117.zip` | ARM | 2,099 | 100 | 3 / 8 / 151 / 91 / 1 | 29.6 |
+| `DVRF_v03.bin` | MIPSEL | 235 | 58 | 0 / 4 / 113 / 53 / 1 | 17.5 |
+| `openwrt-23.05.5-x86-64-generic-squashfs-combined.img.gz` | x86_64 | 1,069 | 53 | 1 / 0 / 23 / 25 / 1 | 14.1 |
+| `openwrt-22.03.7-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin` | MIPS | 1,046 | 83 | 1 / 2 / 23 / 24 / 1 | 18.2 |
+| `openwrt-23.05.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin` | MIPS | 1,051 | 53 | 1 / 0 / 21 / 23 / 1 | 17.5 |
 
-Scan time was about 15 to 32 seconds in our tests. Stock OpenWrt has one Critical finding: the root account has an empty password until first setup.
+Scan time was about 14 to 30 seconds in our tests. Stock OpenWrt has one Critical finding: the root account has an empty password until first setup.
 
 ---
 

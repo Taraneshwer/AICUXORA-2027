@@ -10,7 +10,7 @@ pytest -q
 docker compose exec backend python -m pytest -q -p no:cacheprovider
 ```
 
-On 24 December 2026, 84 of 84 tests passed, on Windows and inside the Docker container.
+On 24 December 2026, 102 of 102 tests passed inside the Docker container. On Windows 101 passed and 1 was skipped because it needs Linux file permissions.
 
 Test modules under `tests/`:
 - `test_contracts.py` — Canonical Pydantic v2 data models (`Finding`, `ExtractionResult`, `RiskSummary`).

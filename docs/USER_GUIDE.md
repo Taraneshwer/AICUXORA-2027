@@ -11,7 +11,9 @@ docker compose up --build
 - **FirmScope Dashboard:** `http://localhost:5173`
 - **REST API & Swagger Docs:** `http://localhost:8000/docs`
 
-Docker publishes ports 8000 and 5173 on `127.0.0.1` only, so the dashboard and API open only on the computer that runs them.
+Docker publishes ports 8000 and 5173 on `127.0.0.1` only, so the dashboard and API open only on the computer that runs them. By default the API accepts browser requests only from the dashboard's own address (`http://localhost:5173` and `http://127.0.0.1:5173`); set `CORS_ALLOW_ORIGINS` (comma-separated) to change this. The optional API key is for API clients only; the dashboard does not send one.
+
+A scan interrupted by a server restart is marked failed and has to be uploaded again. The dashboard notices when the API stops and reconnects by itself.
 
 In Docker, uploads and the scan database are kept in the named volume `workspace` (database at `/app/workspace/scans.db` in the backend container). `docker compose down` keeps them. **`docker compose down -v` deletes all saved scans.** To back up:
 
@@ -59,7 +61,7 @@ cd frontend && npm install && npm run dev
 
    ![Components page](images/components.png)
 
-6. **Reports:** HTML, PDF, JSON and SBOM downloads, and comparison reports. In the Docker image the PDF option opens printable HTML; use the browser's print function to save a PDF.
+6. **Reports:** HTML, Print view, JSON and SBOM downloads, and comparison reports. In the Docker image Print view opens printable HTML; use the browser's print function to save a PDF.
 
    ![Reports page](images/reports.png)
 
@@ -69,7 +71,7 @@ cd frontend && npm install && npm run dev
 
 ## 3. Release Decision Criteria
 
-A password-protected ZIP entry, a damaged SquashFS file system or a crashed analysis module (including missing or unloadable detection rules) gives a partial scan, and the decision is **Cannot decide**.
+A scan is partial, and the decision is **Cannot decide**, when any of these happens: a ZIP entry is password-protected; a SquashFS file system is damaged; a ZIP, TAR, CPIO or GZIP is truncated or damaged; unpacking reaches the zip-bomb, size or file-count limit; program analysis runs out of time or reaches its cap; or an analysis module crashes (including missing or unloadable detection rules). Files stored without read permission are made readable and scanned. Every YARA result is marked as needing manual verification, in the dashboard and in the reports.
 
 | Decision | Condition |
 |---|---|

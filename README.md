@@ -3,7 +3,7 @@
 **Automated IoT Firmware Vulnerability Discovery and Hidden Backdoor Analyser**
 AicuXora 2027, Cybersecurity domain, problem statement 6 (engine name in the code: AICUXORA 2027)
 
-Team: [TEAM NAME] - [MEMBER 1], [MEMBER 2], [MEMBER 3], [MEMBER 4] - [INSTITUTION]
+Team: Aerofiesta - Sreekanth, Taraneshwar, Kameshwaran, Megha Ilamurughu, Deepthi, Parikshith - Chennai Institute of Technology
 
 FirmScope checks a firmware file for security problems before it reaches a device. You upload the file; FirmScope unpacks it, analyses it without running it, and returns a risk score from 0 to 100, a release decision, a list of findings with fixes, and reports. It can also compare two versions of a firmware and show what was resolved, what is new, what remains and what cannot be confirmed.
 
@@ -37,10 +37,10 @@ Objectives:
 | Upload | Files up to 200 MB by default; records the SHA-256 hash |
 | Extraction | SquashFS (including vendor variants), JFFS2, CPIO, ZIP, TAR, compressed archives, disk images and vendor containers, with guards against path traversal, unsafe links and archive bombs |
 | CVE matching | Component names and versions checked against a local database of 34 CVEs in 16 components |
-| YARA rules | 20 rules in 10 groups (backdoors, command execution, credentials, keys, suspicious ELF, debug interfaces, web shells, network indicators, weak crypto, persistence) |
+| YARA rules | 20 rules in 10 groups (backdoors, command execution, credentials, keys, suspicious ELF, debug interfaces, web shells, network indicators, weak crypto, persistence). Every result is marked as needing manual verification |
 | ELF analysis | NX, PIE, stack canary, RELRO, risky functions, strings and dependencies |
 | Backdoor and configuration audit | Accounts and password hashes, startup scripts, Telnet and other services, file permissions, hardcoded IP addresses |
-| Secrets scan | Private keys, tokens, passwords and weak TLS settings, with the values masked |
+| Secrets scan | Private keys, tokens, passwords and weak TLS settings, with the values masked. Passwords in command lines (such as `wget --password` or `curl -u`) are masked in all evidence |
 | Risk score and release decision | 0 to 100 with reasons; Ready to release, Release with fixes, Hold release or Cannot decide |
 | Version comparison | Resolved (no longer detected), New, Remaining and Unconfirmed findings, plus component changes |
 | Reports | HTML, JSON and a CycloneDX 1.5 component list (SBOM). The PDF option returns printable HTML in the Docker image |
@@ -64,7 +64,7 @@ Upload -> Extraction -> [ CVE | YARA | Secrets ]  (in parallel)
        -> Component list (SBOM) -> Merge duplicates and score -> Save -> Release decision
 ```
 
-If one engine fails, the error is recorded and the others still run. A password-protected ZIP entry, a damaged SquashFS file system or a crashed analysis module (including missing or unloadable detection rules) gives a partial scan, and the decision is **Cannot decide**. If the firmware cannot be unpacked, the scan has no score. Details: [ARCHITECTURE.md](ARCHITECTURE.md).
+If one engine fails, the error is recorded and the others still run. A scan is partial, and the decision is **Cannot decide**, when any of these happens: a ZIP entry is password-protected; a SquashFS file system is damaged; a ZIP, TAR, CPIO or GZIP is truncated or damaged; unpacking reaches the zip-bomb, size or file-count limit; program analysis runs out of time or reaches its cap; or an analysis module crashes (including missing or unloadable detection rules). Files stored without read permission are made readable and scanned. If the firmware cannot be unpacked, the scan has no score. Details: [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ## Setup
 
@@ -80,6 +80,8 @@ docker compose up --build
 - API documentation: http://localhost:8000/docs
 
 Docker publishes ports 8000 and 5173 on `127.0.0.1` only, so the dashboard and API open only on the computer that runs them. The frontend container installs packages with `npm ci` and keeps `node_modules` in its own volume.
+
+A scan interrupted by a server restart is marked failed and has to be uploaded again. The dashboard notices when the API stops and reconnects by itself.
 
 ### Saved data: where it is, backup and reset
 
@@ -126,15 +128,15 @@ Docker on WSL2, container limit 2 CPUs and 2 GB, 24 December 2026.
 
 | Firmware | Processor | Files | Score | Critical / High / Medium / Low / Info | Scan time |
 |---|---|---|---|---|---|
-| OWASP IoTGoat, x86 | x86 | 1,031 | 100 | 3 / 11 / 63 / 22 / 1 | 16.4 s |
-| OWASP IoTGoat, Raspberry Pi 2 | ARM | 1,011 | 100 | 3 / 12 / 65 / 22 / 0 | 15.1 s |
-| D-Link DIR-868L rev B | ARM | 2,099 | 100 | 3 / 8 / 151 / 91 / 1 | 31.7 s |
-| DVRF v03 | MIPSEL | 235 | 58 | 0 / 5 / 113 / 53 / 1 | 19.5 s |
-| OpenWrt 23.05.5, x86-64 | x86_64 | 1,069 | 53 | 1 / 0 / 23 / 25 / 1 | 14.8 s |
-| OpenWrt 22.03.7, Archer C7 v2 | MIPS | 1,046 | 83 | 1 / 2 / 23 / 24 / 1 | 19.8 s |
-| OpenWrt 23.05.5, Archer C7 v2 | MIPS | 1,051 | 53 | 1 / 0 / 21 / 23 / 1 | 19.5 s |
+| OWASP IoTGoat, x86 | x86 | 1,031 | 100 | 3 / 11 / 63 / 22 / 1 | 17.0 s |
+| OWASP IoTGoat, Raspberry Pi 2 | ARM | 1,011 | 100 | 3 / 12 / 65 / 22 / 0 | 14.0 s |
+| D-Link DIR-868L rev B | ARM | 2,099 | 100 | 3 / 8 / 151 / 91 / 1 | 29.6 s |
+| DVRF v03 | MIPSEL | 235 | 58 | 0 / 4 / 113 / 53 / 1 | 17.5 s |
+| OpenWrt 23.05.5, x86-64 | x86_64 | 1,069 | 53 | 1 / 0 / 23 / 25 / 1 | 14.1 s |
+| OpenWrt 22.03.7, Archer C7 v2 | MIPS | 1,046 | 83 | 1 / 2 / 23 / 24 / 1 | 18.2 s |
+| OpenWrt 23.05.5, Archer C7 v2 | MIPS | 1,051 | 53 | 1 / 0 / 21 / 23 / 1 | 17.5 s |
 
-Scan time was about 15 to 32 seconds in our tests.
+Scan time was about 14 to 30 seconds in our tests.
 
 **Comparison, same router model (OpenWrt 22.03.7 to 23.05.5, Archer C7 v2):** score 83 to 53; 5 resolved, 0 new, 45 remaining, 0 unconfirmed. The resolved items include CVE-2022-30065 (BusyBox) and CVE-2023-28450 (dnsmasq). Both were matched by package version and carry a "verify backport" note. Both versions stay on Hold release because stock OpenWrt has an empty root password until first setup. **Resolved** means the finding is no longer detected in the updated firmware, not that the fix has been verified. A renamed program, or a second copy whose version cannot be read, can still show a missing CVE as Resolved.
 
@@ -144,7 +146,7 @@ Scan time was about 15 to 32 seconds in our tests.
 
 **Ground-truth validation** ([results](docs/validation_results.json)): 4 samples (1 synthetic, 3 real images), all 4 unpacked; 10 of 10 expected issues found (8 of them in the synthetic sample); 0 of 3 forbidden findings triggered. This set is too small for an accuracy percentage, and no false-positive rate can be claimed from it.
 
-**Tests:** 84 of 84 pass, on Windows and inside the Docker container.
+**Tests:** 102 of 102 pass inside the Docker container. On Windows 101 pass and 1 is skipped because it needs Linux file permissions.
 
 ## Using the API
 
@@ -174,6 +176,8 @@ docker compose exec backend python -m pytest -q -p no:cacheprovider
 ```
 
 An optional API key can be set with the `AICUXORA_API_KEY` environment variable (for Docker, add it under the backend's `environment` in `docker-compose.yml`); clients then send `X-API-Key`. It is off by default, so enable it before any shared deployment. It is meant for API clients: the dashboard does not send a key, so it stops loading data when a key is set.
+
+By default the API accepts browser requests only from the dashboard's own address (`http://localhost:5173` and `http://127.0.0.1:5173`); set `CORS_ALLOW_ORIGINS` (comma-separated) to change this.
 
 ## Offline use
 
