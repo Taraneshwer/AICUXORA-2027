@@ -6,7 +6,6 @@ import ScansTable from "./ScansTable.jsx";
 import ComparisonsTable from "./ComparisonsTable.jsx";
 import { Facts, Loading, Notice, PageHeader, Section } from "./ui/layout.jsx";
 import { ScoreScale, Verdict } from "./marks.jsx";
-import { CAN_SCAN } from "../api/client.js";
 import { href } from "../hooks/useHashRoute.js";
 import { ACTIVE_STATUSES, RESULT_STATUSES, STATUS_LABELS } from "../utils/labels.js";
 import { formatDate, formatNumber, plural } from "../utils/format.js";
@@ -14,11 +13,18 @@ import { formatDate, formatNumber, plural } from "../utils/format.js";
 const LIST_LIMIT = 10;
 
 function Totals({ stats }) {
-  if (!stats?.total_scans) return "Upload a firmware image to find out whether it can ship.";
+  if (!stats?.total_scans) return "No scan data available yet. Upload a firmware image to begin.";
   const sev = stats.findings_by_severity || {};
-  return `${plural(stats.total_scans, "scan")} on record: ${plural(sev.critical || 0, "critical finding")}, ${formatNumber(
-    sev.high || 0
-  )} high, ${plural(stats.total_components || 0, "component")} identified.`;
+  const byStatus = stats.scans_by_status || {};
+  const completed = byStatus.completed || 0;
+  const failed = byStatus.failed || 0;
+  const avg = stats.average_risk_score != null ? `, average risk ${stats.average_risk_score}/100` : "";
+  return `${plural(stats.total_scans, "scan")} (${completed} completed, ${failed} failed${avg}): ${plural(
+    sev.critical || 0,
+    "critical"
+  )}, ${formatNumber(sev.high || 0)} high, ${formatNumber(sev.medium || 0)} medium, ${formatNumber(
+    sev.low || 0
+  )} low, ${plural(stats.total_components || 0, "component")}.`;
 }
 
 function LatestResult({ scan }) {
@@ -61,11 +67,13 @@ function LatestResult({ scan }) {
 }
 
 function EngineFacts({ systemInfo }) {
-  const { cve_database: cve = {}, yara = {}, ml_triage: ml = {}, tools = {} } = systemInfo;
+  const { cve_database: cve = {}, yara = {}, ml_triage: ml = {}, tools = {}, database: db = {}, workers = {} } = systemInfo;
   const missing = Object.values(tools).filter((ok) => !ok).length;
   return (
     <Facts
       items={[
+        ["Database", db.connected ? `Connected (${db.engine || "sqlite"})` : "Unavailable"],
+        ["Workers", workers.max_workers != null ? `${workers.active_scans ?? 0} active / ${workers.max_workers} max` : "Unavailable"],
         ["CVE database", cve.valid ? `v${cve.version}, ${plural(cve.cve_count ?? 0, "CVE")}` : "Not available"],
         ["YARA", yara.available ? `${plural(yara.total_rules ?? 0, "rule")} in ${yara.valid_groups} groups` : "Not available"],
         ["ML triage", ml.operational ? "Active" : "Inactive, no trained model"],
@@ -93,11 +101,9 @@ export default function OverviewPage({ loading, scans, comparisons, stats, syste
             <Button href={href("compare")} icon={GitCompare}>
               Compare versions
             </Button>
-            {CAN_SCAN && (
-              <Button href={href("scans")} variant="primary" icon={Upload}>
-                Scan firmware
-              </Button>
-            )}
+            <Button href={href("scans")} variant="primary" icon={Upload}>
+              Scan firmware
+            </Button>
           </>
         }
       >
@@ -130,17 +136,13 @@ export default function OverviewPage({ loading, scans, comparisons, stats, syste
             caption="Scanned firmware"
             onDelete={onDeleteScan}
             empty={
-              !CAN_SCAN ? (
-                "This demo build does not contain any saved scans yet."
-              ) : (
-                <>
-                  No firmware scanned yet.{" "}
-                  <a href={href("scans")} className="link">
-                    Upload an image
-                  </a>{" "}
-                  to get a release decision.
-                </>
-              )
+              <>
+                No scan data available yet.{" "}
+                <a href={href("scans")} className="link">
+                  Upload firmware
+                </a>{" "}
+                to begin your first security analysis.
+              </>
             }
           />
         </Section>

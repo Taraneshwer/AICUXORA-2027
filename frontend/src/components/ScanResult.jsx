@@ -8,7 +8,7 @@ import FixFirst from "./FixFirst.jsx";
 import ScanProgress, { PipelineTable } from "./ScanProgress.jsx";
 import { Facts, Notice, PageHeader, Section } from "./ui/layout.jsx";
 import { ScoreScale, SeverityCount, Status, Verdict, countsUnknown, severityLabel } from "./marks.jsx";
-import { deleteBlocked, getReportUrl, getSbomUrl } from "../api/client.js";
+import { getReportUrl, getSbomUrl } from "../api/client.js";
 import { href } from "../hooks/useHashRoute.js";
 import { ACTIVE_STATUSES, COMPARABLE_STATUSES, SEVERITIES, moduleLabel } from "../utils/labels.js";
 import { formatBytes, formatDate, formatDuration, formatNumber, humanize, plural } from "../utils/format.js";
@@ -288,7 +288,6 @@ export default function ScanResult({ scan, onCancel, onDelete }) {
             <IconButton
               label="Delete this scan"
               icon={Trash2}
-              unavailable={deleteBlocked(scan)}
               onClick={() => onDelete(scan)}
             />
           </>

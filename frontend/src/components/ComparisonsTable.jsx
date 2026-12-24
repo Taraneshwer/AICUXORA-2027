@@ -2,7 +2,7 @@ import React, { useMemo } from "react";
 import { ArrowRight, Trash2 } from "lucide-react";
 import DataTable from "./ui/DataTable.jsx";
 import IconButton from "./ui/IconButton.jsx";
-import { deleteBlocked, getComparisonReportUrl } from "../api/client.js";
+import { getComparisonReportUrl } from "../api/client.js";
 import { href } from "../hooks/useHashRoute.js";
 import { formatDate, formatDelta } from "../utils/format.js";
 
@@ -81,7 +81,6 @@ export default function ComparisonsTable({ comparisons, onDelete, reports = fals
               <IconButton
                 label="Delete this comparison"
                 icon={Trash2}
-                unavailable={deleteBlocked(c)}
                 onClick={() => onDelete(c)}
               />
             </span>
@@ -99,7 +98,7 @@ export default function ComparisonsTable({ comparisons, onDelete, reports = fals
       getRowId={(c) => c.id}
       initialSorting={[{ id: "created_at", desc: true }]}
       pageSize={25}
-      empty="No comparisons saved yet. Scan two versions of a firmware, then compare them to see what changed."
+      empty="Select two completed firmware scans to compare their security findings."
     />
   );
 }

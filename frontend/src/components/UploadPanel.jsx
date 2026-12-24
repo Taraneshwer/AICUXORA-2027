@@ -2,7 +2,6 @@ import React, { useRef, useState } from "react";
 import { FileUp } from "lucide-react";
 import Button from "./ui/Button.jsx";
 import { Facts, Notice } from "./ui/layout.jsx";
-import { CAN_SCAN, DEMO_MODE } from "../api/client.js";
 import { formatBytes } from "../utils/format.js";
 import { MODULES } from "../utils/labels.js";
 
@@ -29,15 +28,6 @@ export default function UploadPanel({ onUpload, isUploading, uploadProgress, max
       setFile(next);
     }
   };
-
-  if (!CAN_SCAN) {
-    return (
-      <Notice title="Uploading is turned off in this demo">
-        The scanner needs Linux extraction tools and cannot run on this site. Run FirmScope locally to scan your own
-        firmware; the scans below are saved results you can open.
-      </Notice>
-    );
-  }
 
   return (
     <div className="grid gap-x-10 gap-y-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
@@ -133,18 +123,9 @@ export default function UploadPanel({ onUpload, isUploading, uploadProgress, max
           className="mt-3 border-t border-rule pt-3"
           items={[
             ["Execution", "Files are read, never run"],
-            DEMO_MODE
-              ? ["Your file", "Deleted from the server after the scan"]
-              : ["Network", "Not needed, all data is local"],
-            DEMO_MODE && ["Your results", "Kept only in this browser"],
-          ].filter(Boolean)}
+            ["Network", "Not needed, all data is local"],
+          ]}
         />
-        {DEMO_MODE && (
-          <p className="mt-3 text-sm text-ink-2">
-            Keep this page open until the scan ends. Do not upload confidential firmware here; scan it with a local
-            FirmScope install instead.
-          </p>
-        )}
       </div>
     </div>
   );

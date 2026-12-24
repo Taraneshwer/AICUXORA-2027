@@ -493,6 +493,23 @@ class ScanDatabase(BaseScanRepository):
             cur = conn.execute("DELETE FROM scans WHERE id = ?", (scan_id,))
             return cur.rowcount > 0
 
+    def check_connectivity(self) -> bool:
+        """Verify live SQLite database connectivity."""
+        try:
+            with self._connect() as conn:
+                conn.execute("SELECT 1").fetchone()
+            return True
+        except sqlite3.Error:
+            return False
+
+    def count_active_scans(self) -> int:
+        """Return the number of scans currently queued or running."""
+        with self._connect() as conn:
+            row = conn.execute(
+                "SELECT COUNT(*) FROM scans WHERE status IN ('queued', 'extracting', 'scanning', 'scoring')"
+            ).fetchone()
+        return int(row[0]) if row else 0
+
     def get_statistics(self) -> dict[str, Any]:
         """Compute aggregate detection statistics across stored scans."""
         with self._connect() as conn:

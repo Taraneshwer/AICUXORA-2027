@@ -24,6 +24,7 @@ const COLUMNS = [
     ),
   },
   { accessorKey: "version", header: "Version", cell: ({ getValue }) => <span className="wrap-any font-mono text-xs leading-5">{getValue() || "unknown"}</span> },
+  { accessorKey: "architecture", header: "Architecture", cell: ({ getValue }) => <span className="font-mono text-xs">{getValue() || "unknown"}</span>, meta: { className: "hidden sm:table-cell" } },
   {
     id: "cves",
     header: "Matched CVEs",
@@ -34,8 +35,13 @@ const COLUMNS = [
         <div>
           <span className="font-medium">{c.cveList.length}</span>
           <div className="flex flex-wrap gap-x-2 font-mono text-xs">
-            {c.cveList.map((cve) => (
-              <span key={cve} className="whitespace-nowrap">{cve}</span>
+            {c.cveList.map((entry) => (
+              <span key={entry.cve} className="whitespace-nowrap">
+                {entry.cve}
+                {entry.needsVerification && (
+                  <span className="ml-1 font-sans text-[11px] text-ink-2">(verify)</span>
+                )}
+              </span>
             ))}
           </div>
         </div>
@@ -80,12 +86,27 @@ export default function SbomPage({ loading, scans, scanId }) {
     const byComponent = {};
     for (const f of detail?.findings || []) {
       const name = f.cve && f.metadata?.component?.toLowerCase();
-      if (name) (byComponent[name] ||= new Set()).add(f.cve);
+      if (!name) continue;
+      const bucket = (byComponent[name] ||= new Map());
+      const prev = bucket.get(f.cve);
+      // Treat as confirmed only if a matching finding does NOT require manual verification
+      const needsVerif = Boolean(f.needs_verification);
+      bucket.set(f.cve, prev === undefined ? needsVerif : prev && needsVerif);
     }
-    return (detail?.components || []).map((c) => ({
-      ...c,
-      cveList: [...new Set([...(c.cves || []), ...(byComponent[c.name.toLowerCase()] || [])])].sort(),
-    }));
+    return (detail?.components || []).map((c) => {
+      const compMap = new Map(byComponent[c.name.toLowerCase()] || []);
+      for (const cve of c.cves || []) {
+        if (!compMap.has(cve)) compMap.set(cve, true);
+      }
+      const cveList = [...compMap.entries()]
+        .sort(([a], [b]) => a.localeCompare(b))
+        .map(([cve, needsVerification]) => ({ cve, needsVerification }));
+      return {
+        ...c,
+        architecture: c.architecture || detail?.arch || "unknown",
+        cveList,
+      };
+    });
   }, [detail]);
 
   const rows = useMemo(() => {
@@ -93,7 +114,11 @@ export default function SbomPage({ loading, scans, scanId }) {
     return components.filter(
       (c) =>
         (!onlyMatched || c.cveList.length > 0) &&
-        (!q || [c.name, c.version, c.cpe, c.purl, c.source_file, ...c.cveList].join(" ").toLowerCase().includes(q))
+        (!q ||
+          [c.name, c.version, c.architecture, c.cpe, c.purl, c.source_file, ...c.cveList.map((e) => e.cve)]
+            .join(" ")
+            .toLowerCase()
+            .includes(q))
     );
   }, [components, query, onlyMatched]);
 
@@ -118,7 +143,9 @@ export default function SbomPage({ loading, scans, scanId }) {
       {loading ? (
         <Loading>Loading scans</Loading>
       ) : !selectedId ? (
-        <Notice title="No component list yet">A component list is created when a scan completes.</Notice>
+        <Notice title="No extracted components available.">
+          Complete a firmware scan to extract and view software components and CycloneDX SBOM data.
+        </Notice>
       ) : (
         <>
           <div className="flex flex-wrap items-center gap-2">

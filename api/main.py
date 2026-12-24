@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import ctypes
+import datetime
 import logging
+import os
 import platform
 import shutil
 import uuid
@@ -27,7 +30,9 @@ from api.config import (
     MAX_RECURSION_DEPTH,
     MAX_UPLOAD_BYTES,
     MAX_UPLOAD_MB,
+    MAX_WORKERS,
     UPLOADS_DIR,
+    WORKSPACE_DIR,
     ensure_runtime_dirs,
 )
 from api.database import ScanDatabase
@@ -60,6 +65,9 @@ class HealthResponse(BaseModel):
     status: str
     version: str
     tools: dict[str, bool]
+    checked_at: str
+    database: dict[str, Any]
+    workers: dict[str, int]
 
 
 class CancelResponse(BaseModel):
@@ -107,23 +115,124 @@ app.add_middleware(
 )
 
 
+def _utc_now_iso() -> str:
+    return datetime.datetime.now(datetime.timezone.utc).isoformat()
+
+
+def _collect_memory_metrics() -> tuple[Optional[int], Optional[int], Optional[float]]:
+    """Read real host/container memory usage without external dependencies. Returns (total, used, pct) or Nones."""
+    # Linux /proc/meminfo
+    meminfo = Path("/proc/meminfo")
+    if meminfo.is_file():
+        try:
+            values: dict[str, int] = {}
+            for line in meminfo.read_text(encoding="utf-8", errors="ignore").splitlines():
+                parts = line.split()
+                if len(parts) >= 2 and parts[0].endswith(":"):
+                    values[parts[0][:-1]] = int(parts[1]) * 1024
+            total = values.get("MemTotal")
+            avail = values.get("MemAvailable", values.get("MemFree"))
+            if total and avail is not None and total > 0:
+                used = max(0, total - avail)
+                return total, used, round((used / total) * 100.0, 1)
+        except Exception:
+            pass
+
+    # Windows GlobalMemoryStatusEx via ctypes
+    if os.name == "nt":
+        try:
+            class _MEMORYSTATUSEX(ctypes.Structure):
+                _fields_ = [
+                    ("dwLength", ctypes.c_ulong),
+                    ("dwMemoryLoad", ctypes.c_ulong),
+                    ("ullTotalPhys", ctypes.c_ulonglong),
+                    ("ullAvailPhys", ctypes.c_ulonglong),
+                    ("ullTotalPageFile", ctypes.c_ulonglong),
+                    ("ullAvailPageFile", ctypes.c_ulonglong),
+                    ("ullTotalVirtual", ctypes.c_ulonglong),
+                    ("ullAvailVirtual", ctypes.c_ulonglong),
+                    ("ullAvailExtendedVirtual", ctypes.c_ulonglong),
+                ]
+
+            stat = _MEMORYSTATUSEX()
+            stat.dwLength = ctypes.sizeof(_MEMORYSTATUSEX)
+            if ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(stat)):  # type: ignore[attr-defined]
+                total = int(stat.ullTotalPhys)
+                used = max(0, total - int(stat.ullAvailPhys))
+                pct = round((used / total) * 100.0, 1) if total > 0 else None
+                return total, used, pct
+        except Exception:
+            pass
+
+    return None, None, None
+
+
+def _collect_system_resources() -> dict[str, Any]:
+    """Collect real OS CPU, memory, and workspace disk metrics; return None for anything unavailable."""
+    cpu_count = os.cpu_count()
+    cpu_load_1m: Optional[float] = None
+    if hasattr(os, "getloadavg"):
+        try:
+            cpu_load_1m = round(os.getloadavg()[0], 2)
+        except OSError:
+            cpu_load_1m = None
+
+    mem_total, mem_used, mem_pct = _collect_memory_metrics()
+
+    disk_total: Optional[int] = None
+    disk_used: Optional[int] = None
+    disk_free: Optional[int] = None
+    disk_pct: Optional[float] = None
+    try:
+        usage = shutil.disk_usage(WORKSPACE_DIR if WORKSPACE_DIR.exists() else Path("."))
+        disk_total = usage.total
+        disk_used = usage.used
+        disk_free = usage.free
+        disk_pct = round((usage.used / usage.total) * 100.0, 1) if usage.total > 0 else None
+    except OSError:
+        pass
+
+    return {
+        "cpu_count": cpu_count,
+        "cpu_load_1m": cpu_load_1m,
+        "memory_total_bytes": mem_total,
+        "memory_used_bytes": mem_used,
+        "memory_used_percent": mem_pct,
+        "disk_total_bytes": disk_total,
+        "disk_used_bytes": disk_used,
+        "disk_free_bytes": disk_free,
+        "disk_used_percent": disk_pct,
+    }
+
+
 @app.get("/api/health", response_model=HealthResponse)
 def health_check() -> dict[str, Any]:
+    db_ok = db.check_connectivity()
+    active_scans = db.count_active_scans() if db_ok else 0
     return {
-        "status": "ok",
+        "status": "ok" if db_ok else "degraded",
         "version": "2.0.0",
         "tools": detect_available_tools(),
+        "checked_at": _utc_now_iso(),
+        "database": {"connected": db_ok, "engine": "sqlite"},
+        "workers": {"active_scans": active_scans, "max_workers": MAX_WORKERS},
     }
 
 
 @app.get("/api/system/info", dependencies=[Depends(_verify_api_key)])
 def system_info() -> dict[str, Any]:
-    """Return host runtime details, tool availability, CVE DB info, YARA rules, and ML model status."""
+    """Return host runtime details, live resources, DB/worker status, tool availability, CVE DB, YARA, and ML status."""
+    db_ok = db.check_connectivity()
+    active_scans = db.count_active_scans() if db_ok else 0
     return {
         "application": "AICUXORA 2027",
         "product_name": "FirmScope",
         "tagline": "Intelligent Firmware Security Assessment & Comparative Analysis.",
         "version": "2.0.0",
+        "checked_at": _utc_now_iso(),
+        "database": {"connected": db_ok, "engine": "sqlite"},
+        "workers": {"active_scans": active_scans, "max_workers": MAX_WORKERS},
+        "resources": _collect_system_resources(),
         "platform": {
             "system": platform.system(),
             "release": platform.release(),

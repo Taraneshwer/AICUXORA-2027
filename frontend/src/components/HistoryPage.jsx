@@ -54,7 +54,7 @@ export default function HistoryPage({ loading, scans, onDelete }) {
           scans={rows}
           caption="Scan history"
           onDelete={onDelete}
-          empty={scans.length ? "No scans match these filters." : "No scans yet."}
+          empty={scans.length ? "No scans match these filters." : "Your completed scans will appear here."}
         />
       )}
     </div>

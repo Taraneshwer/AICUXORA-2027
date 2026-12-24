@@ -1,1 +1,0 @@
-{"scan_id":"058c063b85d7","status":"completed","extraction_status":"extracted","progress":{"extractor":"done","vuln_scanner":"done","yara_scanner":"done","secret_scanner":"done","binary_analyzer":"done","backdoor_detector":"done","ml_triage":"done","sbom_generator":"done","scoring":"done"},"duration_seconds":29.633,"error_message":null}

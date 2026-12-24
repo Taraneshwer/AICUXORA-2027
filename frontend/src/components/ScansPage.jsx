@@ -28,7 +28,7 @@ export default function ScansPage({ scanId, scan, scanError, scans, upload, onCa
           scans={scans.length > 8 ? scans.slice(0, 8) : scans}
           caption="Recent scans"
           onDelete={onDelete}
-          empty="No scans yet."
+          empty="No firmware scans found. Upload firmware to begin your first security analysis."
         />
       </Section>
     </div>

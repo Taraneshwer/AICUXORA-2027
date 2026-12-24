@@ -1,1 +1,0 @@
-{"status":"ok","version":"2.0.0","tools":{"unblob":false,"binwalk":true,"unsquashfs":true,"sasquatch":true,"jefferson":true,"ubireader":true,"cpio":true,"debugfs":true,"7z":true,"file":true,"strings":true,"checksec":false,"r2":false,"ghidra":false,"lief":true,"pyelftools":true,"yara":true,"cryptography":true,"scikit_learn":true,"xgboost":false,"r2pipe":false,"weasyprint":false}}

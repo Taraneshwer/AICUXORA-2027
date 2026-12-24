@@ -9,7 +9,7 @@ import ComparisonsTable from "./ComparisonsTable.jsx";
 import FindingsTable from "./FindingsTable.jsx";
 import { Loading, Notice, PageHeader, Section } from "./ui/layout.jsx";
 import { DecisionMark, ScoreScale, SeverityCount, Status, countsUnknown, severityLabel } from "./marks.jsx";
-import { CAN_SCAN, createComparison, deleteBlocked, fetchComparisonDetail, getComparisonReportUrl } from "../api/client.js";
+import { createComparison, fetchComparisonDetail, getComparisonReportUrl } from "../api/client.js";
 import { href, navigate } from "../hooks/useHashRoute.js";
 import { COMPARABLE_STATUSES } from "../utils/labels.js";
 import { formatDate, formatDelta, formatNumber, plural } from "../utils/format.js";
@@ -65,7 +65,7 @@ function defaultPair(scans, seedId) {
   return [scans[seed]?.id || "", scans[seed - 1]?.id || ""];
 }
 
-function PairPicker({ scans, seedId, comparisons, onCreated }) {
+function PairPicker({ scans, seedId, onCreated }) {
   const eligible = useMemo(() => scans.filter((s) => COMPARABLE_STATUSES.has(s.status)), [scans]);
   const [pair, setPair] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -77,19 +77,17 @@ function PairPicker({ scans, seedId, comparisons, onCreated }) {
   if (eligible.length < 2) {
     return (
       <Notice
-        title="Two finished scans are needed"
-        action={CAN_SCAN && <Button href={href("scans")}>Scan firmware</Button>}
+        title="Two completed firmware scans are required"
+        action={<Button href={href("scans")}>Scan firmware</Button>}
       >
         {eligible.length === 1
-          ? `Only ${eligible[0].filename} is ready. Scan another version of it to compare.`
-          : "Scan the original and the updated firmware first. Failed and cancelled scans cannot be compared."}
+          ? `Only ${eligible[0].filename} is available. Complete a scan of a second firmware version to compare.`
+          : "Select two completed firmware scans to compare their security findings. Failed and cancelled scans cannot be compared."}
       </Notice>
     );
   }
 
   const options = eligible.map(scanOption);
-  const unsavedInDemo =
-    !CAN_SCAN && !comparisons.some((c) => c.original_scan_id === originalId && c.updated_scan_id === updatedId);
 
   const run = async () => {
     setBusy(true);
@@ -124,18 +122,12 @@ function PairPicker({ scans, seedId, comparisons, onCreated }) {
         <Button
           variant="primary"
           onClick={run}
-          disabled={busy || !originalId || !updatedId || originalId === updatedId || unsavedInDemo}
+          disabled={busy || !originalId || !updatedId || originalId === updatedId}
         >
           {busy ? "Comparing" : "Compare"}
         </Button>
       </div>
       {originalId === updatedId && <p className="mt-2 text-ink-2">Choose two different scans.</p>}
-      {unsavedInDemo && originalId !== updatedId && (
-        <p className="mt-2 text-ink-2">
-          This demo is read-only and has no saved result for this pair. Open a saved comparison below, or run FirmScope
-          locally to compare any two scans.
-        </p>
-      )}
       {error && (
         <div className="mt-3">
           <Notice role="alert" title="The comparison did not run">
@@ -339,7 +331,6 @@ function ComparisonResult({ comp, onDelete }) {
             <IconButton
               label="Delete this comparison"
               icon={Trash2}
-              unavailable={deleteBlocked(comp)}
               onClick={() => onDelete(comp)}
             />
           </>
@@ -493,7 +484,7 @@ export default function CompareView({ comparisonId, seedId, loading, scans, comp
         <Loading>Loading scans</Loading>
       ) : (
         <>
-          <PairPicker scans={scans} seedId={seedId} comparisons={comparisons} onCreated={onRefresh} />
+          <PairPicker scans={scans} seedId={seedId} onCreated={onRefresh} />
           <Section title="Saved comparisons">
             <ComparisonsTable comparisons={comparisons} onDelete={onDelete} />
           </Section>

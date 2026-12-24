@@ -1,9 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import * as Tooltip from "@radix-ui/react-tooltip";
 import {
-  CAN_SCAN,
-  DEMO_MODE,
-  HOSTED_MAX_UPLOAD_MB,
   cancelScan,
   deleteComparison,
   deleteScan,
@@ -50,7 +47,7 @@ function Header({ section, health }) {
     nav.scrollLeft += current.getBoundingClientRect().left - nav.getBoundingClientRect().left - nav.clientWidth / 3;
   }, [section]);
 
-  const api = DEMO_MODE ? (CAN_SCAN ? "Online scanner" : "Demo data") : !health ? "Connecting" : health.status === "ok" ? "API online" : "API offline";
+  const api = !health ? "Connecting" : health.status === "ok" ? "API online" : health.status === "degraded" ? "API degraded" : "API offline";
   return (
     <header className="on-dark bg-petrol-deep text-paper">
       <div className="mx-auto flex max-w-[1440px] flex-wrap items-center gap-x-8 px-4 sm:px-6">
@@ -94,6 +91,7 @@ export default function App() {
   const openScanId = section === "scans" ? route.id : "";
 
   const [health, setHealth] = useState(null);
+  const [lastHealthCheck, setLastHealthCheck] = useState(null);
   const [systemInfo, setSystemInfo] = useState(null);
   const [stats, setStats] = useState(null);
   const [scans, setScans] = useState([]);
@@ -110,7 +108,12 @@ export default function App() {
 
   const refreshSystem = useCallback(async () => {
     const [h, info] = await Promise.all([
-      fetchHealth().catch(() => ({ status: "offline", tools: {} })),
+      fetchHealth()
+        .then((data) => {
+          setLastHealthCheck(data.checked_at || new Date().toISOString());
+          return data;
+        })
+        .catch(() => ({ status: "offline", tools: {} })),
       fetchSystemInfo().catch(() => null),
     ]);
     setHealth(h);
@@ -124,11 +127,15 @@ export default function App() {
         fetchComparisons(),
         fetchStats().catch(() => null),
       ]);
-      setScans(scanData.scans || []);
-      setComparisons(compData.comparisons || []);
+      setScans(Array.isArray(scanData?.scans) ? scanData.scans : []);
+      setComparisons(Array.isArray(compData?.comparisons) ? compData.comparisons : []);
       setStats(st);
       setLoadError("");
     } catch (err) {
+      // Never present stale cached records as current when backend requests fail
+      setScans([]);
+      setComparisons([]);
+      setStats(null);
       setLoadError(err.message);
     } finally {
       setLoading(false);
@@ -156,12 +163,14 @@ export default function App() {
   }, [refreshSystem, refreshLists]);
 
   // Notice when the API stops or comes back while the page is open.
-  const offline = !DEMO_MODE && health?.status === "offline";
+  const offline = health?.status === "offline";
   useEffect(() => {
-    if (DEMO_MODE) return undefined;
     const timer = setInterval(() => {
       fetchHealth()
-        .then(setHealth)
+        .then((data) => {
+          setHealth(data);
+          setLastHealthCheck(data.checked_at || new Date().toISOString());
+        })
         .catch(() => setHealth({ status: "offline", tools: {} }));
     }, HEALTH_POLL_MS);
     return () => clearInterval(timer);
@@ -252,7 +261,7 @@ export default function App() {
     (s) =>
       setConfirm({
         title: "Delete this scan?",
-        body: `${s.filename} (${s.id}) will be removed with its findings${DEMO_MODE ? "" : ", uploaded file"} and every comparison that uses it. This cannot be undone.`,
+        body: `${s.filename} (${s.id}) will be removed with its findings, uploaded file and every comparison that uses it. This cannot be undone.`,
         action: "Delete scan",
         run: () => remove(() => deleteScan(s.id), openScanId === s.id ? ["history"] : null),
       }),
@@ -287,33 +296,16 @@ export default function App() {
         Skip to content
       </a>
       <Header section={section} health={health} />
-      {DEMO_MODE && (
-        <div role="note" className="border-b border-ink bg-petrol-soft">
-          <p className="mx-auto max-w-[1440px] px-4 py-2 text-sm sm:px-6">
-            {CAN_SCAN ? (
-              <>
-                <strong className="font-semibold">Scan your own firmware here,</strong> or open the saved sample scans.
-                Your results stay in this browser.
-              </>
-            ) : (
-              <>
-                <strong className="font-semibold">Read-only demo of saved scans.</strong> Nothing is scanned on this
-                site. Live scanning runs in a local FirmScope install.
-              </>
-            )}
-          </p>
-        </div>
-      )}
       <main ref={mainRef} id="main" tabIndex={-1} className="mx-auto max-w-[1440px] px-4 pb-16 pt-7 sm:px-6">
         {(loadError || offline || actionError) && (
           <div className="mb-6 space-y-3">
             {(loadError || offline) && (
               <Notice
                 role="alert"
-                title={DEMO_MODE ? "No saved scans to show" : "The analysis API is not responding"}
-                action={!DEMO_MODE && <Button onClick={retry}>Try again</Button>}
+                title="The analysis API is not responding"
+                action={<Button onClick={retry}>Try again</Button>}
               >
-                {DEMO_MODE ? loadError : "Results already on this page may be out of date. Start the backend on port 8000; this page reconnects by itself."}
+                {loadError || "Cannot connect to the FirmScope backend. Start the backend server or verify VITE_API_BASE_URL; this page reconnects automatically."}
               </Notice>
             )}
             {actionError && (
@@ -325,7 +317,12 @@ export default function App() {
         )}
 
         {section === "system" ? (
-          <SystemHealthPage health={health} systemInfo={systemInfo} onRefresh={refreshSystem} />
+          <SystemHealthPage
+            health={health}
+            lastHealthCheck={lastHealthCheck}
+            systemInfo={systemInfo}
+            onRefresh={refreshSystem}
+          />
         ) : unreachable ? null : section === "scans" ? (
           <ScansPage
             scanId={openScanId}
@@ -336,7 +333,7 @@ export default function App() {
               onUpload: handleUpload,
               isUploading,
               uploadProgress,
-              maxUploadMb: DEMO_MODE ? HOSTED_MAX_UPLOAD_MB : (systemInfo?.limits?.max_upload_mb ?? 200),
+              maxUploadMb: systemInfo?.limits?.max_upload_mb ?? 200,
             }}
             onCancel={handleCancel}
             onDelete={askDeleteScan}
@@ -354,7 +351,7 @@ export default function App() {
         ) : section === "components" ? (
           <SbomPage {...lists} scanId={route.id} />
         ) : section === "reports" ? (
-          <ReportsPage {...lists} />
+          <ReportsPage {...lists} systemInfo={systemInfo} />
         ) : (
           <OverviewPage
             {...lists}

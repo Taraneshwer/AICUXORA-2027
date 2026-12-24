@@ -3,7 +3,7 @@ import ComparisonsTable from "./ComparisonsTable.jsx";
 import DataTable from "./ui/DataTable.jsx";
 import { DecisionMark, Status } from "./marks.jsx";
 import { Loading, PageHeader, Section } from "./ui/layout.jsx";
-import { DEMO_MODE, getReportUrl, getSbomUrl } from "../api/client.js";
+import { getReportUrl, getSbomUrl } from "../api/client.js";
 import { href } from "../hooks/useHashRoute.js";
 import { RESULT_STATUSES } from "../utils/labels.js";
 import { getReleaseDecision } from "../utils/releaseDecision.js";
@@ -56,14 +56,15 @@ const COLUMNS = [
   },
 ];
 
-export default function ReportsPage({ loading, scans, comparisons }) {
+export default function ReportsPage({ loading, scans, comparisons, systemInfo }) {
   const finished = useMemo(() => scans.filter((s) => RESULT_STATUSES.has(s.status)), [scans]);
+  const hasPdfRenderer = Boolean(systemInfo?.tools?.weasyprint);
   return (
     <div className="space-y-9">
       <PageHeader title="Reports">
-        {DEMO_MODE
-          ? "Print view opens a print-ready page. Use the browser's print command to save it as a PDF."
-          : "Print view opens a print-ready page, or a PDF when the server has a PDF renderer installed."}
+        {hasPdfRenderer
+          ? "Export reports as HTML, native PDF, JSON, or CycloneDX 1.5 SBOM from persisted scan results."
+          : "Export reports as HTML, JSON, or CycloneDX 1.5 SBOM. Native PDF rendering is not installed on the backend; Print view opens a print-ready HTML report."}
       </PageHeader>
       {loading ? (
         <Loading>Loading reports</Loading>
@@ -77,7 +78,7 @@ export default function ReportsPage({ loading, scans, comparisons }) {
               getRowId={(s) => s.id}
               initialSorting={[{ id: "created_at", desc: true }]}
               pageSize={25}
-              empty="Reports appear here when a scan finishes."
+              empty="No reports available. Complete a firmware scan to generate a report."
             />
           </Section>
           <Section title="Comparison reports">
