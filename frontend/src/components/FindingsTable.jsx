@@ -1,236 +1,249 @@
 import React, { useMemo, useState } from "react";
-import { ChevronDown, ChevronRight, Search } from "lucide-react";
+import DataTable from "./ui/DataTable.jsx";
+import Select from "./ui/Select.jsx";
+import Button from "./ui/Button.jsx";
+import { Facts, SearchField } from "./ui/layout.jsx";
+import { Severity, severityLabel } from "./marks.jsx";
+import { BASIS_LABELS, SEVERITIES, SEVERITY_RANK, moduleLabel } from "../utils/labels.js";
+import { formatPercent, humanize } from "../utils/format.js";
 
-const SEV_BADGE = {
-  critical: "bg-red-50 text-red-700 border-red-200",
-  high: "bg-orange-50 text-orange-700 border-orange-200",
-  medium: "bg-yellow-50 text-yellow-800 border-yellow-300",
-  low: "bg-blue-50 text-blue-700 border-blue-200",
-  info: "bg-slate-100 text-slate-600 border-slate-200",
-};
+/** A YARA match is only ever an indicator, whether or not the API flags it. */
+const needsCheck = (f) => f.needs_verification || f.module === "yara_scanner";
 
-const CLASS_LABEL = {
-  confirmed_vulnerability: { text: "Confirmed", cls: "bg-red-50 text-red-700 border-red-200" },
-  security_weakness: { text: "Weakness", cls: "bg-amber-50 text-amber-800 border-amber-200" },
-  suspicious_indicator: { text: "Suspicious", cls: "bg-purple-50 text-purple-700 border-purple-200" },
-  requires_verification: { text: "Verify", cls: "bg-amber-50 text-amber-800 border-amber-300" },
-  informational: { text: "Info", cls: "bg-slate-100 text-slate-600 border-slate-200" },
-};
+const compareText = (get) => (a, b) => (get(a.original) || "").localeCompare(get(b.original) || "");
 
-export default function FindingsTable({ findings = [] }) {
-  const [severityFilter, setSeverityFilter] = useState("all");
-  const [moduleFilter, setModuleFilter] = useState("all");
-  const [categoryFilter, setCategoryFilter] = useState("all");
-  const [query, setQuery] = useState("");
-  const [expandedIndex, setExpandedIndex] = useState(null);
+const COLUMNS = [
+  {
+    id: "severity",
+    header: "Severity",
+    accessorFn: (f) => SEVERITY_RANK[f.severity] ?? 9,
+    // Ties fall back to CVSS so the worst item is first within a severity.
+    sortingFn: (a, b) =>
+      (SEVERITY_RANK[a.original.severity] ?? 9) - (SEVERITY_RANK[b.original.severity] ?? 9) ||
+      (b.original.cvss ?? -1) - (a.original.cvss ?? -1),
+    cell: ({ row }) => <Severity value={row.original.severity} />,
+    meta: { className: "w-24" },
+  },
+  {
+    accessorKey: "title",
+    header: "Finding",
+    cell: ({ row: { original: f } }) => (
+      <div className="min-w-[11rem]">
+        <span className="font-medium">{f.title}</span>
+        {needsCheck(f) && <span className="text-ink-2"> (verify manually)</span>}
+        <div className="wrap-any font-mono text-xs text-ink-2 lg:hidden">{f.file}</div>
+      </div>
+    ),
+  },
+  {
+    accessorKey: "file",
+    header: "File",
+    cell: ({ getValue }) => <span className="wrap-any font-mono text-xs leading-5">{getValue()}</span>,
+    meta: { className: "hidden lg:table-cell w-[26%]" },
+  },
+  {
+    accessorKey: "module",
+    header: "Module",
+    sortingFn: compareText((f) => moduleLabel(f.module)),
+    cell: ({ getValue }) => <span className="whitespace-nowrap">{moduleLabel(getValue())}</span>,
+    meta: { className: "hidden md:table-cell" },
+  },
+  {
+    id: "reference",
+    header: "CVE / CWE",
+    accessorFn: (f) => f.cve || f.cwe || "",
+    cell: ({ getValue }) => <span className="whitespace-nowrap font-mono text-xs leading-5">{getValue() || "–"}</span>,
+    meta: { className: "hidden md:table-cell" },
+  },
+  {
+    accessorKey: "cvss",
+    header: "CVSS",
+    sortDescFirst: true,
+    sortUndefined: "last",
+    accessorFn: (f) => f.cvss ?? undefined,
+    cell: ({ getValue }) => (getValue() === undefined ? "–" : getValue().toFixed(1)),
+    meta: { align: "right", className: "hidden sm:table-cell" },
+  },
+  {
+    accessorKey: "confidence",
+    header: "Confidence",
+    sortDescFirst: true,
+    cell: ({ getValue }) => formatPercent(getValue()),
+    meta: { align: "right", className: "hidden sm:table-cell" },
+  },
+];
 
-  const categories = useMemo(() => {
-    const set = new Set();
-    findings.forEach((f) => {
-      if (f.category) set.add(f.category);
-    });
-    return Array.from(set).sort();
-  }, [findings]);
+function Evidence({ label, value, missing }) {
+  return (
+    <div>
+      <h4 className="font-medium">{label}</h4>
+      {value ? (
+        <pre className="mt-1 whitespace-pre-wrap wrap-any rounded border border-rule bg-sheet px-3 py-2 font-mono text-xs leading-5">
+          {value}
+        </pre>
+      ) : (
+        <p className="text-ink-2">{missing}</p>
+      )}
+    </div>
+  );
+}
 
-  const filtered = useMemo(() => {
+function FindingDetail({ finding: f }) {
+  const meta = f.metadata || {};
+  const compared = "original_evidence" in f;
+  return (
+    <div className="grid gap-x-8 gap-y-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+      <div className="space-y-4">
+        {compared ? (
+          <>
+            {f.comparison_note && <p className="text-ink-2">{f.comparison_note}</p>}
+            <Evidence label="Evidence in original" value={f.original_evidence} missing="Not found in the original." />
+            <Evidence label="Evidence in updated" value={f.updated_evidence} missing="Not found in the updated version." />
+          </>
+        ) : (
+          <Evidence label="Evidence (secrets masked)" value={f.evidence} missing="No evidence recorded." />
+        )}
+        <div>
+          <h4 className="font-medium">What to do</h4>
+          <p>{f.recommendation || "No recommendation recorded."}</p>
+        </div>
+        {f.module === "yara_scanner" && (
+          <p className="text-ink-2">
+            A YARA match is a suspicious indicator. Check the file by hand; the match alone does not confirm a backdoor.
+          </p>
+        )}
+      </div>
+      <Facts
+        className="content-start"
+        items={[
+          ["File", <span className="wrap-any font-mono text-xs">{f.file}</span>],
+          ["Basis", BASIS_LABELS[f.classification]],
+          ["Verification", needsCheck(f) ? "Needs manual verification" : "Not flagged for manual check"],
+          ["Confidence", formatPercent(f.confidence)],
+          ["CVE", f.cve && <code>{f.cve}</code>],
+          ["CWE", f.cwe && <code>{f.cwe}</code>],
+          ["CVSS", f.cvss != null ? f.cvss.toFixed(1) : null],
+          ["Component", meta.component && `${meta.component} ${meta.version || ""}`],
+          ["Module", moduleLabel(f.module)],
+          ["Category", f.category && humanize(f.category)],
+          ["Rule", meta.rule_id && <code>{meta.rule_id}</code>],
+          ["Rule note", meta.explanation],
+        ]}
+      />
+    </div>
+  );
+}
+
+const options = (values, allLabel, toLabel) => [
+  { value: "all", label: allLabel },
+  ...values.map((v) => ({ value: v, label: toLabel(v) })),
+];
+
+const distinct = (rows, key) => [...new Set(rows.map((r) => r[key]).filter(Boolean))].sort();
+
+/** Findings with severity, module, category and text filters. `initialQuery` seeds the search box. */
+export default function FindingsTable({ findings, caption, empty, initialQuery = "" }) {
+  const [severities, setSeverities] = useState(() => new Set());
+  const [module, setModule] = useState("all");
+  const [category, setCategory] = useState("all");
+  const [query, setQuery] = useState(initialQuery);
+
+  // Everything except severity, so the severity buttons can show how many rows each would give.
+  const matching = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return findings.filter((item) => {
-      if (severityFilter !== "all" && item.severity !== severityFilter) return false;
-      if (moduleFilter !== "all" && item.module !== moduleFilter) return false;
-      if (categoryFilter !== "all" && (item.category || "") !== categoryFilter) return false;
-      if (
-        q &&
-        !`${item.title} ${item.file} ${item.evidence} ${item.cve || ""} ${item.type} ${item.category || ""}`
-          .toLowerCase()
-          .includes(q)
-      ) {
-        return false;
-      }
-      return true;
+    return findings.filter(
+      (f) =>
+        (module === "all" || f.module === module) &&
+        (category === "all" || f.category === category) &&
+        (!q ||
+          [f.title, f.file, f.evidence, f.original_evidence, f.updated_evidence, f.cve, f.cwe, f.type, f.metadata?.rule_id]
+            .filter(Boolean)
+            .join(" ")
+            .toLowerCase()
+            .includes(q))
+    );
+  }, [findings, module, category, query]);
+
+  const rows = useMemo(
+    () => (severities.size ? matching.filter((f) => severities.has(f.severity)) : matching),
+    [matching, severities]
+  );
+
+  const filtered = severities.size > 0 || module !== "all" || category !== "all" || query !== "";
+  const reset = () => {
+    setSeverities(new Set());
+    setModule("all");
+    setCategory("all");
+    setQuery("");
+  };
+  const toggleSeverity = (s) =>
+    setSeverities((prev) => {
+      const next = new Set(prev);
+      if (!next.delete(s)) next.add(s);
+      return next;
     });
-  }, [findings, severityFilter, moduleFilter, categoryFilter, query]);
+
+  if (findings.length === 0) return <div className="border-y border-rule py-8 text-ink-2">{empty}</div>;
 
   return (
-    <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-      <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-        <div>
-          <h3 className="text-base font-semibold text-slate-900">
-            Security Findings ({filtered.length} of {findings.length})
-          </h3>
-          <p className="text-xs text-slate-500">
-            Click any finding row to expand redacted evidence, classification details, and remediation guidance.
-          </p>
+    <div>
+      <div className="mb-2 flex flex-wrap items-center gap-2">
+        <div role="group" aria-label="Filter by severity" className="flex flex-wrap">
+          {SEVERITIES.map((s) => {
+            const count = matching.filter((f) => f.severity === s).length;
+            const on = severities.has(s);
+            return (
+              <button
+                key={s}
+                type="button"
+                aria-pressed={on}
+                onClick={() => toggleSeverity(s)}
+                className={`relative -ml-px h-8 border px-1.5 text-sm sm:px-2.5 first:ml-0 first:rounded-l last:rounded-r focus-visible:z-10 ${
+                  on ? "z-[1] border-ink bg-ink text-sheet" : "border-edge bg-sheet hover:bg-well"
+                }`}
+              >
+                {severityLabel(s)} <span className="tabular-nums">{count}</span>
+              </button>
+            );
+          })}
         </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="relative">
-            <Search className="pointer-events-none absolute left-2.5 top-2 h-3.5 w-3.5 text-slate-400" />
-            <input
-              type="text"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search CVE, file, rule..."
-              className="rounded-lg border border-slate-300 bg-white pl-8 pr-3 py-1.5 text-xs text-slate-900 placeholder-slate-400 focus:border-indigo-500 focus:outline-none"
-            />
-          </div>
-          <select
-            value={severityFilter}
-            onChange={(e) => setSeverityFilter(e.target.value)}
-            className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-700"
-          >
-            <option value="all">All Severities</option>
-            <option value="critical">Critical</option>
-            <option value="high">High</option>
-            <option value="medium">Medium</option>
-            <option value="low">Low</option>
-            <option value="info">Info</option>
-          </select>
-          <select
-            value={moduleFilter}
-            onChange={(e) => setModuleFilter(e.target.value)}
-            className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-700"
-          >
-            <option value="all">All Modules</option>
-            <option value="extractor">Extractor</option>
-            <option value="vuln_scanner">CVE Scanner</option>
-            <option value="yara_scanner">YARA Engine</option>
-            <option value="binary_analyzer">Binary Analyzer</option>
-            <option value="backdoor_detector">Backdoor Auditor</option>
-            <option value="secret_scanner">Secret Scanner</option>
-            <option value="ml_triage">ML Triage</option>
-          </select>
-          {categories.length > 0 && (
-            <select
-              value={categoryFilter}
-              onChange={(e) => setCategoryFilter(e.target.value)}
-              className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-700"
-            >
-              <option value="all">All Categories</option>
-              {categories.map((cat) => (
-                <option key={cat} value={cat}>
-                  {cat}
-                </option>
-              ))}
-            </select>
-          )}
-        </div>
+        <Select
+          label="Module"
+          value={module}
+          onChange={setModule}
+          options={options(distinct(findings, "module"), "All modules", moduleLabel)}
+        />
+        <Select
+          label="Category"
+          value={category}
+          onChange={setCategory}
+          options={options(distinct(findings, "category"), "All categories", humanize)}
+        />
+        <SearchField
+          label="Search title, file, CVE, evidence"
+          value={query}
+          onChange={setQuery}
+          className="min-w-[12rem] flex-1"
+        />
+        {filtered && (
+          <Button variant="quiet" onClick={reset}>
+            Clear filters
+          </Button>
+        )}
       </div>
-
-      <div className="overflow-x-auto">
-        <table className="w-full text-left text-sm">
-          <thead>
-            <tr className="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-              <th className="py-2.5 pl-3 pr-2 w-6"></th>
-              <th className="py-2.5 pr-3">Severity</th>
-              <th className="py-2.5 pr-3">Finding &amp; Classification</th>
-              <th className="py-2.5 pr-3">Module / Category</th>
-              <th className="py-2.5 pr-3">File Path</th>
-              <th className="py-2.5 pr-3">CVE / CVSS</th>
-              <th className="py-2.5 pr-3 text-right">Confidence</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-200">
-            {filtered.map((item, idx) => {
-              const isOpen = expandedIndex === idx;
-              const clsMeta = CLASS_LABEL[item.classification];
-              return (
-                <React.Fragment key={`${item.module}-${item.file}-${item.title}-${idx}`}>
-                  <tr
-                    onClick={() => setExpandedIndex(isOpen ? null : idx)}
-                    className="cursor-pointer hover:bg-slate-50 transition"
-                  >
-                    <td className="py-3 pl-3 pr-2 align-top text-slate-400">
-                      {isOpen ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
-                    </td>
-                    <td className="py-3 pr-3 align-top">
-                      <span
-                        className={`inline-block rounded border px-2 py-0.5 text-[11px] font-bold uppercase ${
-                          SEV_BADGE[item.severity] || SEV_BADGE.info
-                        }`}
-                      >
-                        {item.severity}
-                      </span>
-                    </td>
-                    <td className="py-3 pr-3 align-top">
-                      <div className="font-medium text-slate-900">{item.title}</div>
-                      <div className="mt-1 flex flex-wrap gap-1.5">
-                        {clsMeta && (
-                          <span className={`inline-block rounded border px-1.5 py-0.5 text-[10px] font-semibold ${clsMeta.cls}`}>
-                            {clsMeta.text}
-                          </span>
-                        )}
-                        {item.needs_verification && (
-                          <span className="inline-block rounded border border-amber-300 bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800">
-                            Manual Verification Required
-                          </span>
-                        )}
-                        {item.cwe && (
-                          <span className="inline-block rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-mono text-slate-600">
-                            {item.cwe}
-                          </span>
-                        )}
-                      </div>
-                    </td>
-                    <td className="py-3 pr-3 align-top text-xs">
-                      <code className="font-mono text-slate-700">{item.module}</code>
-                      {item.category && (
-                        <div className="text-[11px] text-slate-500 mt-0.5">{item.category}</div>
-                      )}
-                    </td>
-                    <td className="py-3 pr-3 align-top text-xs">
-                      <code className="font-mono text-indigo-700 break-all">{item.file}</code>
-                    </td>
-                    <td className="py-3 pr-3 align-top text-xs text-slate-700 whitespace-nowrap">
-                      {item.cve ? (
-                        <span className="font-semibold text-red-700">
-                          {item.cve}
-                          {item.cvss != null ? ` (${item.cvss})` : ""}
-                        </span>
-                      ) : item.cvss != null ? (
-                        `CVSS ${item.cvss}`
-                      ) : (
-                        "—"
-                      )}
-                    </td>
-                    <td className="py-3 pr-3 align-top text-right text-xs font-medium text-slate-600">
-                      {typeof item.confidence === "number" ? `${Math.round(item.confidence * 100)}%` : "—"}
-                    </td>
-                  </tr>
-                  {isOpen && (
-                    <tr className="bg-slate-50/90">
-                      <td colSpan={7} className="px-6 py-4 text-xs space-y-2.5 border-t border-slate-100">
-                        <div>
-                          <span className="font-semibold text-slate-700">Evidence (secrets redacted): </span>
-                          <code className="mt-1 block rounded border border-slate-200 bg-white px-3 py-2 font-mono text-slate-800 break-all">
-                            {item.evidence}
-                          </code>
-                        </div>
-                        <div>
-                          <span className="font-semibold text-emerald-700">Recommended Remediation: </span>
-                          <span className="text-slate-700">{item.recommendation}</span>
-                        </div>
-                        {item.metadata?.rule_id && (
-                          <div className="text-slate-500">
-                            <strong>Detection Rule:</strong> <code>{item.metadata.rule_id}</code>
-                            {item.metadata.rule_group ? ` (${item.metadata.rule_group})` : ""}
-                          </div>
-                        )}
-                      </td>
-                    </tr>
-                  )}
-                </React.Fragment>
-              );
-            })}
-            {filtered.length === 0 && (
-              <tr>
-                <td colSpan={7} className="py-8 text-center text-slate-500">
-                  No findings match the current filters.
-                </td>
-              </tr>
-            )}
-          </tbody>
-        </table>
-      </div>
+      <p role="status" className="mb-1 text-sm text-ink-2">
+        {filtered ? `Showing ${rows.length} of ${findings.length} findings` : `${findings.length} findings`}
+      </p>
+      <DataTable
+        caption={caption}
+        columns={COLUMNS}
+        data={rows}
+        getRowId={(f, i) => String(f.id ?? f.identity ?? i)}
+        initialSorting={[{ id: "severity", desc: false }]}
+        rowLabel={(f) => f.title}
+        renderDetail={(f) => <FindingDetail finding={f} />}
+        empty="No findings match these filters."
+      />
     </div>
   );
 }
