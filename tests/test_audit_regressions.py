@@ -323,7 +323,8 @@ def test_zip_archive_not_carved_and_recurses_into_vendor_bin(tmp_path: Path, mon
     # Vendor .bin with arbitrary 64-byte header + embedded CPIO
     vendor_bin = b"SEAMA_DEMO_HDR" + b"\x00" * 50 + cpio_payload
     zip_path = tmp_path / "vendor_release.zip"
-    with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+    # Stored, not compressed: the inner CPIO signature is visible in the ZIP bytes and would tempt the carver
+    with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_STORED) as zf:
         zf.writestr("release_notes.txt", "Vendor release notes")
         zf.writestr("DIR868L_FW.bin", vendor_bin)
 
@@ -335,6 +336,8 @@ def test_zip_archive_not_carved_and_recurses_into_vendor_bin(tmp_path: Path, mon
         return orig_carve(src_path, offset, length, slice_path, budget)
 
     monkeypatch.setattr(extractor, "_extract_carved_slice", spy_carve)
+    # Force the built-in carving path so the result does not depend on binwalk/7z/unblob being installed
+    monkeypatch.setattr(extractor, "command_exists", lambda *args, **kwargs: False)
     res = extractor.extract(str(zip_path), str(tmp_path / "zip_vendor_out"))
 
     assert res.status == ExtractionStatus.EXTRACTED.value
