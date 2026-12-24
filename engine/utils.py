@@ -332,3 +332,23 @@ def redact_secret(value: str, visible_prefix: int = 6, visible_suffix: int = 4) 
         prefix = cleaned[: min(3, len(cleaned))]
         return f"{prefix}**** (redacted)"
     return f"{cleaned[:visible_prefix]}...****...{cleaned[-visible_suffix:]} (redacted)"
+
+
+_CRYPT_HASH_RE = re.compile(r"(\$(?:1|2[abxy]?|5|6|y|apr1)\$)[^\s:'\"]+")
+_USER_PASSWORD_OPT_RE = re.compile(
+    r"""(?<![\w-])(-u|--user)([ \t=]*)(?:(["'])([^:"'\n]*):(?!/)[^"'\n]*\3|([^\s:"'-][^\s:"']*):(?!/)[^\s;&|]+)"""
+)
+_URL_PASSWORD_RE = re.compile(r"(://[^/\s:@'\"]+):[^/\s@'\"]+@")
+_PASSWORD_OPT_RE = re.compile(
+    r"""(--(?:ftp-|http-|proxy-)?password(?:[ \t]*=[ \t]*|[ \t]+))(?!["']?%)("[^"\n]*"?|'[^'\n]*'?|[^\s;&|]+)"""
+)
+
+
+def mask_credentials(text: str) -> str:
+    """Mask crypt hashes, `-u user:password` and `--password` options and URL passwords in a text snippet."""
+    text = _CRYPT_HASH_RE.sub(r"\1... (hash redacted)", text)
+    text = _USER_PASSWORD_OPT_RE.sub(
+        lambda m: f"{m.group(1)}{m.group(2)}{m.group(4) or m.group(5)}:(redacted)", text
+    )
+    text = _PASSWORD_OPT_RE.sub(r"\1(redacted)", text)
+    return _URL_PASSWORD_RE.sub(r"\1:(redacted)@", text)

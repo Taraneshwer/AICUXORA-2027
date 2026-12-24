@@ -8,7 +8,7 @@ from typing import Any
 
 from engine.binary_analyzer.elf_parser import ELFAnalysis
 from engine.models import Finding, FindingClassification, ModuleName, Severity
-from engine.utils import extract_strings
+from engine.utils import extract_strings, mask_credentials
 
 _FORMAT_CMD_RE = re.compile(
     r"^(?:/bin/(?:ba|a|da)?sh\s+-c|(?:/(?:usr/)?s?bin/)?(?:telnetd|iptables|wget|curl|tftp|chmod))\s+[^\n]{0,80}%s"
@@ -30,11 +30,13 @@ def analyze_binary_strings(analysis: ELFAnalysis) -> tuple[dict[str, Any], list[
     for line in lines:
         if len(urls) < 10:
             for u in _URL_RE.findall(line):
+                u = mask_credentials(u)
                 if u not in urls:
                     urls.append(u)
         if len(cmd_templates) < 5 and _FORMAT_CMD_RE.search(line):
-            if line not in cmd_templates:
-                cmd_templates.append(line[:140])
+            template = mask_credentials(line)[:140]
+            if template not in cmd_templates:
+                cmd_templates.append(template)
         if len(compilers) < 3:
             cm = _COMPILER_STR_RE.search(line)
             if cm and cm.group(1) not in compilers:

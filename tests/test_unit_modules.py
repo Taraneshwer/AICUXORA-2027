@@ -115,7 +115,7 @@ def _build_cpio_newc(entries: list[tuple[str, bytes, int]]) -> bytes:
         ino += 1
     trailer_name = b"TRAILER!!!\x00"
     hdr = (
-        f"070701000000000000000000000000000000000000000001"
+        f"0707010000000000000000000000000000000000000001"
         f"000000000000000000000000000000000000000000000000"
         f"{len(trailer_name):08x}00000000"
     ).encode("ascii")
