@@ -5,6 +5,7 @@ FirmScope prioritizes correctness, honesty, and safety over inflated claims. Use
 1. **Static Analysis Only (No Firmware Execution):**
    - FirmScope never executes extracted firmware binaries on the host or inside QEMU. Runtime-only vulnerabilities, dynamic configuration states generated at boot, and obfuscated runtime payloads are outside static analysis scope.
 2. **Encrypted & Proprietary Firmware Containers:**
+   - A password-protected ZIP entry, a damaged SquashFS file system or a crashed analysis module (including missing or unloadable detection rules) gives a partial scan, and the decision is **Cannot decide**.
    - Firmware images protected with vendor encryption (e.g., D-Link `SHRS` headers) cannot be unpacked without the vendor decryption key. FirmScope reports these honestly as `FAILED` with **Release Decision: Cannot decide** rather than producing a misleading zero-risk result.
 3. **Host OS Extraction Tool Availability:**
    - Standard archives (`zip`, `tar`, `gzip`, `bzip2`, `xz`, `cpio`) and MBR/TRX/offset carving work natively in Python on Windows, macOS, and Linux.
@@ -12,7 +13,7 @@ FirmScope prioritizes correctness, honesty, and safety over inflated claims. Use
 4. **Suspicious Indicators & CVE Verification:**
    - YARA backdoor matches (including `YARA-BD-003` behavioral bind/reverse-shell binary detection) indicate suspicious traits requiring manual reverse engineering — they do not constitute cryptographic proof of malicious intent.
    - Upstream CVE matching compares detected component versions against the offline CVE database and cannot always detect silent vendor backport patches; findings are marked with confidence scores and verification flags accordingly.
-   - In a comparison, a missing CVE is reported as Unconfirmed when the component is still present but its version cannot be read. A renamed program can still be missed.
+   - In a comparison, Resolved means no longer detected in the updated firmware, not verified as fixed. A missing CVE is reported as Unconfirmed when the component is still present but no copy has a readable version. A renamed program, or a second copy whose version cannot be read, can still show a missing CVE as Resolved.
    - The CVE database holds 34 CVEs in 16 components, so a clean result does not prove safety.
 5. **ML Binary Triage Status (planned feature):**
    - The M7 ML triage pipeline (`engine/ml_triage/`) provides complete 20-feature ELF extraction, training, evaluation, and model management infrastructure, but **no pre-trained production model is bundled** because no verified labelled embedded-malware dataset is shipped in the repository. ML triage transparently reports `Inactive (No Trained Model)` and does not fabricate predictions.

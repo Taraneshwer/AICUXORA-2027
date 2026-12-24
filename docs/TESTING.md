@@ -10,7 +10,7 @@ pytest -q
 docker compose exec backend python -m pytest -q -p no:cacheprovider
 ```
 
-On 24 December 2026, 57 of 57 tests passed, on Windows and inside the Docker container.
+On 24 December 2026, 84 of 84 tests passed, on Windows and inside the Docker container.
 
 Test modules under `tests/`:
 - `test_contracts.py` — Canonical Pydantic v2 data models (`Finding`, `ExtractionResult`, `RiskSummary`).
@@ -19,6 +19,7 @@ Test modules under `tests/`:
 - `test_security.py` — Path traversal, symlinks, archive bombs, timeouts, encrypted/corrupt firmware, malformed ELF, invalid YARA rules.
 - `test_api_and_validation.py` — Extended FastAPI endpoints, API key guard, SBOM/HTML/JSON reports, M13 validation persistence.
 - `test_audit_regressions.py` — Honest scan states, legacy SQLite compatibility, MBR/ZIP/binwalk/tar extraction fixes, OpenWrt baseline false-positive regressions, JS variable secret filtering.
+- `test_surveillance_fixes.py`: partial scans for encrypted ZIP entries, damaged SquashFS, crashed modules and missing rules; separate comparison of similar findings; masking of credentials in evidence.
 - `test_comparison.py` — Comparison classifications (`RESOLVED`/`NEW`/`REMAINING`/`UNCONFIRMED`), duplicate handling, incomplete/failed scan guards, component diff, release decision precedence, comparison API & SQLite persistence, and behavioral shellback YARA detection (`YARA-BD-003`).
 
 ## 2. Frontend Production Build (the frontend is JavaScript with JSX)
