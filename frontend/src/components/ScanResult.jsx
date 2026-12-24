@@ -44,7 +44,7 @@ function Exports({ scan }) {
         HTML report
       </a>
       <a className="link" href={getReportUrl(scan.id, "pdf")} target="_blank" rel="noreferrer">
-        PDF or print
+        Print view
       </a>
       <a className="link" href={getReportUrl(scan.id, "json")} download={`report-${scan.id}.json`}>
         JSON

@@ -27,6 +27,7 @@ import { href, navigate, useHashRoute } from "./hooks/useHashRoute.js";
 import { ACTIVE_STATUSES } from "./utils/labels.js";
 
 const POLL_MS = 1500;
+const HEALTH_POLL_MS = 5000;
 
 const SECTIONS = [
   { id: "overview", label: "Overview" },
@@ -152,6 +153,26 @@ export default function App() {
     refreshLists();
   }, [refreshSystem, refreshLists]);
 
+  // Notice when the API stops or comes back while the page is open.
+  const offline = !DEMO_MODE && health?.status === "offline";
+  useEffect(() => {
+    if (DEMO_MODE) return undefined;
+    const timer = setInterval(() => {
+      fetchHealth()
+        .then(setHealth)
+        .catch(() => setHealth({ status: "offline", tools: {} }));
+    }, HEALTH_POLL_MS);
+    return () => clearInterval(timer);
+  }, []);
+  const wasOffline = useRef(false);
+  useEffect(() => {
+    if (wasOffline.current && !offline) {
+      refreshSystem();
+      refreshLists();
+    }
+    wasOffline.current = offline;
+  }, [offline, refreshSystem, refreshLists]);
+
   useEffect(() => {
     setScanError("");
     if (openScanId) loadScan(openScanId);
@@ -273,15 +294,15 @@ export default function App() {
         </div>
       )}
       <main ref={mainRef} id="main" tabIndex={-1} className="mx-auto max-w-[1440px] px-4 pb-16 pt-7 sm:px-6">
-        {(loadError || actionError) && (
+        {(loadError || offline || actionError) && (
           <div className="mb-6 space-y-3">
-            {loadError && (
+            {(loadError || offline) && (
               <Notice
                 role="alert"
                 title={DEMO_MODE ? "No saved scans to show" : "The analysis API is not responding"}
                 action={!DEMO_MODE && <Button onClick={retry}>Try again</Button>}
               >
-                {DEMO_MODE ? loadError : `${loadError}. Start the backend on port 8000, then try again.`}
+                {DEMO_MODE ? loadError : "Results already on this page may be out of date. Start the backend on port 8000; this page reconnects by itself."}
               </Notice>
             )}
             {actionError && (

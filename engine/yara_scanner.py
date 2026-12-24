@@ -256,7 +256,6 @@ def scan(
                 redact = category in _REDACTED_CATEGORIES
                 evidence = _extract_match_snippet(match, redact=redact)
 
-                needs_verif = str(meta.get("needs_verification", "")).lower() in ("true", "1", "yes")
                 findings.append(
                     Finding(
                         module=ModuleName.YARA_SCANNER,
@@ -271,7 +270,7 @@ def scan(
                         confidence=confidence,
                         category=category,
                         classification=FindingClassification.SUSPICIOUS_INDICATOR.value,
-                        needs_verification=needs_verif,
+                        needs_verification=True,  # a rule match is an indicator, never proof
                         metadata={
                             "rule_id": rule_id,
                             "rule_name": match.rule,

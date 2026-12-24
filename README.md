@@ -11,6 +11,10 @@ It works on the firmware file, not on the device: no hardware, no remote access 
 
 > **Static analysis only.** FirmScope never executes programs taken from a firmware image. Use it only on firmware you are allowed to analyse.
 
+## Online demo (read-only)
+
+https://firmscope-navy.vercel.app shows saved results from real scans of seven public firmware images. You cannot upload or scan there. The scanner is not hosted online, by design: it runs on your own computer with Docker, so firmware never leaves it. To scan your own files, follow the setup steps below.
+
 ## Problem and objectives
 
 Routers, cameras and controllers often ship with hardcoded passwords, old open-source components, weak or exposed keys and undisclosed debug access. Checking an image by hand is slow and needs specialist skills.
@@ -136,9 +140,9 @@ Scan time was about 15 to 32 seconds in our tests.
 
 **Backdoor indicator:** rule `YARA-BD-003` flags `/usr/bin/shellback` in both IoTGoat images. It is a suspicious indicator that needs manual checking.
 
-**Unreadable input:** a file of random bytes ended as failed and a truncated image as inconclusive, both with no score.
+**Unreadable input:** a file of random bytes ended as failed and a truncated image as inconclusive, both with no score. If part of a damaged image can still be unpacked, the scan is partial, the score is shown as a minimum, and the decision is **Cannot decide**.
 
-**Ground-truth validation** ([results](docs/validation_results.json)): 4 samples (1 synthetic, 3 real images), all 4 unpacked; 10 of 10 expected issues found; 0 of 3 forbidden findings triggered. This set is too small for an accuracy percentage, and no false-positive rate can be claimed from it.
+**Ground-truth validation** ([results](docs/validation_results.json)): 4 samples (1 synthetic, 3 real images), all 4 unpacked; 10 of 10 expected issues found (8 of them in the synthetic sample); 0 of 3 forbidden findings triggered. This set is too small for an accuracy percentage, and no false-positive rate can be claimed from it.
 
 **Tests:** 84 of 84 pass, on Windows and inside the Docker container.
 
@@ -169,7 +173,7 @@ docker compose exec backend python -m engine.cli tests/fixtures/mock_rootfs --mo
 docker compose exec backend python -m pytest -q -p no:cacheprovider
 ```
 
-An optional API key can be set with the `AICUXORA_API_KEY` environment variable (for Docker, add it under the backend's `environment` in `docker-compose.yml`); clients then send `X-API-Key`. It is off by default, so enable it before any shared deployment.
+An optional API key can be set with the `AICUXORA_API_KEY` environment variable (for Docker, add it under the backend's `environment` in `docker-compose.yml`); clients then send `X-API-Key`. It is off by default, so enable it before any shared deployment. It is meant for API clients: the dashboard does not send a key, so it stops loading data when a key is set.
 
 ## Offline use
 
@@ -187,8 +191,8 @@ More in [docs/LIMITATIONS.md](docs/LIMITATIONS.md).
 
 ## Roadmap
 
-- **Next:** train and test the ML triage model; larger CVE database; more clean and vendor images in the validation set; a camera (CCTV) check profile.
-- **Later:** binary taint analysis; build-server integration; re-checking saved component lists against new CVEs.
+- **Next:** larger CVE database; more clean and vendor images in the validation set; a camera (CCTV) check profile.
+- **Later:** train and test the ML triage model; binary taint analysis; build-server integration; re-checking saved component lists against new CVEs.
 - **Long term:** testing in an isolated emulator; team accounts and access control.
 
 ## More documentation

@@ -343,3 +343,12 @@ def test_finding_details_and_docker_context_use_the_right_names() -> None:
     table = (REPO / "frontend" / "src" / "components" / "FindingsTable.jsx").read_text(encoding="utf-8")
     assert "meta.detected_version" in table
     assert "**/.env" in (REPO / ".dockerignore").read_text(encoding="utf-8").split()
+
+
+def test_pptp_linux_version_is_not_the_kernel():
+    from engine.vuln_scanner import COMPONENT_PATTERNS
+
+    kernel = next(p for name, p, _ in COMPONENT_PATTERNS if name == "linux_kernel")
+    assert kernel.search("pptp-linux version 1.1.0") is None
+    assert kernel.search("Linux version 2.6.22 (gcc version 4.2.4)").group(1) == "2.6.22"
+    assert kernel.search("\x00Linux version 4.14.95").group(1) == "4.14.95"
