@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>AICUXORA 2027 — Firmware Security Report — {{ scan.filename }}</title>
+  <title>FirmScope — Firmware Security Report — {{ scan.filename }}</title>
   <style>
     :root {
       --bg: #0f172a;
@@ -189,9 +189,9 @@
   <div class="container">
     <div class="header">
       <div>
-        <h1>Firmware Security Assessment Report</h1>
+        <h1>FirmScope — Firmware Security Assessment Report</h1>
         <div class="meta">
-          Platform: <strong>AICUXORA 2027</strong> &bull;
+          Platform: <strong>FirmScope</strong> (Engine: AICUXORA 2027) &bull;
           Scan ID: <code>{{ scan.id }}</code> &bull;
           File: <strong>{{ scan.filename }}</strong> &bull;
           Timestamp: {{ scan.completed_at or scan.created_at }}
@@ -223,6 +223,13 @@
         <div class="score-val" style="font-size: 38px; color: #64748b;">N/A</div>
         {% endif %}
         <div class="rating-pill rating-{{ summary.rating }}">{{ summary.rating }}{% if summary.rating in ['Critical', 'High', 'Medium', 'Low'] %} Risk{% endif %}</div>
+        {% if release_decision %}
+        <div style="margin-top: 12px; padding-top: 10px; border-top: 1px solid #e2e8f0;">
+          <div style="font-size: 10px; text-transform: uppercase; color: #64748b; font-weight: 700;">Release Decision</div>
+          <div style="font-size: 13px; font-weight: 800; color: #0f172a; margin-top: 2px;">{{ release_decision.decision }}</div>
+          <div class="submeta">{{ release_decision.reason }}</div>
+        </div>
+        {% endif %}
         <div class="submeta" style="margin-top: 10px;">
           Scan Status: <strong>{{ scan.status | upper }}</strong> &bull;
           Assessment: <strong>{{ (summary.assessment_status or "complete") | upper }}</strong>
@@ -415,6 +422,16 @@
         {% endfor %}
       </tbody>
     </table>
+
+    <div class="card">
+      <h3>Analysis Limitations &amp; Methodology Scope</h3>
+      <ul style="margin: 0; padding-left: 18px; font-size: 13px; color: #334155;">
+        <li><strong>Static Analysis Only:</strong> Extracted firmware binaries are never executed. Runtime-only vulnerabilities, dynamic authentication flaws, and encrypted runtime payloads may not be observable statically.</li>
+        <li><strong>Verification Required:</strong> Findings marked with <code>Verify</code> or classified as suspicious indicators (including YARA backdoor patterns and upstream CVE version matches) require manual review to confirm exploitability and rule out vendor backport patches.</li>
+        <li><strong>Encrypted / Proprietary Containers:</strong> Encrypted or obfuscated firmware images cannot be unpacked without vendor decryption keys and will report an unavailable or incomplete assessment.</li>
+        <li><strong>Offline Intelligence Scope:</strong> CVE correlation uses the local offline vulnerability database; newly disclosed vulnerabilities require database updates.</li>
+      </ul>
+    </div>
   </div>
 </body>
 </html>

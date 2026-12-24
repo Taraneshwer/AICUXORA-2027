@@ -8,6 +8,7 @@ from typing import Any, Optional
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 
 from api.config import TEMPLATES_DIR
+from engine.compare import compute_release_decision
 
 _jinja_env = Environment(
     loader=FileSystemLoader(str(TEMPLATES_DIR)),
@@ -60,9 +61,11 @@ def render_html_report(scan: dict[str, Any]) -> str:
         "ml": [f for f in findings if f.get("module") == "ml_triage"],
         "extractor": [f for f in findings if f.get("module") == "extractor"],
     }
+    release_decision = compute_release_decision(scan)
     return template.render(
         scan=scan,
         summary=summary,
+        release_decision=release_decision,
         findings=findings,
         grouped_findings=grouped_findings,
         components=scan.get("components") or [],
@@ -70,6 +73,12 @@ def render_html_report(scan: dict[str, Any]) -> str:
         ml_triage=scan.get("ml_triage") or {},
         module_executions=scan.get("module_executions") or [],
     )
+
+
+def render_comparison_html_report(comparison: dict[str, Any]) -> str:
+    """Render a standalone, print-to-PDF-ready HTML firmware comparison report."""
+    template = _jinja_env.get_template("comparison_report.html")
+    return template.render(comp=comparison)
 
 
 def render_json_report(scan: dict[str, Any]) -> str:
