@@ -17,22 +17,21 @@ rule Firmware_UPX_Packed_ELF
         $elf at 0 and 2 of ($upx*)
 }
 
-rule Firmware_ELF_LD_Preload_Or_Ptrace_AntiDebug
+rule Firmware_ELF_Ptrace_Mem_Injection_Indicator
 {
     meta:
         id = "YARA-ELF-002"
         category = "suspicious_elf_indicators"
         severity = "medium"
-        confidence = "0.70"
-        version = "1.0.0"
-        description = "Detects ELF binary referencing both ptrace anti-debugging/injection indicators and /proc/self/mem or LD_PRELOAD."
-        recommendation = "Review binary behavior manually to determine whether ptrace/LD_PRELOAD usage is legitimate."
+        confidence = "0.75"
+        version = "1.1.0"
+        description = "Detects ELF binary referencing both ptrace and direct memory/preload injection targets (/proc/self/mem or /etc/ld.so.preload)."
+        recommendation = "Review binary behavior manually to determine whether ptrace and preload/memory manipulation are legitimate."
     strings:
         $elf = { 7F 45 4C 46 }
         $p1 = "ptrace" ascii
-        $p2 = "LD_PRELOAD" ascii
         $p3 = "/proc/self/mem" ascii
         $p4 = "/etc/ld.so.preload" ascii
     condition:
-        $elf at 0 and $p1 and any of ($p2, $p3, $p4)
+        $elf at 0 and $p1 and any of ($p3, $p4)
 }

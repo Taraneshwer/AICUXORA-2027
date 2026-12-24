@@ -8,6 +8,7 @@ from typing import Any, Optional
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 
 from api.config import TEMPLATES_DIR
+from engine.compare import compute_release_decision
 
 _jinja_env = Environment(
     loader=FileSystemLoader(str(TEMPLATES_DIR)),
@@ -19,18 +20,38 @@ def render_html_report(scan: dict[str, Any]) -> str:
     """Render a standalone, print-to-PDF-ready HTML security assessment report."""
     template = _jinja_env.get_template("report.html")
     findings = scan.get("findings", [])
-    summary = scan.get("risk_summary") or {
-        "score": 0,
-        "rating": "Low",
-        "total_findings": len(findings),
-        "severity_counts": {"critical": 0, "high": 0, "medium": 0, "low": 0, "info": 0},
-        "module_counts": {},
-        "module_contributions": {},
-        "top_risks": [],
-        "explanation": [],
-        "prioritized_remediation": [],
-        "deduplicated_count": 0,
-    }
+    status = str(scan.get("status") or "completed").lower()
+    raw_summary = scan.get("risk_summary")
+    if raw_summary is not None:
+        summary = dict(raw_summary)
+        summary.setdefault(
+            "assessment_status",
+            "failed" if status == "failed" else "inconclusive" if status == "inconclusive" else "partial" if status == "partial" else "complete",
+        )
+    else:
+        # NEVER fabricate 0 / Low Risk when a scan failed, was cancelled, or is inconclusive
+        if status == "failed":
+            rating = "Failed"
+            assess = "failed"
+            note = scan.get("error_message") or "Scan failed; risk assessment unavailable."
+        else:
+            rating = "Inconclusive"
+            assess = "inconclusive"
+            note = scan.get("error_message") or "Scan did not complete full analysis; risk assessment unavailable."
+        summary = {
+            "score": None,
+            "rating": rating,
+            "assessment_status": assess,
+            "assessment_note": note,
+            "total_findings": len(findings),
+            "severity_counts": {"critical": 0, "high": 0, "medium": 0, "low": 0, "info": 0},
+            "module_counts": {},
+            "module_contributions": {},
+            "top_risks": [],
+            "explanation": [note],
+            "prioritized_remediation": [],
+            "deduplicated_count": 0,
+        }
     grouped_findings = {
         "cve": [f for f in findings if f.get("module") == "vuln_scanner" and f.get("cve")],
         "backdoor": [f for f in findings if f.get("module") == "backdoor_detector"],
@@ -40,9 +61,11 @@ def render_html_report(scan: dict[str, Any]) -> str:
         "ml": [f for f in findings if f.get("module") == "ml_triage"],
         "extractor": [f for f in findings if f.get("module") == "extractor"],
     }
+    release_decision = compute_release_decision(scan)
     return template.render(
         scan=scan,
         summary=summary,
+        release_decision=release_decision,
         findings=findings,
         grouped_findings=grouped_findings,
         components=scan.get("components") or [],
@@ -50,6 +73,12 @@ def render_html_report(scan: dict[str, Any]) -> str:
         ml_triage=scan.get("ml_triage") or {},
         module_executions=scan.get("module_executions") or [],
     )
+
+
+def render_comparison_html_report(comparison: dict[str, Any]) -> str:
+    """Render a standalone, print-to-PDF-ready HTML firmware comparison report."""
+    template = _jinja_env.get_template("comparison_report.html")
+    return template.render(comp=comparison)
 
 
 def render_json_report(scan: dict[str, Any]) -> str:

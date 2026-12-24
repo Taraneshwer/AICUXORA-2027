@@ -6,6 +6,7 @@
       "id": "mock_rootfs_seeded",
       "name": "Synthetic Seeded Vulnerable RootFS (IoTGoat-style)",
       "path": "tests/fixtures/mock_rootfs",
+      "sample_origin": "synthetic",
       "categories": ["vulnerable", "custom_seeded"],
       "optional": false,
       "expected_extraction_status": "extracted",
@@ -27,22 +28,23 @@
     {
       "id": "iotgoat_x86_sample",
       "name": "OWASP IoTGoat (x86)",
-      "path": "samples/IoTGoat-x86.img",
+      "path": "samples/IoTGoat-x86.img.gz",
+      "sample_origin": "real_firmware",
       "categories": ["vulnerable"],
       "optional": true,
       "expected_extraction_status": "extracted",
       "expected_arch": "x86",
       "expected_findings": [
-        {"label": "UID 0 Backdoor Account", "type": "extra_uid_zero"},
         {"label": "Hardcoded or Weak Root Credential", "file_contains": "/etc/shadow"}
       ],
       "forbidden_findings": [],
-      "notes": "Optional external benchmark image; place under samples/IoTGoat-x86.img."
+      "notes": "Optional external benchmark image; place compressed samples/IoTGoat-x86.img.gz (~8.7 MB; unpacked .img is 272 MB, over the 200 MB upload limit). Note: IoTGoat /etc/passwd has no extra UID 0 account (iotgoatuser is UID 1000)."
     },
     {
       "id": "dvrf_mips_sample",
       "name": "DVRF (Damn Vulnerable Router Firmware - MIPS)",
       "path": "samples/DVRF_v03.bin",
+      "sample_origin": "real_firmware",
       "categories": ["vulnerable", "mips"],
       "optional": true,
       "expected_extraction_status": "extracted",
@@ -57,6 +59,7 @@
       "id": "openwrt_control_sample",
       "name": "Stock OpenWrt Control Image",
       "path": "samples/openwrt-control.bin",
+      "sample_origin": "real_firmware",
       "categories": ["clean"],
       "optional": true,
       "expected_extraction_status": "extracted",

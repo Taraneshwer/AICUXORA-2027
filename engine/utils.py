@@ -275,15 +275,15 @@ def to_rootfs_relpath(rootfs_path: str | Path, file_path: str | Path) -> str:
 
 def safe_resolve_in_rootfs(rootfs_path: str | Path, rel_path: str) -> Optional[Path]:
     """Resolve a relative path inside rootfs without escaping via symlink or '..'."""
-    root = Path(rootfs_path).resolve()
-    candidate = (root / rel_path.lstrip("/\\")).resolve()
     try:
+        root = Path(rootfs_path).resolve()
+        candidate = (root / rel_path.lstrip("/\\")).resolve()
         candidate.relative_to(root)
-    except ValueError:
+        if not candidate.exists():
+            return None
+        return candidate
+    except (ValueError, OSError):
         return None
-    if not candidate.exists():
-        return None
-    return candidate
 
 
 def iter_rootfs_files(
@@ -298,18 +298,26 @@ def iter_rootfs_files(
 
     count = 0
     for dirpath, dirnames, filenames in os.walk(root, followlinks=False):
-        # Prune symlinked directories to avoid traversal loops
-        dirnames[:] = sorted(d for d in dirnames if not (Path(dirpath) / d).is_symlink())
+        # Prune symlinked or unreadable directories (including WSL LXSS reparse points on Windows)
+        safe_dirs = []
+        for d in sorted(dirnames):
+            dpath = Path(dirpath) / d
+            try:
+                if not dpath.is_symlink() and dpath.is_dir():
+                    safe_dirs.append(d)
+            except OSError:
+                continue
+        dirnames[:] = safe_dirs
+
         for fname in sorted(filenames):
             fpath = Path(dirpath) / fname
-            if fpath.is_symlink() or not fpath.is_file():
-                continue
-            if max_size_bytes is not None:
-                try:
-                    if fpath.stat().st_size > max_size_bytes:
-                        continue
-                except OSError:
+            try:
+                if fpath.is_symlink() or not fpath.is_file():
                     continue
+                if max_size_bytes is not None and fpath.stat().st_size > max_size_bytes:
+                    continue
+            except OSError:
+                continue
             rel = to_rootfs_relpath(root, fpath)
             yield rel, fpath
             count += 1

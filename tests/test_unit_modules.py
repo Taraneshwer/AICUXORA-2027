@@ -189,6 +189,44 @@ def test_multi_arch_elf_parsing_and_hardening(tmp_path: Path) -> None:
     assert any(f.type == "missing_binary_hardening" for f in findings)
 
 
+def test_scalable_elf_analysis_exceeds_50_binaries_and_reports_coverage(tmp_path: Path) -> None:
+    """Regression: ELF analysis must analyze >50 binaries, prioritize daemons, and report truncation transparently."""
+    rootfs = tmp_path / "rootfs"
+    (rootfs / "etc").mkdir(parents=True)
+    (rootfs / "usr" / "sbin").mkdir(parents=True)
+    (rootfs / "usr" / "bin").mkdir(parents=True)
+    (rootfs / "etc" / "passwd").write_text("root:x:0:0:root:/root:/bin/sh\n", encoding="utf-8")
+
+    # Create 65 distinct ARM and MIPS ELF binaries (each uniquely padded so SHA-256 differs)
+    for i in range(60):
+        mach = 40 if i % 2 == 0 else 8
+        blob = _make_minimal_elf(mach, elf_class=1, little_endian=True) + f"unique_bin_{i:03d}".encode()
+        (rootfs / "usr" / "bin" / f"app_{i:03d}").write_bytes(blob)
+
+    # Late-alphabet critical daemons that the old alphabetical 50-binary cap would skip!
+    for daemon in ("uhttpd", "telnetd", "sshd", "miniupnpd", "pppd"):
+        blob = _make_minimal_elf(8, elf_class=1, little_endian=False) + f"daemon_{daemon}".encode()
+        (rootfs / "usr" / "sbin" / daemon).write_bytes(blob)
+
+    extraction = extractor.extract(str(rootfs), str(tmp_path / "ext"))
+
+    # Default cap (500) analyzes ALL 65 unique binaries with 100% coverage
+    _, reports_all, agg_all = binary_analyzer.analyze_firmware_binaries(extraction)
+    assert agg_all["unique_elf_binaries_found"] == 65
+    assert agg_all["total_elf_binaries_analyzed"] == 65
+    assert agg_all["coverage_pct"] == 100.0
+    assert agg_all["truncated"] is False
+
+    # Tight cap (20) must prioritize critical daemons first AND emit an explicit coverage notice (never silent!)
+    f_cap, reports_cap, agg_cap = binary_analyzer.analyze_firmware_binaries(extraction, max_binaries=20)
+    analyzed_files = {r["file"] for r in reports_cap}
+    assert "/usr/sbin/uhttpd" in analyzed_files
+    assert "/usr/sbin/telnetd" in analyzed_files
+    assert agg_cap["truncated"] is True
+    assert agg_cap["skipped_count"] == 45
+    assert any(f.type == "binary_analysis_coverage_limit" for f in f_cap)
+
+
 def test_function_analyzer_context_differentiation() -> None:
     from engine.binary_analyzer.elf_parser import ELFAnalysis
     from engine.binary_analyzer.function_analyzer import analyze_functions
@@ -244,6 +282,33 @@ def test_cve_opkg_manifest_and_backport_awareness(tmp_path: Path) -> None:
 
     db_info = cve_updater.get_cve_db_info()
     assert db_info["valid"] is True and db_info["cve_count"] >= 20
+
+
+def test_cve_shared_library_abi_filenames_do_not_cause_false_positives(tmp_path: Path) -> None:
+    """Regression: SONAME/ABI versions in .so filenames must NEVER trigger false-positive CVEs."""
+    rootfs = tmp_path / "rootfs"
+    (rootfs / "etc").mkdir(parents=True)
+    (rootfs / "usr" / "lib").mkdir(parents=True)
+    (rootfs / "bin").mkdir(parents=True)
+    (rootfs / "etc" / "passwd").write_text("root:x:0:0:root:/root:/bin/sh\n", encoding="utf-8")
+
+    # Modern patched libraries whose ABI filenames previously caused false positives
+    (rootfs / "usr" / "lib" / "libcurl.so.4.8.0").write_bytes(b"\x00libcurl/8.5.0\x00")
+    (rootfs / "usr" / "lib" / "libsqlite3.so.0.8.6").write_bytes(b"\x00no-version-string\x00")
+    (rootfs / "usr" / "lib" / "libssl.so.1.1").write_bytes(b"\x00OpenSSL 1.1.1w  11 Sep 2023\x00")
+    (rootfs / "usr" / "lib" / "libssh.so.4.8.7").write_bytes(b"\x00no-version-string\x00")
+
+    extraction = extractor.extract(str(rootfs), str(tmp_path / "ext"))
+    findings, components = vuln_scanner.scan_with_inventory(extraction, include_elf_hardening=False)
+
+    # Zero false-positive CVEs!
+    assert findings == [], f"Unexpected false-positive CVEs: {[(f.cve, f.title, f.evidence) for f in findings]}"
+    comp_map = {c.name: c for c in components}
+    assert comp_map["curl"].version == "8.5.0"
+    assert comp_map["openssl"].version == "1.1.1w"
+    # ABI-only libraries tracked in inventory with version=None (not bogus 0.8.6 or 4.8.7)
+    assert comp_map["sqlite"].version is None and comp_map["sqlite"].detection_method == "shared_library_abi"
+    assert comp_map["libssh"].version is None and comp_map["libssh"].detection_method == "shared_library_abi"
 
 
 def test_yara_scanner_and_group_management(tmp_path: Path) -> None:
@@ -332,6 +397,57 @@ def test_secret_pem_validation_cert_checks_and_redaction(tmp_path: Path) -> None
     # Strict redaction check: full raw token must NEVER appear in any finding evidence
     for f in findings:
         assert raw_token not in f.evidence
+
+
+def test_secrets_ignore_config_syntax_paths_comments_and_code(tmp_path: Path) -> None:
+    """Regression: ordinary config syntax, UCI key paths, comments, and code expressions are NOT secrets."""
+    rootfs = tmp_path / "rootfs"
+    (rootfs / "etc" / "config").mkdir(parents=True)
+    (rootfs / "www" / "lua").mkdir(parents=True)
+    (rootfs / "bin").mkdir(parents=True)
+
+    # Non-wireless UCI config with `option key '/etc/uhttpd.key'` (previously false-positive wifi_credential)
+    (rootfs / "etc" / "config" / "uhttpd").write_text(
+        "config uhttpd 'main'\n"
+        "    option cert '/etc/uhttpd.crt'\n"
+        "    option key '/etc/uhttpd.key'\n"
+        "#   admin_password=commented_out_secret\n",
+        encoding="utf-8",
+    )
+    # Ordinary system config metadata & code expressions (previously false-positive confirmed_vulnerability)
+    (rootfs / "etc" / "service.conf").write_text(
+        "password_file=/etc/mosquitto/passwd\n"
+        "password_path=/var/run/secret.dat\n"
+        "password_hash=sha512\n"
+        "require_password=enabled\n"
+        "password_min_length=12\n"
+        "secret_mode=plaintext\n",
+        encoding="utf-8",
+    )
+    (rootfs / "www" / "lua" / "login.lua").write_text(
+        "local password = luci.http.formvalue('pw')\n"
+        "local api_key = request.headers['X-Key']\n"
+        "passwd = $USER_PASS\n"
+        "secret = this.secretField\n",
+        encoding="utf-8",
+    )
+    # Actual Wi-Fi PSK in wireless config SHOULD be detected (redacted, needs_verification=True)
+    (rootfs / "etc" / "config" / "wireless").write_text(
+        "config wifi-iface 'default'\n"
+        "    option encryption 'psk2'\n"
+        "    option key 'MyRouterSecretPass99'\n",
+        encoding="utf-8",
+    )
+
+    extraction = extractor.extract(str(rootfs), str(tmp_path / "ext"))
+    findings = secrets.scan(extraction)
+    # Only the real wireless PSK in /etc/config/wireless should match!
+    assert len(findings) == 1, f"Unexpected secret findings: {[(f.file, f.type, f.evidence) for f in findings]}"
+    assert findings[0].file == "/etc/config/wireless"
+    assert findings[0].type == "wifi_credential"
+    assert findings[0].needs_verification is True
+    assert findings[0].classification != FindingClassification.CONFIRMED_VULNERABILITY.value
+    assert "MyRouterSecretPass99" not in findings[0].evidence
 
 
 def test_ml_triage_training_prediction_and_graceful_fallback(tmp_path: Path) -> None:
@@ -423,3 +539,30 @@ def test_sbom_correlation_and_explainable_scoring(tmp_path: Path) -> None:
     assert cdx["specVersion"] == "1.5"
     assert len(cdx["components"]) >= 4
     assert len(cdx["vulnerabilities"]) >= 3
+
+
+def test_program_without_readable_version_is_listed_but_never_matched_to_cves(tmp_path: Path) -> None:
+    rootfs = tmp_path / "rootfs"
+    (rootfs / "bin").mkdir(parents=True)
+    (rootfs / "usr" / "bin").mkdir(parents=True)
+    (rootfs / "bin" / "busybox").write_bytes(_make_minimal_elf(40) + b"\x00BusyBox custom build\x00")
+    # A text file with a program's name is not proof that the program is present
+    (rootfs / "usr" / "bin" / "nginx").write_text("notes about nginx", encoding="utf-8")
+    extraction = ExtractionResult(
+        firmware_path=str(tmp_path / "fw.bin"),
+        extract_dir=str(tmp_path),
+        rootfs_path=str(rootfs),
+        file_count=2,
+        arch="ARM",
+        status=ExtractionStatus.EXTRACTED.value,
+    )
+
+    findings, components = vuln_scanner.scan_with_inventory(extraction)
+
+    assert [(c.name, c.version) for c in components] == [("busybox", None)]
+    assert not [f for f in findings if f.cve]
+
+    # A readable version replaces the presence-only entry
+    (rootfs / "bin" / "busybox").write_bytes(_make_minimal_elf(40) + b"\x00BusyBox v1.36.1\x00")
+    _, components = vuln_scanner.scan_with_inventory(extraction)
+    assert [(c.name, c.version) for c in components] == [("busybox", "1.36.1")]

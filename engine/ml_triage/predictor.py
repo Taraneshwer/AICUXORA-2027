@@ -76,16 +76,20 @@ def triage_binaries(
     if model is None or metadata is None:
         return [], {
             "status": "no_model_available",
+            "infrastructure_implemented": True,
+            "operational": False,
             "model_version": None,
             "binaries_evaluated": 0,
             "flagged_count": 0,
             "predictions": [],
-            "note": "No trained ML triage model found; ML triage skipped cleanly.",
+            "note": "No trained ML triage model is installed; ML detection is inactive and all findings come from static analysis.",
         }
 
     if not binary_reports:
         return [], {
             "status": "no_elf_binaries",
+            "infrastructure_implemented": True,
+            "operational": True,
             "model_version": metadata.get("version"),
             "algorithm": metadata.get("algorithm"),
             "binaries_evaluated": 0,
@@ -161,6 +165,8 @@ def triage_binaries(
     predictions.sort(key=lambda p: p["suspicion_score"], reverse=True)
     return findings, {
         "status": "completed",
+        "infrastructure_implemented": True,
+        "operational": True,
         "model_version": metadata.get("version"),
         "algorithm": metadata.get("algorithm"),
         "model_kind": model_kind,

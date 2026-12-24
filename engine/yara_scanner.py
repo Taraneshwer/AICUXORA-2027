@@ -195,7 +195,9 @@ def scan(
 
     manager = YaraRuleManager(rules_dir=rules_dir, disabled_groups=disabled_groups)
     if not manager.yara_available:
-        return []
+        raise RuntimeError("YARA rules cannot be loaded: yara-python is not installed")
+    if not any(g.valid for g in manager.groups.values()):
+        raise RuntimeError(f"No loadable YARA rule files in {manager.rules_dir}")
 
     active_groups: list[RuleGroupStatus] = []
     allowed_set = {g.lower() for g in enabled_groups} if enabled_groups else None
@@ -254,6 +256,7 @@ def scan(
                 redact = category in _REDACTED_CATEGORIES
                 evidence = _extract_match_snippet(match, redact=redact)
 
+                needs_verif = str(meta.get("needs_verification", "")).lower() in ("true", "1", "yes")
                 findings.append(
                     Finding(
                         module=ModuleName.YARA_SCANNER,
@@ -268,6 +271,7 @@ def scan(
                         confidence=confidence,
                         category=category,
                         classification=FindingClassification.SUSPICIOUS_INDICATOR.value,
+                        needs_verification=needs_verif,
                         metadata={
                             "rule_id": rule_id,
                             "rule_name": match.rule,

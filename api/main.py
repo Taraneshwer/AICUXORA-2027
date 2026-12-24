@@ -18,7 +18,11 @@ from api.config import (
     API_KEY,
     CORS_ALLOW_ORIGINS,
     DB_PATH,
+    EXTRACTION_TIMEOUT,
     EXTRACTS_DIR,
+    MAX_EXTRACTED_FILES,
+    MAX_EXTRACTED_MB,
+    MAX_RECURSION_DEPTH,
     MAX_UPLOAD_BYTES,
     MAX_UPLOAD_MB,
     UPLOADS_DIR,
@@ -26,7 +30,8 @@ from api.config import (
 )
 from api.database import ScanDatabase
 from api.orchestrator import request_scan_cancellation, run_scan_pipeline
-from api.report_gen import render_html_report, render_pdf_report_optional
+from api.report_gen import render_comparison_html_report, render_html_report, render_pdf_report_optional
+from engine.compare import compare_scans
 from engine.cve_updater import get_cve_db_info
 from engine.ml_triage.model_manager import ModelManager
 from engine.models import ScanStatus
@@ -66,10 +71,20 @@ class DeleteResponse(BaseModel):
     scan_id: str
 
 
+class ComparisonRequest(BaseModel):
+    original_scan_id: str
+    updated_scan_id: str
+
+
+class DeleteComparisonResponse(BaseModel):
+    deleted: bool
+    comparison_id: str
+
+
 app = FastAPI(
-    title="AICUXORA 2027 Firmware Security Analyser API",
+    title="FirmScope Firmware Security Assessment API",
     version="2.0.0",
-    description="Offline-first IoT and embedded firmware static security analysis REST API.",
+    description="Offline-first IoT and embedded firmware static security assessment and comparative vulnerability analysis REST API.",
 )
 
 app.add_middleware(
@@ -95,6 +110,8 @@ def system_info() -> dict[str, Any]:
     """Return host runtime details, tool availability, CVE DB info, YARA rules, and ML model status."""
     return {
         "application": "AICUXORA 2027",
+        "product_name": "FirmScope",
+        "tagline": "Intelligent Firmware Security Assessment & Comparative Analysis.",
         "version": "2.0.0",
         "platform": {
             "system": platform.system(),
@@ -104,6 +121,10 @@ def system_info() -> dict[str, Any]:
         },
         "limits": {
             "max_upload_mb": MAX_UPLOAD_MB,
+            "max_extracted_mb": MAX_EXTRACTED_MB,
+            "max_extracted_files": MAX_EXTRACTED_FILES,
+            "max_recursion_depth": MAX_RECURSION_DEPTH,
+            "extraction_timeout_s": EXTRACTION_TIMEOUT,
         },
         "tools": detect_available_tools(),
         "cve_database": get_cve_db_info(),
@@ -351,3 +372,84 @@ def delete_scan(scan_id: str) -> dict[str, Any]:
     shutil.rmtree(UPLOADS_DIR / scan_id, ignore_errors=True)
     shutil.rmtree(EXTRACTS_DIR / scan_id, ignore_errors=True)
     return {"deleted": True, "scan_id": scan_id}
+
+
+@app.post("/api/comparisons", status_code=201, dependencies=[Depends(_verify_api_key)])
+def create_comparison(req: ComparisonRequest) -> dict[str, Any]:
+    """Compare two persisted firmware scans and save the comparative vulnerability analysis."""
+    orig = db.get_scan(req.original_scan_id, include_findings=True)
+    if not orig:
+        raise HTTPException(status_code=404, detail=f"Original scan '{req.original_scan_id}' not found.")
+    upd = db.get_scan(req.updated_scan_id, include_findings=True)
+    if not upd:
+        raise HTTPException(status_code=404, detail=f"Updated scan '{req.updated_scan_id}' not found.")
+
+    try:
+        result = compare_scans(orig, upd)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    comparison_id = uuid.uuid4().hex[:12]
+    return db.save_comparison(comparison_id, result)
+
+
+@app.get("/api/comparisons", dependencies=[Depends(_verify_api_key)])
+def list_comparisons(limit: int = Query(default=50, ge=1, le=200)) -> dict[str, Any]:
+    """List saved firmware comparisons."""
+    return {"comparisons": db.list_comparisons(limit=limit)}
+
+
+@app.get("/api/comparisons/{comparison_id}", dependencies=[Depends(_verify_api_key)])
+def get_comparison(comparison_id: str) -> dict[str, Any]:
+    """Retrieve a persisted firmware comparison by ID."""
+    comp = db.get_comparison(comparison_id)
+    if not comp:
+        raise HTTPException(status_code=404, detail=f"Comparison '{comparison_id}' not found.")
+    return comp
+
+
+@app.get("/api/comparisons/{comparison_id}/report", dependencies=[Depends(_verify_api_key)])
+def get_comparison_report(
+    comparison_id: str,
+    format: str = Query(default="html", pattern="^(html|json|pdf)$"),
+) -> Response:
+    """Export a saved firmware comparison report in HTML, JSON, or optional PDF."""
+    comp = db.get_comparison(comparison_id)
+    if not comp:
+        raise HTTPException(status_code=404, detail=f"Comparison '{comparison_id}' not found.")
+
+    if format == "json":
+        return JSONResponse(
+            content=comp,
+            headers={"Content-Disposition": f'attachment; filename="comparison-{comparison_id}.json"'},
+        )
+
+    html = render_comparison_html_report(comp)
+    if format == "pdf":
+        pdf_bytes = render_pdf_report_optional(html)
+        if pdf_bytes is not None:
+            return Response(
+                content=pdf_bytes,
+                media_type="application/pdf",
+                headers={"Content-Disposition": f'attachment; filename="comparison-{comparison_id}.pdf"'},
+            )
+        return HTMLResponse(
+            content=html,
+            headers={
+                "X-Report-Fallback": "html-print",
+                "Content-Disposition": f'inline; filename="comparison-{comparison_id}.html"',
+            },
+        )
+    return HTMLResponse(
+        content=html,
+        headers={"Content-Disposition": f'inline; filename="comparison-{comparison_id}.html"'},
+    )
+
+
+@app.delete("/api/comparisons/{comparison_id}", response_model=DeleteComparisonResponse, dependencies=[Depends(_verify_api_key)])
+def delete_comparison(comparison_id: str) -> dict[str, Any]:
+    """Delete a persisted firmware comparison."""
+    deleted = db.delete_comparison(comparison_id)
+    if not deleted:
+        raise HTTPException(status_code=404, detail=f"Comparison '{comparison_id}' not found.")
+    return {"deleted": True, "comparison_id": comparison_id}

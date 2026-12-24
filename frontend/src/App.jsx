@@ -1,161 +1,339 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import * as Tooltip from "@radix-ui/react-tooltip";
 import {
+  DEMO_MODE,
+  cancelScan,
+  deleteComparison,
   deleteScan,
+  fetchComparisons,
   fetchHealth,
   fetchScanDetail,
   fetchScans,
-  getReportUrl,
+  fetchStats,
+  fetchSystemInfo,
   uploadFirmware,
 } from "./api/client.js";
-import FindingsTable from "./components/FindingsTable.jsx";
-import RiskGauge from "./components/RiskGauge.jsx";
-import ScanHistory from "./components/ScanHistory.jsx";
-import ScanProgress from "./components/ScanProgress.jsx";
-import UploadPanel from "./components/UploadPanel.jsx";
+import CompareView from "./components/CompareView.jsx";
+import HistoryPage from "./components/HistoryPage.jsx";
+import OverviewPage from "./components/OverviewPage.jsx";
+import ReportsPage from "./components/ReportsPage.jsx";
+import SbomPage from "./components/SbomPage.jsx";
+import ScansPage from "./components/ScansPage.jsx";
+import SystemHealthPage from "./components/SystemHealthPage.jsx";
+import Button from "./components/ui/Button.jsx";
+import ConfirmDialog from "./components/ui/ConfirmDialog.jsx";
+import { Notice } from "./components/ui/layout.jsx";
+import { href, navigate, useHashRoute } from "./hooks/useHashRoute.js";
+import { ACTIVE_STATUSES } from "./utils/labels.js";
 
-const ACTIVE_STATUSES = new Set(["queued", "extracting", "scanning", "scoring"]);
+const POLL_MS = 1500;
+
+const SECTIONS = [
+  { id: "overview", label: "Overview" },
+  { id: "scans", label: "Scans" },
+  { id: "history", label: "History" },
+  { id: "compare", label: "Compare" },
+  { id: "components", label: "Components" },
+  { id: "reports", label: "Reports" },
+  { id: "system", label: "System" },
+];
+
+function Header({ section, health }) {
+  const navRef = useRef(null);
+  useEffect(() => {
+    // Not scrollIntoView: in Chrome that also moves the keyboard starting point past the skip link.
+    const nav = navRef.current;
+    const current = nav.querySelector("[aria-current]");
+    nav.scrollLeft += current.getBoundingClientRect().left - nav.getBoundingClientRect().left - nav.clientWidth / 3;
+  }, [section]);
+
+  const api = DEMO_MODE ? "Demo data" : !health ? "Connecting" : health.status === "ok" ? "API online" : "API offline";
+  return (
+    <header className="on-dark bg-petrol-deep text-paper">
+      <div className="mx-auto flex max-w-[1440px] flex-wrap items-center gap-x-8 px-4 sm:px-6">
+        <a href={href("overview")} className="flex items-center gap-2 py-3 text-lg font-semibold tracking-tight">
+          <svg viewBox="3 3 10 10" className="h-4 w-4" aria-hidden="true">
+            <path fill="currentColor" d="M3 3h10v2H3zM3 7h3v2H3zM10 7h3v2h-3zM3 11h10v2H3z" />
+            <path className="fill-amber" d="M7 7h2v2H7z" />
+          </svg>
+          FirmScope
+        </a>
+        <span className="ml-auto text-sm text-petrol-pale sm:order-last" role="status">
+          {api}
+        </span>
+        <nav ref={navRef} aria-label="Main" className="-mx-4 w-[calc(100%+2rem)] overflow-x-auto px-3 sm:mx-0 sm:w-auto sm:px-0">
+          <ul className="flex">
+            {SECTIONS.map((s) => (
+              <li key={s.id}>
+                <a
+                  href={href(s.id)}
+                  aria-current={section === s.id ? "page" : undefined}
+                  className={`block border-b-[3px] px-2.5 pb-2 pt-2.5 -outline-offset-2 sm:py-3 ${
+                    section === s.id
+                      ? "border-paper font-medium text-paper"
+                      : "border-transparent text-petrol-pale hover:text-paper"
+                  }`}
+                >
+                  {s.label}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </nav>
+      </div>
+    </header>
+  );
+}
 
 export default function App() {
-  const [health, setHealth] = useState(null);
-  const [scans, setScans] = useState([]);
-  const [activeScan, setActiveScan] = useState(null);
-  const [isUploading, setIsUploading] = useState(false);
-  const [error, setError] = useState("");
+  const route = useHashRoute();
+  const section = SECTIONS.some((s) => s.id === route.section) ? route.section : "overview";
+  const openScanId = section === "scans" ? route.id : "";
 
-  const refreshHistory = useCallback(async () => {
+  const [health, setHealth] = useState(null);
+  const [systemInfo, setSystemInfo] = useState(null);
+  const [stats, setStats] = useState(null);
+  const [scans, setScans] = useState([]);
+  const [comparisons, setComparisons] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
+  const [scan, setScan] = useState(null);
+  const [scanError, setScanError] = useState("");
+  const [actionError, setActionError] = useState("");
+  const [isUploading, setIsUploading] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState(0);
+  const [confirm, setConfirm] = useState(null);
+  const mainRef = useRef(null);
+
+  const refreshSystem = useCallback(async () => {
+    const [h, info] = await Promise.all([
+      fetchHealth().catch(() => ({ status: "offline", tools: {} })),
+      fetchSystemInfo().catch(() => null),
+    ]);
+    setHealth(h);
+    setSystemInfo(info);
+  }, []);
+
+  const refreshLists = useCallback(async () => {
     try {
-      const data = await fetchScans();
-      setScans(data.scans || []);
-    } catch {
-      // Backend may still be booting
+      const [scanData, compData, st] = await Promise.all([
+        fetchScans(),
+        fetchComparisons(),
+        fetchStats().catch(() => null),
+      ]);
+      setScans(scanData.scans || []);
+      setComparisons(compData.comparisons || []);
+      setStats(st);
+      setLoadError("");
+    } catch (err) {
+      setLoadError(err.message);
+    } finally {
+      setLoading(false);
     }
   }, []);
 
   const loadScan = useCallback(async (scanId) => {
     try {
       const detail = await fetchScanDetail(scanId);
-      setActiveScan(detail);
-      setError("");
+      setScan(detail);
+      setScanError("");
     } catch (err) {
-      setError(err.message);
+      setScanError(err.message);
     }
   }, []);
 
-  useEffect(() => {
-    fetchHealth().then(setHealth).catch(() => setHealth({ status: "offline" }));
-    refreshHistory();
-  }, [refreshHistory]);
+  const retry = () => {
+    refreshSystem();
+    refreshLists();
+  };
 
-  // Poll active scan every 1.5s while running
   useEffect(() => {
-    if (!activeScan || !ACTIVE_STATUSES.has(activeScan.status)) return undefined;
-    const timer = setInterval(async () => {
-      await loadScan(activeScan.id);
-      await refreshHistory();
-    }, 1500);
+    refreshSystem();
+    refreshLists();
+  }, [refreshSystem, refreshLists]);
+
+  useEffect(() => {
+    setScanError("");
+    if (openScanId) loadScan(openScanId);
+  }, [openScanId, loadScan]);
+
+  // Follow the open scan while it runs; refresh the lists once it stops.
+  const openScanRunning = scan?.id === openScanId && ACTIVE_STATUSES.has(scan?.status);
+  useEffect(() => {
+    if (!openScanRunning) return undefined;
+    const timer = setInterval(() => loadScan(openScanId), POLL_MS);
+    return () => {
+      clearInterval(timer);
+      refreshLists();
+    };
+  }, [openScanRunning, openScanId, loadScan, refreshLists]);
+
+  // Keep list pages current while any scan is running in the background.
+  const anyRunning = scans.some((s) => ACTIVE_STATUSES.has(s.status));
+  useEffect(() => {
+    if (!anyRunning || openScanId) return undefined;
+    const timer = setInterval(refreshLists, POLL_MS);
     return () => clearInterval(timer);
-  }, [activeScan, loadScan, refreshHistory]);
+  }, [anyRunning, openScanId, refreshLists]);
+
+  // New page: title, scroll position and focus, as a full page load would do.
+  const pageKey = `${section}/${route.id}`;
+  const shownPage = useRef(pageKey);
+  useEffect(() => {
+    document.title = `${SECTIONS.find((s) => s.id === section).label} | FirmScope`;
+    setActionError("");
+    if (shownPage.current === pageKey) return;
+    shownPage.current = pageKey;
+    window.scrollTo(0, 0);
+    mainRef.current?.focus({ preventScroll: true });
+  }, [section, pageKey]);
 
   const handleUpload = async (file) => {
     setIsUploading(true);
-    setError("");
+    setUploadProgress(0);
+    setActionError("");
     try {
-      const created = await uploadFirmware(file);
-      setActiveScan(created);
-      await refreshHistory();
+      const created = await uploadFirmware(file, setUploadProgress);
+      setScan(created);
+      navigate("scans", created.id);
+      await refreshLists();
     } catch (err) {
-      setError(err.message || "Failed to upload firmware");
+      setActionError(err.message);
     } finally {
       setIsUploading(false);
     }
   };
 
-  const handleDelete = async (scanId) => {
+  const handleCancel = async (scanId) => {
     try {
-      await deleteScan(scanId);
-      if (activeScan?.id === scanId) setActiveScan(null);
-      await refreshHistory();
+      const result = await cancelScan(scanId);
+      await loadScan(scanId);
+      return result.cancelled;
     } catch (err) {
-      setError(err.message);
+      setActionError(err.message);
+      return false;
     }
   };
 
+  const remove = async (run, leave) => {
+    try {
+      await run();
+      if (leave) navigate(...leave);
+      await refreshLists();
+    } catch (err) {
+      setActionError(err.message);
+    }
+  };
+
+  const askDeleteScan = useCallback(
+    (s) =>
+      setConfirm({
+        title: "Delete this scan?",
+        body: `${s.filename} (${s.id}) will be removed with its findings, uploaded file and every comparison that uses it. This cannot be undone.`,
+        action: "Delete scan",
+        run: () => remove(() => deleteScan(s.id), openScanId === s.id ? ["history"] : null),
+      }),
+    [openScanId]
+  );
+
+  const askDeleteComparison = useCallback(
+    (c) =>
+      setConfirm({
+        title: "Delete this comparison?",
+        body: "The saved comparison and its report will be removed. Both scans stay.",
+        action: "Delete comparison",
+        run: () => remove(() => deleteComparison(c.id), route.id === c.id ? ["compare"] : null),
+      }),
+    [route.id]
+  );
+
+  // With no data at all, a page of empty tables would read as "nothing found".
+  const unreachable = loadError && scans.length === 0;
+  const lists = { loading, scans, comparisons };
+
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100">
-      <header className="border-b border-slate-800 bg-slate-900/90 backdrop-blur">
-        <div className="mx-auto flex max-w-7xl items-center justify-between px-6 py-4">
-          <div>
-            <h1 className="text-xl font-bold tracking-tight text-white">
-              Firmware <span className="text-cyan-400">Analyser</span>
-            </h1>
-            <p className="text-xs text-slate-400">
-              Offline-First IoT Security Scanner &bull; CVEs, Backdoors, Secrets &amp; Risk Scoring
-            </p>
-          </div>
-          <div className="flex items-center gap-3 text-xs">
-            <span
-              className={`rounded-full border px-3 py-1 font-medium ${
-                health?.status === "ok"
-                  ? "border-emerald-500/40 bg-emerald-950/50 text-emerald-300"
-                  : "border-rose-500/40 bg-rose-950/50 text-rose-300"
-              }`}
-            >
-              API: {health?.status === "ok" ? "Online" : "Offline"}
-            </span>
-          </div>
+    <Tooltip.Provider delayDuration={300}>
+      <a
+        href="#main"
+        onClick={(e) => {
+          e.preventDefault();
+          mainRef.current?.focus();
+        }}
+        className="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:bg-sheet focus:px-3 focus:py-2"
+      >
+        Skip to content
+      </a>
+      <Header section={section} health={health} />
+      {DEMO_MODE && (
+        <div role="note" className="border-b border-ink bg-petrol-soft">
+          <p className="mx-auto max-w-[1440px] px-4 py-2 text-sm sm:px-6">
+            <strong className="font-semibold">Read-only demo of saved scans.</strong> Nothing is scanned on this site.
+            Live scanning runs in a local FirmScope install.
+          </p>
         </div>
-      </header>
+      )}
+      <main ref={mainRef} id="main" tabIndex={-1} className="mx-auto max-w-[1440px] px-4 pb-16 pt-7 sm:px-6">
+        {(loadError || actionError) && (
+          <div className="mb-6 space-y-3">
+            {loadError && (
+              <Notice
+                role="alert"
+                title={DEMO_MODE ? "No saved scans to show" : "The analysis API is not responding"}
+                action={!DEMO_MODE && <Button onClick={retry}>Try again</Button>}
+              >
+                {DEMO_MODE ? loadError : `${loadError}. Start the backend on port 8000, then try again.`}
+              </Notice>
+            )}
+            {actionError && (
+              <Notice role="alert" title="That did not work" action={<Button onClick={() => setActionError("")}>Dismiss</Button>}>
+                {actionError}
+              </Notice>
+            )}
+          </div>
+        )}
 
-      <main className="mx-auto grid max-w-7xl grid-cols-1 gap-6 px-6 py-6 lg:grid-cols-12">
-        <aside className="lg:col-span-3 space-y-4">
-          <ScanHistory
+        {section === "system" ? (
+          <SystemHealthPage health={health} systemInfo={systemInfo} onRefresh={refreshSystem} />
+        ) : unreachable ? null : section === "scans" ? (
+          <ScansPage
+            scanId={openScanId}
+            scan={scan}
+            scanError={scanError}
             scans={scans}
-            activeScanId={activeScan?.id}
-            onSelect={loadScan}
-            onDelete={handleDelete}
+            upload={{
+              onUpload: handleUpload,
+              isUploading,
+              uploadProgress,
+              maxUploadMb: systemInfo?.limits?.max_upload_mb ?? 200,
+            }}
+            onCancel={handleCancel}
+            onDelete={askDeleteScan}
           />
-        </aside>
-
-        <section className="lg:col-span-9 space-y-6">
-          {error && (
-            <div className="rounded-lg border border-rose-700 bg-rose-950/60 px-4 py-3 text-sm text-rose-200">
-              {error}
-            </div>
-          )}
-
-          <UploadPanel onUpload={handleUpload} isUploading={isUploading} />
-
-          {activeScan && (
-            <>
-              <ScanProgress scan={activeScan} />
-
-              {activeScan.status === "completed" && (
-                <>
-                  <div className="flex flex-wrap items-center justify-end gap-2">
-                    <a
-                      href={getReportUrl(activeScan.id, "html")}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="rounded-lg bg-cyan-500 px-4 py-2 text-xs font-semibold text-slate-950 hover:bg-cyan-400"
-                    >
-                      Open HTML Report (Print / Save PDF)
-                    </a>
-                    <a
-                      href={getReportUrl(activeScan.id, "json")}
-                      className="rounded-lg border border-slate-700 bg-slate-900 px-4 py-2 text-xs font-semibold text-slate-200 hover:bg-slate-800"
-                    >
-                      Download JSON
-                    </a>
-                  </div>
-
-                  <RiskGauge scan={activeScan} />
-                  <FindingsTable findings={activeScan.findings || []} />
-                </>
-              )}
-            </>
-          )}
-        </section>
+        ) : section === "history" ? (
+          <HistoryPage {...lists} onDelete={askDeleteScan} />
+        ) : section === "compare" ? (
+          <CompareView
+            {...lists}
+            comparisonId={route.id}
+            seedId={route.params.get("with") || ""}
+            onRefresh={refreshLists}
+            onDelete={askDeleteComparison}
+          />
+        ) : section === "components" ? (
+          <SbomPage {...lists} scanId={route.id} />
+        ) : section === "reports" ? (
+          <ReportsPage {...lists} />
+        ) : (
+          <OverviewPage
+            {...lists}
+            stats={stats}
+            systemInfo={systemInfo}
+            onDeleteScan={askDeleteScan}
+            onDeleteComparison={askDeleteComparison}
+          />
+        )}
       </main>
-    </div>
+      <ConfirmDialog request={confirm} onClose={() => setConfirm(null)} />
+    </Tooltip.Provider>
   );
 }

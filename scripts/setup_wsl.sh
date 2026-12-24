@@ -19,10 +19,14 @@ source "$REPO_ROOT/.venv/bin/activate"
 pip install --upgrade pip
 pip install -r "$REPO_ROOT/requirements.txt"
 
-echo "[*] Installing optional Linux enhancers (unblob, jefferson, ubi-reader, weasyprint)..."
-pip install unblob || echo "[!] Optional unblob install skipped (binwalk/stdlib fallback active)."
+echo "[*] Installing optional Linux enhancers (jefferson, ubi_reader, unblob, weasyprint)..."
 pip install jefferson ubi_reader || echo "[!] Optional jffs2/ubifs Python helpers skipped."
+pip install unblob || echo "[!] Optional unblob install skipped (binwalk/stdlib fallback active)."
 pip install weasyprint || echo "[!] Optional WeasyPrint PDF renderer skipped (HTML print-to-PDF active)."
+
+echo "[*] Optional vendor-SquashFS tool: to build sasquatch on Ubuntu/WSL2 run:"
+echo "    sudo apt-get install -y build-essential zlib1g-dev liblzma-dev liblzo2-dev"
+echo "    git clone --depth 1 https://github.com/onekey-sec/sasquatch.git /tmp/sasquatch && sudo make -C /tmp/sasquatch/squashfs-tools install"
 
 echo "[+] Done! Activate with: source \"$REPO_ROOT/.venv/bin/activate\""
 echo "[+] Verify with: pytest -q"

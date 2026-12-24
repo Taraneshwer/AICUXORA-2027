@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>AICUXORA 2027 — Firmware Security Report — {{ scan.filename }}</title>
+  <title>FirmScope — Firmware Security Report — {{ scan.filename }}</title>
   <style>
     :root {
       --bg: #0f172a;
@@ -83,6 +83,18 @@
     .rating-High { background: var(--high); }
     .rating-Medium { background: var(--medium); color: #0f172a; }
     .rating-Low { background: #16a34a; }
+    .rating-Inconclusive { background: #d97706; }
+    .rating-Failed { background: #991b1b; }
+    .status-banner {
+      border-radius: 8px;
+      padding: 12px 16px;
+      margin-bottom: 20px;
+      font-size: 13px;
+      font-weight: 500;
+    }
+    .banner-failed { background: #fef2f2; border: 1px solid #fecaca; color: #991b1b; }
+    .banner-inconclusive { background: #fffbeb; border: 1px solid #fde68a; color: #92400e; }
+    .banner-partial { background: #eff6ff; border: 1px solid #bfdbfe; color: #1e40af; }
     .meta-table { width: 100%; border-collapse: collapse; font-size: 13px; }
     .meta-table td { padding: 5px 8px; border-bottom: 1px solid #f1f5f9; }
     .meta-table td:first-child { font-weight: 600; color: #475569; width: 175px; }
@@ -177,9 +189,9 @@
   <div class="container">
     <div class="header">
       <div>
-        <h1>Firmware Security Assessment Report</h1>
+        <h1>FirmScope — Firmware Security Assessment Report</h1>
         <div class="meta">
-          Platform: <strong>AICUXORA 2027</strong> &bull;
+          Platform: <strong>FirmScope</strong> (Engine: AICUXORA 2027) &bull;
           Scan ID: <code>{{ scan.id }}</code> &bull;
           File: <strong>{{ scan.filename }}</strong> &bull;
           Timestamp: {{ scan.completed_at or scan.created_at }}
@@ -189,13 +201,38 @@
       <button class="print-btn" onclick="window.print()">Print / Save as PDF</button>
     </div>
 
+    {% if summary.assessment_status in ['failed', 'inconclusive', 'partial'] %}
+    <div class="status-banner banner-{{ summary.assessment_status }}">
+      {% if summary.assessment_status == 'failed' %}
+      <strong>Risk Assessment Unavailable (Scan Failed):</strong>
+      {% elif summary.assessment_status == 'inconclusive' %}
+      <strong>Inconclusive Assessment (Do Not Assume Safe):</strong>
+      {% else %}
+      <strong>Partial Assessment (Lower-Bound Score):</strong>
+      {% endif %}
+      {{ summary.assessment_note or scan.error_message or "Firmware could not be completely extracted or analysed." }}
+    </div>
+    {% endif %}
+
     <div class="grid">
       <div class="card score-box">
         <div style="font-size: 12px; text-transform: uppercase; color: #64748b; font-weight: 700;">Overall Risk Score</div>
+        {% if summary.score is not none %}
         <div class="score-val">{{ summary.score }}<span style="font-size: 20px; color: #94a3b8;">/100</span></div>
-        <div class="rating-pill rating-{{ summary.rating }}">{{ summary.rating }} Risk</div>
+        {% else %}
+        <div class="score-val" style="font-size: 38px; color: #64748b;">N/A</div>
+        {% endif %}
+        <div class="rating-pill rating-{{ summary.rating }}">{{ summary.rating }}{% if summary.rating in ['Critical', 'High', 'Medium', 'Low'] %} Risk{% endif %}</div>
+        {% if release_decision %}
+        <div style="margin-top: 12px; padding-top: 10px; border-top: 1px solid #e2e8f0;">
+          <div style="font-size: 10px; text-transform: uppercase; color: #64748b; font-weight: 700;">Release Decision</div>
+          <div style="font-size: 13px; font-weight: 800; color: #0f172a; margin-top: 2px;">{{ release_decision.decision }}</div>
+          <div class="submeta">{{ release_decision.reason }}</div>
+        </div>
+        {% endif %}
         <div class="submeta" style="margin-top: 10px;">
-          Scan Status: <strong>{{ scan.status | upper }}</strong>
+          Scan Status: <strong>{{ scan.status | upper }}</strong> &bull;
+          Assessment: <strong>{{ (summary.assessment_status or "complete") | upper }}</strong>
         </div>
       </div>
 
@@ -250,7 +287,7 @@
           {% for risk in summary.top_risks %}<li>{{ risk }}</li>{% endfor %}
         </ul>
         {% else %}
-        <p style="font-size: 13px; color: #64748b;">No immediate remediations required.</p>
+        <p style="font-size: 13px; color: #64748b;">{% if (summary.assessment_status or "complete") == "complete" %}No immediate remediations required.{% else %}Remediation cannot be determined because the assessment did not complete.{% endif %}</p>
         {% endif %}
       </div>
     </div>
@@ -286,7 +323,13 @@
     {% endif %}
 
     {% if binary_analysis and binary_analysis.binaries %}
-    <h2>ELF Binary Hardening Summary ({{ binary_analysis.binaries | length }} analyzed)</h2>
+    {% set bin_agg = binary_analysis.aggregate or {} %}
+    <h2>ELF Binary Hardening Summary ({{ bin_agg.total_elf_binaries_analyzed or (binary_analysis.binaries | length) }} / {{ bin_agg.unique_elf_binaries_found or (binary_analysis.binaries | length) }} unique binaries analyzed{% if bin_agg.coverage_pct is defined %} &bull; {{ bin_agg.coverage_pct }}% coverage{% endif %})</h2>
+    {% if bin_agg.truncated %}
+    <div class="status-banner banner-partial">
+      <strong>ELF Analysis Coverage Limit:</strong> {{ bin_agg.truncation_reason }}. Skipped {{ bin_agg.skipped_count }} lower-priority binary/binaries.
+    </div>
+    {% endif %}
     <table class="data-table">
       <thead>
         <tr>
@@ -300,7 +343,7 @@
         </tr>
       </thead>
       <tbody>
-        {% for b in binary_analysis.binaries[:25] %}
+        {% for b in binary_analysis.binaries[:100] %}
         <tr>
           <td><code>{{ b.file }}</code></td>
           <td>{{ b.arch }} ({{ b.elf_class }})</td>
@@ -320,6 +363,13 @@
       <h3>ML-Assisted Binary Triage (Model {{ ml_triage.algorithm }} v{{ ml_triage.model_version }})</h3>
       <p style="font-size: 13px; margin: 0 0 8px;">
         Evaluated {{ ml_triage.binaries_evaluated }} ELF binary/binaries; flagged {{ ml_triage.flagged_count }} for manual review.
+      </p>
+    </div>
+    {% elif ml_triage and ml_triage.status == "no_model_available" %}
+    <div class="card">
+      <h3>ML-Assisted Binary Triage — Inactive (No Trained Model Installed)</h3>
+      <p style="font-size: 13px; color: #475569; margin: 0;">
+        {{ ml_triage.note or "ML triage infrastructure is implemented, but no trained model artifact is loaded. All findings in this report originate from deterministic static analysis." }}
       </p>
     </div>
     {% endif %}
@@ -366,12 +416,22 @@
         {% else %}
         <tr>
           <td colspan="4" style="text-align: center; color: #64748b; padding: 24px;">
-            No security findings were detected for this firmware image.
+            {% if (summary.assessment_status or "complete") == "complete" %}No security findings were detected for this firmware image.{% else %}No findings are listed because the assessment did not complete. This is not a clean result.{% endif %}
           </td>
         </tr>
         {% endfor %}
       </tbody>
     </table>
+
+    <div class="card">
+      <h3>Analysis Limitations &amp; Methodology Scope</h3>
+      <ul style="margin: 0; padding-left: 18px; font-size: 13px; color: #334155;">
+        <li><strong>Static Analysis Only:</strong> Extracted firmware binaries are never executed. Runtime-only vulnerabilities, dynamic authentication flaws, and encrypted runtime payloads may not be observable statically.</li>
+        <li><strong>Verification Required:</strong> Findings marked with <code>Verify</code> or classified as suspicious indicators (including YARA backdoor patterns and upstream CVE version matches) require manual review to confirm exploitability and rule out vendor backport patches.</li>
+        <li><strong>Encrypted / Proprietary Containers:</strong> Encrypted or obfuscated firmware images cannot be unpacked without vendor decryption keys and will report an unavailable or incomplete assessment.</li>
+        <li><strong>Offline Intelligence Scope:</strong> CVE correlation uses the local offline vulnerability database; newly disclosed vulnerabilities require database updates.</li>
+      </ul>
+    </div>
   </div>
 </body>
 </html>
