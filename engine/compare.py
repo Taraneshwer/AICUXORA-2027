@@ -264,6 +264,13 @@ def _extract_compact_finding(
     }
 
 
+def _version_unknown(scan: dict[str, Any], finding: dict[str, Any]) -> bool:
+    """True when the finding's component is still present but no copy has a readable version."""
+    name = str((finding.get("metadata") or {}).get("component") or "").strip().lower()
+    copies = [c for c in scan.get("components") or [] if str(c.get("name") or "").strip().lower() == name]
+    return bool(name and copies) and not any(c.get("version") for c in copies)
+
+
 def compare_scans(
     original_scan: dict[str, Any],
     updated_scan: dict[str, Any],
@@ -396,6 +403,17 @@ def compare_scans(
                     comparison_note=reason,
                 )
             )
+        elif orig_f.get("cve") and _version_unknown(updated_scan, orig_f):
+            unconfirmed.append(
+                _extract_compact_finding(
+                    orig_f,
+                    classification="UNCONFIRMED",
+                    identity_key=key,
+                    original_evidence=orig_f.get("evidence"),
+                    updated_evidence=None,
+                    comparison_note="Component is still present but its version could not be read.",
+                )
+            )
         else:
             resolved.append(
                 _extract_compact_finding(
@@ -468,7 +486,7 @@ def compare_scans(
         )
     if unconfirmed:
         recommendations.append(
-            f"Re-verify {len(unconfirmed)} UNCONFIRMED finding(s): updated firmware extraction/module coverage was insufficient to confirm remediation."
+            f"Re-verify {len(unconfirmed)} UNCONFIRMED finding(s): updated firmware extraction, module coverage or component version detection was insufficient to confirm remediation."
         )
     rem_crit = [f for f in remaining if f.get("severity") == "critical"]
     if rem_crit:
