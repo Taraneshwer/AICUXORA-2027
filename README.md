@@ -47,7 +47,7 @@ Objectives:
 | Secrets scan | Private keys, tokens, passwords and weak TLS settings, with the values masked. Passwords in command lines (such as `wget --password` or `curl -u`) are masked in all evidence |
 | Risk score and release decision | 0 to 100 with reasons; Ready to release, Release with fixes, Hold release or Cannot decide |
 | Version comparison | Resolved (no longer detected), New, Remaining and Unconfirmed findings, plus component changes |
-| Reports | HTML, JSON and a CycloneDX 1.5 component list (SBOM). The PDF option returns printable HTML in the Docker image |
+| Reports | HTML, JSON and a CycloneDX 1.5 component list (SBOM). To save a PDF, open the HTML report and press Print. The dashboard has a light and a dark mode |
 | Web dashboard and REST API | Upload, progress, results, history, comparison, components, reports and system status |
 
 ## Dashboard
@@ -150,7 +150,7 @@ Scan time was about 14 to 30 seconds in our tests.
 
 **Ground-truth validation** ([results](docs/validation_results.json)): 4 samples (1 synthetic, 3 real images), all 4 unpacked; 10 of 10 expected issues found (8 of them in the synthetic sample); 0 of 3 forbidden findings triggered. This set is too small for an accuracy percentage, and no false-positive rate can be claimed from it.
 
-**Tests:** 120 of 120 pass inside the Docker container. On Windows 119 pass and 1 is skipped because it needs Linux file permissions.
+**Tests:** 121 of 121 pass inside the Docker container. On Windows 120 pass and 1 is skipped because it needs Linux file permissions.
 
 ## Using the API
 

@@ -1,6 +1,10 @@
 /**
  * FirmScope design tokens. This is the only place colours are defined.
  *
+ * Colour values live as space-separated RGB channels in `src/index.css`
+ * (`:root` for light mode, `:root.dark` for dark mode) so every semantic token
+ * adapts cleanly with Tailwind opacity modifiers.
+ *
  * `colors` replaces the Tailwind palette on purpose, so a stock colour class
  * (bg-indigo-600, text-slate-500 ...) produces nothing.
  *
@@ -11,11 +15,14 @@
  *  - the `hatch` pattern (index.css) always means "not known": incomplete
  *    coverage, unconfirmed findings, no decision.
  *
- * All text colours reach WCAG AA (4.5:1) on paper, sheet and well.
+ * All text colours reach WCAG AA (4.5:1) on paper, sheet and well in both themes.
  */
+
+const token = (name) => `rgb(var(--color-${name}) / <alpha-value>)`;
 
 /** @type {import('tailwindcss').Config} */
 export default {
+  darkMode: "class",
   content: ["./index.html", "./src/**/*.{js,jsx}"],
   theme: {
     colors: {
@@ -23,30 +30,42 @@ export default {
       current: "currentColor",
 
       // Surfaces
-      paper: "#F3F0E7",
-      sheet: "#FBFAF5",
-      well: "#E9E5D9",
+      paper: token("paper"),
+      sheet: token("sheet"),
+      well: token("well"),
 
       // Lines
-      rule: "#D3CDBD",
-      edge: "#87826F",
+      rule: token("rule"),
+      edge: token("edge"),
 
       // Text
-      ink: { DEFAULT: "#1A1E1F", 2: "#454B4C", 3: "#5C6160" },
+      ink: { DEFAULT: token("ink"), 2: token("ink-2"), 3: token("ink-3") },
 
       // Accent
-      petrol: { DEFAULT: "#0E4B54", deep: "#0A3339", soft: "#D9E4E1", pale: "#B9D0CE" },
+      petrol: {
+        DEFAULT: token("petrol"),
+        deep: token("petrol-deep"),
+        soft: token("petrol-soft"),
+        pale: token("petrol-pale"),
+      },
+
+      // Top navigation bar (dark petrol in both themes)
+      bar: {
+        DEFAULT: token("bar"),
+        ink: token("bar-ink"),
+        muted: token("bar-muted"),
+      },
 
       // Severity and release decisions only
-      crit: "#A01919",
-      high: "#934300",
-      medium: "#735700",
-      amber: "#D9962B",
+      crit: token("crit"),
+      high: token("high"),
+      medium: token("medium"),
+      amber: token("amber"),
     },
     borderRadius: { none: "0", DEFAULT: "2px", full: "9999px" },
     boxShadow: {
       none: "none",
-      overlay: "0 1px 2px rgb(26 30 31 / 0.12), 0 12px 32px rgb(26 30 31 / 0.18)",
+      overlay: "var(--shadow-overlay)",
     },
     fontFamily: {
       sans: ['"IBM Plex Sans"', "system-ui", "sans-serif"],
