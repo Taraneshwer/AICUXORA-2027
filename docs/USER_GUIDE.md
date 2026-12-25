@@ -50,6 +50,8 @@ cd frontend && npm install && npm run dev
 
 2. **Scans:** drop a firmware image (up to 200 MB by default; upload `.img.gz` for large disk images such as IoTGoat x86) and follow the progress. The result shows the release decision, score, severity counts, architecture, format, file count, duration and SHA-256, then **Fix first** and the tabs **Findings**, **Score**, **Firmware**, **Scan steps** and **Components**.
 
+   **Sample firmware to try** on the same page links to public images, in pairs for comparing, with the results to expect.
+
    ![Scan result page](images/scan.png)
 
 3. **History:** search saved scans, filter by status or release decision, start a comparison or delete a scan.

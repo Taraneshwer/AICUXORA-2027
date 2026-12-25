@@ -1,5 +1,6 @@
 import React from "react";
 import ScanResult from "./ScanResult.jsx";
+import SampleFirmware from "./SampleFirmware.jsx";
 import ScansTable from "./ScansTable.jsx";
 import UploadPanel from "./UploadPanel.jsx";
 import Button from "./ui/Button.jsx";
@@ -23,6 +24,7 @@ export default function ScansPage({ scanId, scan, scanError, scans, upload, onCa
     <div className="space-y-9">
       <PageHeader title="Scan firmware" />
       <UploadPanel {...upload} />
+      <SampleFirmware />
       <Section title="Recent scans">
         <ScansTable
           scans={scans.length > 8 ? scans.slice(0, 8) : scans}

@@ -37,3 +37,5 @@ FirmScope prioritizes correctness, honesty, and safety over inflated claims. Use
    - Uploads are limited to 64 MB, one scan runs at a time, and each connection has 270 seconds including the upload. About 512 MB of temporary disk is available, so very large images need a local install.
    - Results exist only in the visitor's browser. Clearing the browser's site data deletes them.
    - It runs on a free hosting plan with a monthly usage limit and has no user accounts. Use a local install for confidential firmware.
+13. **Choosing the Root Folder:**
+   - Some images unpack into several folders and FirmScope can pick the parent folder as the root. File paths then start with a folder such as `/squashfs-root-0/`, checks that expect `/etc/shadow` can miss findings, and a comparison lists the same finding as both Resolved and New. This was seen with OpenWrt 23.05.5 for the GL.iNet GL-B1300. Check the paths before relying on such a result.
