@@ -1,78 +1,297 @@
+<div align="center">
+
 # FirmScope
 
-**Automated IoT Firmware Vulnerability Discovery and Hidden Backdoor Analyser**
-AicuXora 2027, Cybersecurity domain, problem statement 6 (engine name in the code: AICUXORA 2027)
+### Know what is inside a firmware update before it reaches a device
 
-Team: Aerofiesta - Sreekanth, Taraneshwar, Kameshwaran, Megha Ilamurughu, Deepthi, Parikshith - Chennai Institute of Technology
+Automated IoT firmware vulnerability discovery and hidden backdoor analysis
 
-FirmScope checks a firmware file for security problems before it reaches a device. You upload the file; FirmScope unpacks it, analyses it without running it, and returns a risk score from 0 to 100, a release decision, a list of findings with fixes, and reports. It can also compare two versions of a firmware and show what was resolved, what is new, what remains and what cannot be confirmed.
+<img alt="Python: 3.11" src="https://img.shields.io/badge/Python-3.11-0E4B54?style=flat-square&logo=python&logoColor=white">
+<img alt="API: FastAPI" src="https://img.shields.io/badge/API-FastAPI-0E4B54?style=flat-square&logo=fastapi&logoColor=white">
+<img alt="Dashboard: React 18" src="https://img.shields.io/badge/Dashboard-React_18-0E4B54?style=flat-square&logo=react&logoColor=white">
+<img alt="Runs in: Docker" src="https://img.shields.io/badge/Runs_in-Docker-0E4B54?style=flat-square&logo=docker&logoColor=white">
+<img alt="SBOM: CycloneDX 1.5" src="https://img.shields.io/badge/SBOM-CycloneDX_1.5-0E4B54?style=flat-square">
+<img alt="Tests: 121 of 121" src="https://img.shields.io/badge/Tests-121_of_121-2E7D4F?style=flat-square">
+<img alt="Analysis: static only" src="https://img.shields.io/badge/Analysis-static_only-A01919?style=flat-square">
 
-It works on the firmware file, not on the device: no hardware, no remote access to the device and, once built, no internet connection are needed for a scan.
+**[Open the live scanner](https://firmscope-lac.vercel.app)** · [Try it in 2 minutes](#try-it-in-2-minutes) · [Architecture](#architecture) · [Install](#install) · [Results](#measured-results) · [Limits](#limitations)
 
-> **Static analysis only.** FirmScope never executes programs taken from a firmware image. Use it only on firmware you are allowed to analyse.
+AicuXora 2027 · Cybersecurity · Problem statement 6 · Team Aerofiesta, Chennai Institute of Technology
 
-## Online version
+</div>
 
-https://firmscope-lac.vercel.app scans firmware you upload, up to 64 MB per file, with the same engines and rules as a local install. It also shows saved results from real scans of seven public firmware images.
+![FirmScope overview: release decision, risk score, what to fix first and the scanned firmware](docs/images/overview.png)
 
-- The uploaded file is deleted from the server when the scan ends. Results are kept only in your browser.
-- One scan runs at a time and each has 270 seconds, including the upload. Larger or slower images need a local install.
-- Do not upload confidential firmware there. A local install runs with Docker on your own computer, so firmware never leaves it. The setup steps are below.
+Routers, cameras and controllers often ship with hardcoded passwords, old open-source components, exposed keys and undisclosed debug access. Checking an image by hand is slow and needs specialist skills.
 
-## Problem and objectives
+FirmScope takes the firmware file, unpacks it, inspects it **without running it**, and answers one question: **can this be released?** Every answer comes with a score, evidence and fixes. Give it two versions and it shows what an update resolved, what it introduced and what it left behind.
 
-Routers, cameras and controllers often ship with hardcoded passwords, old open-source components, weak or exposed keys and undisclosed debug access. Checking an image by hand is slow and needs specialist skills.
+> [!IMPORTANT]
+> FirmScope never executes programs taken from a firmware image. Use it only on firmware you are allowed to analyse.
 
-Objectives:
+## Try it in 2 minutes
 
-1. Unpack common firmware formats automatically and safely.
-2. Find known vulnerabilities, exposed secrets, weak settings and signs of backdoors.
-3. Analyse ARM, MIPS and x86 programs without running them.
-4. Give one explained score, a release decision and a fix for each finding.
-5. Keep firmware private by working offline.
-6. Report what was measured, and say "cannot decide" when the evidence is missing.
+1. Open **https://firmscope-lac.vercel.app** and choose **Scans**.
+2. Download both files of a pair below. The same links are on that page under **Sample firmware to try**.
+3. Scan the first file, then the second. Open **Compare** and press **Compare**.
 
-**Target users:** router and camera makers (release check), internet providers (check before a fleet update), enterprise and government buyers (check before purchase), test labs and security researchers (first pass).
+| Pair | Original | Updated | What you should see |
+|---|---|---|---|
+| **Find what was planted** | [OpenWrt 18.06.2, x86](https://downloads.openwrt.org/releases/18.06.2/targets/x86/generic/openwrt-18.06.2-x86-generic-combined-squashfs.img.gz) | [OWASP IoTGoat, x86](https://github.com/OWASP/IoTGoat/releases/download/v1.0/IoTGoat-x86.img.gz) | Score 91 to 100. 23 new findings, including a Telnet service, a default root password and a possible backdoor shell |
+| **Check a router update** | [Archer C7 v2, OpenWrt 19.07.10](https://downloads.openwrt.org/releases/19.07.10/targets/ath79/generic/openwrt-19.07.10-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin) | [Archer C7 v2, OpenWrt 23.05.5](https://downloads.openwrt.org/releases/23.05.5/targets/ath79/generic/openwrt-23.05.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin) | Score 91 to 53. 26 resolved, 5 new, 40 remaining |
+| **Check a PC gateway update** | [OpenWrt 19.07.10, x86-64](https://downloads.openwrt.org/releases/19.07.10/targets/x86/64/openwrt-19.07.10-x86-64-combined-squashfs.img.gz) | [OpenWrt 23.05.5, x86-64](https://downloads.openwrt.org/releases/23.05.5/targets/x86/64/openwrt-23.05.5-x86-64-generic-squashfs-combined.img.gz) | Score 91 to 53. 26 resolved, 7 new, 42 remaining |
 
-## Features
+The online version takes files up to 64 MB, runs one scan at a time and allows 270 seconds for each, including the upload. The uploaded file is deleted from the server when the scan ends, and results stay only in your browser. Do not upload confidential firmware there: [install FirmScope locally](#install) instead, and the file never leaves your computer.
 
-| Feature | What it does |
+## What it finds
+
+| Check | What it looks for |
 |---|---|
-| Upload | Files up to 200 MB by default; records the SHA-256 hash |
-| Extraction | SquashFS (including vendor variants), JFFS2, CPIO, ZIP, TAR, compressed archives, disk images and vendor containers, with guards against path traversal, unsafe links and archive bombs |
-| CVE matching | Component names and versions checked against a local database of 34 CVEs in 16 components |
-| YARA rules | 20 rules in 10 groups (backdoors, command execution, credentials, keys, suspicious ELF, debug interfaces, web shells, network indicators, weak crypto, persistence). Every result is marked as needing manual verification |
-| ELF analysis | NX, PIE, stack canary, RELRO, risky functions, strings and dependencies |
-| Backdoor and configuration audit | Accounts and password hashes, startup scripts, Telnet and other services, file permissions, hardcoded IP addresses |
-| Secrets scan | Private keys, tokens, passwords and weak TLS settings, with the values masked. Passwords in command lines (such as `wget --password` or `curl -u`) are masked in all evidence |
-| Risk score and release decision | 0 to 100 with reasons; Ready to release, Release with fixes, Hold release or Cannot decide |
-| Version comparison | Resolved (no longer detected), New, Remaining and Unconfirmed findings, plus component changes |
-| Reports | HTML, JSON and a CycloneDX 1.5 component list (SBOM). To save a PDF, open the HTML report and press Print. The dashboard has a light and a dark mode |
-| Web dashboard and REST API | Upload, progress, results, history, comparison, components, reports and system status |
+| **Known vulnerabilities** | Component names and versions matched against a local database of 34 CVEs in 16 components |
+| **Backdoor indicators** | 20 YARA rules in 10 groups, from bind shells and web shells to persistence. Each result is marked as needing manual verification |
+| **Accounts and services** | Password hashes, empty or default passwords, startup scripts, Telnet, file permissions, hardcoded IP addresses |
+| **Exposed secrets** | Private keys, tokens, passwords and weak TLS settings, always shown masked |
+| **Binary hardening** | NX, PIE, stack canary, RELRO, risky functions and command execution in ARM, MIPS and x86 programs |
 
-## Dashboard
+It unpacks SquashFS (including vendor variants), JFFS2, CPIO, ZIP, TAR, compressed archives, disk images and vendor containers.
 
-![Overview page: release decision, risk score, what to fix first and the scanned firmware](docs/images/overview.png)
+You get a risk score from 0 to 100, a release decision, a **Fix first** list, HTML and JSON reports, a CycloneDX 1.5 component list (SBOM) and version comparison. To save a PDF, open the HTML report and press **Print / Save as PDF**. The dashboard has a light and a dark mode.
 
-![Scan result for IoTGoat x86: Hold release, score 100, finding counts and fixes](docs/images/scan.png)
+<table>
+<tr>
+<td width="50%"><img src="docs/images/scan.png" alt="Scan result for IoTGoat x86: Hold release, score 100, finding counts and fixes"></td>
+<td width="50%"><img src="docs/images/comparison.png" alt="Comparison of OpenWrt 22.03.7 and 23.05.5: 5 resolved, 0 new, 45 remaining"></td>
+</tr>
+<tr>
+<td align="center">Scan result: the decision, the reasons and the fixes</td>
+<td align="center">Comparison: what an update really changed</td>
+</tr>
+</table>
 
-![Comparison of OpenWrt 22.03.7 and 23.05.5: 5 resolved, 0 new, 45 remaining](docs/images/comparison.png)
+**Who it is for:** router and camera makers before a release, internet providers before a fleet update, enterprise and government buyers before a purchase, and test labs and researchers for a first pass.
 
-The pages are Overview, Scans, History, Compare, Components, Reports and System. The dashboard uses React 18, Vite 5, Tailwind CSS 3, Radix UI and TanStack Table (JavaScript with JSX), with the IBM Plex fonts bundled locally.
+## Architecture
 
-## How a scan works
+The same analysis engine runs in two ways: online for quick checks, and locally with Docker for private firmware.
 
-```text
-Upload -> Extraction -> [ CVE | YARA | Secrets ]  (in parallel)
-       -> ELF analysis -> Backdoor and configuration audit
-       -> Component list (SBOM) -> Merge duplicates and score -> Save -> Release decision
+```mermaid
+flowchart TB
+    UI(["Browser dashboard"])
+    subgraph ON["Online"]
+        direction TB
+        H["Scan container<br/>api/hosted.py"]
+        IDB[("Results in the<br/>visitor's browser")]
+    end
+    subgraph LOC["Local, with Docker"]
+        direction TB
+        API["FastAPI backend<br/>api/main.py"]
+        DB[("SQLite<br/>scan history")]
+    end
+    UI <-->|"WebSocket"| H
+    UI -->|"saves"| IDB
+    UI <-->|"REST"| API
+    API <--> DB
+    H --> ENG
+    API --> ENG
+    ENG["Shared analysis engine<br/>unpack, inspect, score, compare"]
+    KB[("Offline data<br/>CVE database, YARA rules, config rules")] --> ENG
+    ENG --> OUT(["Release decision, findings and fixes,<br/>HTML and JSON reports, SBOM"])
+
+    classDef main fill:#0E4B54,stroke:#5FA3AB,stroke-width:1.5px,color:#FFFFFF
+    classDef data fill:#D9E4E1,stroke:#0E4B54,stroke-width:1.5px,color:#0A3339
+    classDef warn fill:#D9962B,stroke:#8A5A0F,stroke-width:1.5px,color:#1A1E1F
+    classDef hold fill:#A01919,stroke:#E08080,stroke-width:1.5px,color:#FFFFFF
+    classDef ext fill:#F3F0E7,stroke:#87826F,stroke-width:1.5px,color:#1A1E1F
+    class H,API,ENG main
+    class IDB,DB,KB data
+    class UI,OUT ext
+    style ON fill:transparent,stroke:#5FA3AB,stroke-width:1.5px,stroke-dasharray:5 4
+    style LOC fill:transparent,stroke:#5FA3AB,stroke-width:1.5px,stroke-dasharray:5 4
 ```
 
-If one engine fails, the error is recorded and the others still run. A scan is partial, and the decision is **Cannot decide**, when any of these happens: a ZIP entry is password-protected; a SquashFS file system is damaged; a ZIP, TAR, CPIO or GZIP is truncated or damaged; unpacking reaches the zip-bomb, size or file-count limit; program analysis runs out of time or reaches its cap; or an analysis module crashes (including missing or unloadable detection rules). Files stored without read permission are made readable and scanned. If the firmware cannot be unpacked, the scan has no score. Details: [ARCHITECTURE.md](ARCHITECTURE.md).
+### How a scan works
 
-## Setup
+```mermaid
+flowchart TB
+    subgraph S1["1. Prepare"]
+        direction LR
+        U(["Upload"]) --> C["Check name and size,<br/>record SHA-256"] --> X["Unpack safely"]
+    end
+    subgraph S2["2. Inspect, in parallel"]
+        direction TB
+        A["CVE matching"]
+        Y["YARA rules"]
+        S["Secrets scan"]
+    end
+    subgraph S3["3. Inspect, in order"]
+        direction LR
+        E["Program (ELF)<br/>analysis"] --> B["Backdoor and<br/>configuration audit"] -.-> ML["ML triage: inactive,<br/>no trained model"]
+    end
+    subgraph S4["4. Conclude"]
+        direction LR
+        SB["Component list<br/>and SBOM"] --> CO["Merge related<br/>findings"] --> SC["Risk score<br/>0 to 100"]
+    end
+    S1 --> S2 --> S3 --> S4
+    S4 -->|"complete"| RD(["Release decision"])
+    S4 -->|"partial"| CD(["Cannot decide"])
+    S1 -->|"cannot be unpacked"| CD
 
-Requirements: Git and Docker with Docker Compose. The first build needs an internet connection (it downloads packages and builds the `sasquatch` extractor from source).
+    classDef main fill:#0E4B54,stroke:#5FA3AB,stroke-width:1.5px,color:#FFFFFF
+    classDef data fill:#D9E4E1,stroke:#0E4B54,stroke-width:1.5px,color:#0A3339
+    classDef warn fill:#D9962B,stroke:#8A5A0F,stroke-width:1.5px,color:#1A1E1F
+    classDef hold fill:#A01919,stroke:#E08080,stroke-width:1.5px,color:#FFFFFF
+    classDef ext fill:#F3F0E7,stroke:#87826F,stroke-width:1.5px,color:#1A1E1F
+    class C,X,A,Y,S,E,B,CO,SC,RD main
+    class SB data
+    class ML,CD warn
+    class U ext
+    style S1 fill:transparent,stroke:#5FA3AB,stroke-width:1.5px,stroke-dasharray:5 4
+    style S2 fill:transparent,stroke:#5FA3AB,stroke-width:1.5px,stroke-dasharray:5 4
+    style S3 fill:transparent,stroke:#5FA3AB,stroke-width:1.5px,stroke-dasharray:5 4
+    style S4 fill:transparent,stroke:#5FA3AB,stroke-width:1.5px,stroke-dasharray:5 4
+```
+
+If one engine fails, the error is recorded and the others still run.
+
+<details>
+<summary><b>When a scan counts as partial</b></summary>
+
+A scan is partial, and the decision is **Cannot decide**, when any of these happens: a ZIP entry is password-protected; a SquashFS file system is damaged; a ZIP, TAR, CPIO or GZIP is truncated or damaged; unpacking reaches the zip-bomb, size or file-count limit; program analysis runs out of time or reaches its cap; or an analysis module crashes (including missing or unloadable detection rules). Files stored without read permission are made readable and scanned. If the firmware cannot be unpacked, the scan has no score.
+
+</details>
+
+### What happens when you upload online
+
+```mermaid
+%%{init: {"theme": "base", "themeVariables": {"actorBkg": "#0E4B54", "actorTextColor": "#FFFFFF", "actorBorder": "#0A3339", "actorLineColor": "#0A3339", "signalColor": "#0A3339", "signalTextColor": "#1A1E1F", "noteBkgColor": "#D9962B", "noteTextColor": "#1A1E1F", "noteBorderColor": "#0A3339", "labelBoxBkgColor": "#D9E4E1", "labelBoxBorderColor": "#0A3339", "labelTextColor": "#0A3339", "loopTextColor": "#0A3339"}}}%%
+sequenceDiagram
+    participant B as Browser
+    participant S as Online scanner
+    participant P as Analysis engine
+    rect rgb(243, 240, 231)
+    B->>S: scan request (file name, size)
+    S-->>B: ready
+    loop until the file is sent
+        B->>S: firmware data
+        S-->>B: received (bytes so far)
+    end
+    loop while another scan runs
+        S-->>B: queued
+    end
+    S-->>B: started
+    S->>P: run the scan
+    loop about every second while running
+        S-->>B: scan (progress)
+    end
+    P-->>S: finished
+    S-->>B: result
+    S-->>B: scan, SBOM and report (compressed)
+    S-->>B: done
+    B->>B: save in IndexedDB
+    Note over S: Upload and working files deleted
+    end
+```
+
+### How the release decision is made
+
+```mermaid
+flowchart TB
+    IN(["Finished scan"]) --> Q1["Failed, partial, cancelled or without a score?"]
+    Q1 -->|"yes"| CD(["Cannot decide"])
+    Q1 -->|"no"| Q2["Any Critical finding, or score 75 or more?"]
+    Q2 -->|"yes"| HOLD(["Hold release"])
+    Q2 -->|"no"| Q3["Any High or Medium finding, or score 25 or more?"]
+    Q3 -->|"yes"| FIX(["Release with fixes"])
+    Q3 -->|"no"| OK(["Ready to release"])
+
+    classDef main fill:#0E4B54,stroke:#5FA3AB,stroke-width:1.5px,color:#FFFFFF
+    classDef data fill:#D9E4E1,stroke:#0E4B54,stroke-width:1.5px,color:#0A3339
+    classDef warn fill:#D9962B,stroke:#8A5A0F,stroke-width:1.5px,color:#1A1E1F
+    classDef hold fill:#A01919,stroke:#E08080,stroke-width:1.5px,color:#FFFFFF
+    classDef ext fill:#F3F0E7,stroke:#87826F,stroke-width:1.5px,color:#1A1E1F
+    class IN ext
+    class Q1,Q2,Q3 data
+    class CD,FIX warn
+    class HOLD hold
+    class OK main
+```
+
+### How two versions are compared
+
+```mermaid
+flowchart TB
+    O[("Original scan")] --> M["Match findings"]
+    P[("Updated scan")] --> M
+    M -->|"only in updated"| N(["New"])
+    M -->|"in both"| R(["Remaining"])
+    M -->|"only in original"| Q["Did the updated scan really cover it?<br/>Scan complete, file count similar, check finished,<br/>and for a CVE, the version is readable"]
+    Q -->|"yes"| OK(["Resolved"])
+    Q -->|"no"| U(["Unconfirmed"])
+
+    classDef main fill:#0E4B54,stroke:#5FA3AB,stroke-width:1.5px,color:#FFFFFF
+    classDef data fill:#D9E4E1,stroke:#0E4B54,stroke-width:1.5px,color:#0A3339
+    classDef warn fill:#D9962B,stroke:#8A5A0F,stroke-width:1.5px,color:#1A1E1F
+    classDef hold fill:#A01919,stroke:#E08080,stroke-width:1.5px,color:#FFFFFF
+    classDef ext fill:#F3F0E7,stroke:#87826F,stroke-width:1.5px,color:#1A1E1F
+    class O,P,Q data
+    class M,OK main
+    class R,U warn
+    class N hold
+```
+
+**Resolved** means no longer detected, not verified as fixed. A renamed program, or a second copy whose version cannot be read, can still show a missing CVE as Resolved.
+
+### Security by design
+
+Firmware is treated as hostile input at every step.
+
+```mermaid
+flowchart TB
+    FW(["Untrusted firmware"]) --> EX
+    subgraph EX["Unpack safely"]
+        direction TB
+        T["Path traversal<br/>blocked"]
+        K["Unsafe links<br/>rejected"]
+        Z["Size, depth, time and<br/>archive-bomb limits"]
+    end
+    EX --> AN
+    subgraph AN["Analyse safely"]
+        direction LR
+        A["Read as data,<br/>never executed"] --> MS["Secrets masked<br/>in results"]
+    end
+    AN --> LOC
+    AN --> ON
+    subgraph LOC["Local install adds"]
+        direction TB
+        H1["Read-only container,<br/>all capabilities dropped"]
+        H2["Opens on this computer only,<br/>CPU and memory limits"]
+    end
+    subgraph ON["Online scanner adds"]
+        direction TB
+        O1["Browsers connect only from our sites,<br/>upload deleted afterwards"]
+        O2["Content-Security-Policy<br/>on the website"]
+    end
+
+    classDef main fill:#0E4B54,stroke:#5FA3AB,stroke-width:1.5px,color:#FFFFFF
+    classDef data fill:#D9E4E1,stroke:#0E4B54,stroke-width:1.5px,color:#0A3339
+    classDef warn fill:#D9962B,stroke:#8A5A0F,stroke-width:1.5px,color:#1A1E1F
+    classDef hold fill:#A01919,stroke:#E08080,stroke-width:1.5px,color:#FFFFFF
+    classDef ext fill:#F3F0E7,stroke:#87826F,stroke-width:1.5px,color:#1A1E1F
+    class FW hold
+    class T,K,Z warn
+    class A,MS main
+    class H1,H2,O1,O2 data
+    style EX fill:transparent,stroke:#5FA3AB,stroke-width:1.5px,stroke-dasharray:5 4
+    style AN fill:transparent,stroke:#5FA3AB,stroke-width:1.5px,stroke-dasharray:5 4
+    style LOC fill:transparent,stroke:#5FA3AB,stroke-width:1.5px,stroke-dasharray:5 4
+    style ON fill:transparent,stroke:#5FA3AB,stroke-width:1.5px,stroke-dasharray:5 4
+```
+
+Design details: [ARCHITECTURE.md](ARCHITECTURE.md).
+
+## Install
+
+You need Git and Docker with Docker Compose. The first build needs an internet connection; scans after that do not.
 
 ```bash
 git clone https://github.com/Taraneshwer/AICUXORA-2027.git
@@ -80,14 +299,18 @@ cd AICUXORA-2027
 docker compose up --build
 ```
 
-- Dashboard: http://localhost:5173
-- API documentation: http://localhost:8000/docs
+| Open | Address |
+|---|---|
+| Dashboard | http://localhost:5173 |
+| API documentation | http://localhost:8000/docs |
 
-Docker publishes ports 8000 and 5173 on `127.0.0.1` only, so the dashboard and API open only on the computer that runs them. The frontend container installs packages with `npm ci` and keeps `node_modules` in its own volume.
+Both are published on `127.0.0.1` only, so they open only on the computer that runs them. Local uploads can be up to 200 MB by default.
 
-A scan interrupted by a server restart is marked failed and has to be uploaded again. The dashboard notices when the API stops and reconnects by itself.
+> [!NOTE]
+> The newest code is on the [`audit-fixes`](https://github.com/Taraneshwer/AICUXORA-2027/tree/audit-fixes) branch, which is the version on the live site. It adds light and dark mode, the sample firmware list and the fix for the reports' Print button on the website. To use it, run `git switch audit-fixes` before `docker compose up --build`.
 
-### Saved data: where it is, backup and reset
+<details>
+<summary><b>Saved data: where it is, backup and reset</b></summary>
 
 In Docker, uploads and the scan database are kept in a named volume called `workspace` (Compose prefixes it with the project folder name). The database is at `/app/workspace/scans.db` inside the backend container.
 
@@ -111,7 +334,10 @@ docker compose down -v
 
 Keep backups outside the repository folder: they can contain firmware.
 
-### Run without Docker (development)
+</details>
+
+<details>
+<summary><b>Run without Docker (development)</b></summary>
 
 Unpacking SquashFS, JFFS2, UBIFS and most router images needs Linux tools, so use Docker, Linux or WSL2 for real firmware. `bash scripts/setup_wsl.sh` sets up an Ubuntu environment.
 
@@ -126,33 +352,10 @@ cd frontend && npm install && npm run dev
 
 Without Docker, data is kept in `./workspace` and the database at `data/scans.db`.
 
-## Measured results
+</details>
 
-Docker on WSL2, container limit 2 CPUs and 2 GB, 24 December 2026.
-
-| Firmware | Processor | Files | Score | Critical / High / Medium / Low / Info | Scan time |
-|---|---|---|---|---|---|
-| OWASP IoTGoat, x86 | x86 | 1,031 | 100 | 3 / 11 / 63 / 22 / 1 | 17.0 s |
-| OWASP IoTGoat, Raspberry Pi 2 | ARM | 1,011 | 100 | 3 / 12 / 65 / 22 / 0 | 14.0 s |
-| D-Link DIR-868L rev B | ARM | 2,099 | 100 | 3 / 8 / 151 / 91 / 1 | 29.6 s |
-| DVRF v03 | MIPSEL | 235 | 58 | 0 / 4 / 113 / 53 / 1 | 17.5 s |
-| OpenWrt 23.05.5, x86-64 | x86_64 | 1,069 | 53 | 1 / 0 / 23 / 25 / 1 | 14.1 s |
-| OpenWrt 22.03.7, Archer C7 v2 | MIPS | 1,046 | 83 | 1 / 2 / 23 / 24 / 1 | 18.2 s |
-| OpenWrt 23.05.5, Archer C7 v2 | MIPS | 1,051 | 53 | 1 / 0 / 21 / 23 / 1 | 17.5 s |
-
-Scan time was about 14 to 30 seconds in our tests.
-
-**Comparison, same router model (OpenWrt 22.03.7 to 23.05.5, Archer C7 v2):** score 83 to 53; 5 resolved, 0 new, 45 remaining, 0 unconfirmed. The resolved items include CVE-2022-30065 (BusyBox) and CVE-2023-28450 (dnsmasq). Both were matched by package version and carry a "verify backport" note. Both versions stay on Hold release because stock OpenWrt has an empty root password until first setup. **Resolved** means the finding is no longer detected in the updated firmware, not that the fix has been verified. A renamed program, or a second copy whose version cannot be read, can still show a missing CVE as Resolved.
-
-**Backdoor indicator:** rule `YARA-BD-003` flags `/usr/bin/shellback` in both IoTGoat images. It is a suspicious indicator that needs manual checking.
-
-**Unreadable input:** a file of random bytes ended as failed and a truncated image as inconclusive, both with no score. If part of a damaged image can still be unpacked, the scan is partial, the score is shown as a minimum, and the decision is **Cannot decide**.
-
-**Ground-truth validation** ([results](docs/validation_results.json)): 4 samples (1 synthetic, 3 real images), all 4 unpacked; 10 of 10 expected issues found (8 of them in the synthetic sample); 0 of 3 forbidden findings triggered. This set is too small for an accuracy percentage, and no false-positive rate can be claimed from it.
-
-**Tests:** 121 of 121 pass inside the Docker container. On Windows 120 pass and 1 is skipped because it needs Linux file permissions.
-
-## Using the API
+<details>
+<summary><b>REST API and command line</b></summary>
 
 | Method and path | Purpose |
 |---|---|
@@ -183,26 +386,65 @@ An optional API key can be set with the `AICUXORA_API_KEY` environment variable 
 
 By default the API accepts browser requests only from the dashboard's own address (`http://localhost:5173` and `http://127.0.0.1:5173`); set `CORS_ALLOW_ORIGINS` (comma-separated) to change this.
 
-## Offline use
+</details>
 
-Scans use only local files: `data/cve_db.json`, `data/yara_rules/` and `data/rules.yaml`. An optional, manually triggered updater can fetch more records from NVD (`engine/cve_updater.py`).
+## Measured results
+
+Docker on WSL2, container limit 2 CPUs and 2 GB, 24 December 2026.
+
+| Firmware | Processor | Files | Score | Critical / High / Medium / Low / Info | Scan time |
+|---|---|---|---|---|---|
+| OWASP IoTGoat, x86 | x86 | 1,031 | 100 | 3 / 11 / 63 / 22 / 1 | 17.0 s |
+| OWASP IoTGoat, Raspberry Pi 2 | ARM | 1,011 | 100 | 3 / 12 / 65 / 22 / 0 | 14.0 s |
+| D-Link DIR-868L rev B | ARM | 2,099 | 100 | 3 / 8 / 151 / 91 / 1 | 29.6 s |
+| DVRF v03 | MIPSEL | 235 | 58 | 0 / 4 / 113 / 53 / 1 | 17.5 s |
+| OpenWrt 23.05.5, x86-64 | x86_64 | 1,069 | 53 | 1 / 0 / 23 / 25 / 1 | 14.1 s |
+| OpenWrt 22.03.7, Archer C7 v2 | MIPS | 1,046 | 83 | 1 / 2 / 23 / 24 / 1 | 18.2 s |
+| OpenWrt 23.05.5, Archer C7 v2 | MIPS | 1,051 | 53 | 1 / 0 / 21 / 23 / 1 | 17.5 s |
+
+Scan time was about 14 to 30 seconds in our tests.
+
+- **Same router, two versions** (Archer C7 v2, OpenWrt 22.03.7 to 23.05.5): score 83 to 53; 5 resolved, 0 new, 45 remaining, 0 unconfirmed. The resolved items include CVE-2022-30065 (BusyBox) and CVE-2023-28450 (dnsmasq), both matched by package version with a "verify backport" note. Both versions stay on Hold release because stock OpenWrt has an empty root password until first setup.
+- **Backdoor indicator:** rule `YARA-BD-003` flags `/usr/bin/shellback` in both IoTGoat images. It is a suspicious indicator that needs manual checking.
+- **Unreadable input:** a file of random bytes ended as failed and a truncated image as inconclusive, both with no score.
+- **Ground truth** ([results](docs/validation_results.json)): 10 of 10 expected issues found in 4 samples (8 of them in one synthetic sample) and 0 of 3 forbidden findings triggered. This set is too small for an accuracy percentage or a false-positive rate.
+- **Tests in Docker:** 121 of 121 pass on `audit-fixes` and 120 of 120 on `main`.
+
+## Technology
+
+| Part | Built with |
+|---|---|
+| Analysis engine | Python 3.11, YARA, LIEF, pyelftools, cryptography |
+| Unpacking | Binwalk, SquashFS tools, Sasquatch, Jefferson, UBI Reader, 7-Zip, e2fsprogs |
+| API and storage | FastAPI, Pydantic, Uvicorn, Jinja2, SQLite |
+| Dashboard | React 18, Vite 5, Tailwind CSS 3, Radix UI, TanStack Table |
+| Running it | Docker Compose locally; Vercel for the website and the online scanner |
+
+Scans use only local data: `data/cve_db.json`, `data/yara_rules/` and `data/rules.yaml`. An optional updater, started by hand, can fetch more records from NVD (`engine/cve_updater.py`).
 
 ## Limitations
 
 - Static analysis cannot see runtime behaviour. A low score is not proof that firmware is secure.
-- Encrypted firmware cannot be unpacked; the scan gets no score.
-- The CVE database is small. Version-based matches cannot always see backported fixes.
-- In a comparison, Resolved means no longer detected, not verified as fixed. A missing CVE is shown as Unconfirmed when the component is still present but no copy has a readable version. A renamed program, or a second copy whose version cannot be read, can still show a missing CVE as Resolved.
-- ML triage has code but no trained model, so it is inactive.
+- Encrypted firmware cannot be unpacked, so the scan gets no score.
+- The CVE database is small, and version-based matches cannot always see backported fixes.
+- Machine-learning triage has code but no trained model, so it is inactive.
 
-More in [docs/LIMITATIONS.md](docs/LIMITATIONS.md).
+The full list is in [docs/LIMITATIONS.md](docs/LIMITATIONS.md).
 
 ## Roadmap
 
-- **Next:** larger CVE database; more clean and vendor images in the validation set; a camera (CCTV) check profile.
-- **Later:** train and test the ML triage model; binary taint analysis; build-server integration; re-checking saved component lists against new CVEs.
-- **Long term:** testing in an isolated emulator; team accounts and access control.
+| When | What |
+|---|---|
+| **Next** | Larger CVE database; more clean and vendor images in the validation set; a camera (CCTV) check profile |
+| **Later** | Train and test the ML triage model; binary taint analysis; build-server integration; re-checking saved component lists against new CVEs |
+| **Long term** | Testing in an isolated emulator; team accounts and access control |
 
-## More documentation
+## Documentation
 
-[Architecture](ARCHITECTURE.md), [User guide](docs/USER_GUIDE.md), [Testing](docs/TESTING.md), [Demonstration guide](docs/DEMO_GUIDE.md), [Limitations](docs/LIMITATIONS.md), [Real firmware benchmarking](docs/REAL_FIRMWARE_BENCHMARKING.md)
+[Architecture](ARCHITECTURE.md) · [User guide](docs/USER_GUIDE.md) · [Testing](docs/TESTING.md) · [Demonstration guide](docs/DEMO_GUIDE.md) · [Limitations](docs/LIMITATIONS.md) · [Firmware benchmarks](docs/REAL_FIRMWARE_BENCHMARKING.md)
+
+## Team Aerofiesta
+
+Sreekanth · Taraneshwar · Kameshwaran · Megha Ilamurughu · Deepthi · Parikshith
+
+Chennai Institute of Technology
