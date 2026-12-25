@@ -3,6 +3,80 @@
 @tailwind utilities;
 
 @layer base {
+  :root {
+    color-scheme: light;
+
+    /* Surfaces */
+    --color-paper: 243 240 231;
+    --color-sheet: 251 250 245;
+    --color-well: 233 229 217;
+
+    /* Lines */
+    --color-rule: 211 205 189;
+    --color-edge: 135 130 111;
+
+    /* Text */
+    --color-ink: 26 30 31;
+    --color-ink-2: 69 75 76;
+    --color-ink-3: 92 97 96;
+
+    /* Accent */
+    --color-petrol: 14 75 84;
+    --color-petrol-deep: 10 51 57;
+    --color-petrol-soft: 217 228 225;
+    --color-petrol-pale: 185 208 206;
+
+    /* Top bar */
+    --color-bar: 10 51 57;
+    --color-bar-ink: 243 240 231;
+    --color-bar-muted: 185 208 206;
+
+    /* Severity & release decisions */
+    --color-crit: 160 25 25;
+    --color-high: 147 67 0;
+    --color-medium: 115 87 0;
+    --color-amber: 217 150 43;
+
+    --shadow-overlay: 0 1px 2px rgb(26 30 31 / 0.12), 0 12px 32px rgb(26 30 31 / 0.18);
+  }
+
+  :root.dark {
+    color-scheme: dark;
+
+    /* Surfaces */
+    --color-paper: 19 22 22;
+    --color-sheet: 27 31 32;
+    --color-well: 34 39 40;
+
+    /* Lines */
+    --color-rule: 49 55 56;
+    --color-edge: 104 112 111;
+
+    /* Text */
+    --color-ink: 237 234 224;
+    --color-ink-2: 182 180 170;
+    --color-ink-3: 142 144 139;
+
+    /* Accent */
+    --color-petrol: 77 181 191;
+    --color-petrol-deep: 104 199 208;
+    --color-petrol-soft: 24 52 56;
+    --color-petrol-pale: 43 93 100;
+
+    /* Top bar */
+    --color-bar: 11 34 38;
+    --color-bar-ink: 237 234 224;
+    --color-bar-muted: 150 190 185;
+
+    /* Severity & release decisions */
+    --color-crit: 240 106 106;
+    --color-high: 240 148 77;
+    --color-medium: 212 179 76;
+    --color-amber: 217 150 43;
+
+    --shadow-overlay: 0 1px 2px rgb(0 0 0 / 0.45), 0 12px 32px rgb(0 0 0 / 0.6);
+  }
+
   html {
     @apply bg-paper text-ink;
     font-size: 16px;
@@ -26,13 +100,13 @@
   }
 
   :focus-visible {
-    outline: 2px solid theme("colors.petrol.DEFAULT");
+    outline: 2px solid rgb(var(--color-petrol));
     outline-offset: 2px;
   }
 
   /* On the dark header the petrol outline would disappear. */
   .on-dark :focus-visible {
-    outline-color: theme("colors.paper");
+    outline-color: rgb(var(--color-bar-ink));
   }
 
   main:focus {
@@ -40,17 +114,17 @@
   }
 
   ::selection {
-    background: theme("colors.petrol.pale");
+    background: rgb(var(--color-petrol-pale));
   }
 }
 
 @layer components {
   /* "Not known": incomplete coverage, unconfirmed findings, no decision. */
   .hatch {
-    background-color: theme("colors.sheet");
+    background-color: rgb(var(--color-sheet));
     background-image: repeating-linear-gradient(
       -45deg,
-      theme("colors.edge") 0 1.5px,
+      rgb(var(--color-edge)) 0 1.5px,
       transparent 1.5px 6px
     );
   }

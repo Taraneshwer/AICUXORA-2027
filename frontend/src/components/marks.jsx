@@ -45,7 +45,7 @@ export function SeverityCount({ severity, count, unknown = false }) {
 
 const DECISION = {
   hold_release: { icon: OctagonX, text: "text-crit", block: "bg-crit text-sheet" },
-  release_with_fixes: { icon: Wrench, text: "text-high", block: "bg-amber text-ink" },
+  release_with_fixes: { icon: Wrench, text: "text-high", block: "bg-amber text-ink dark:text-sheet" },
   ready_to_release: { icon: Check, text: "text-petrol", block: "bg-petrol text-sheet" },
   cannot_decide: { icon: CircleHelp, text: "text-ink", block: "hatch border border-ink text-ink" },
 };

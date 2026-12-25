@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import * as Tooltip from "@radix-ui/react-tooltip";
+import { Moon, Sun } from "lucide-react";
 import {
   cancelScan,
   deleteComparison,
@@ -23,6 +24,7 @@ import Button from "./components/ui/Button.jsx";
 import ConfirmDialog from "./components/ui/ConfirmDialog.jsx";
 import { Notice } from "./components/ui/layout.jsx";
 import { href, navigate, useHashRoute } from "./hooks/useHashRoute.js";
+import { useTheme } from "./hooks/useTheme.js";
 import { ACTIVE_STATUSES } from "./utils/labels.js";
 
 const POLL_MS = 1500;
@@ -38,7 +40,38 @@ const SECTIONS = [
   { id: "system", label: "System" },
 ];
 
-function Header({ section, health }) {
+function ThemeToggle({ theme, onToggle }) {
+  const isDark = theme === "dark";
+  const label = isDark ? "Switch to light mode" : "Switch to dark mode";
+  const Icon = isDark ? Sun : Moon;
+  return (
+    <Tooltip.Root>
+      <Tooltip.Trigger asChild>
+        <button
+          type="button"
+          onClick={onToggle}
+          aria-label={label}
+          aria-pressed={isDark}
+          className="inline-flex h-8 items-center gap-1.5 rounded border border-bar-muted/35 px-2 text-sm text-bar-muted transition-colors hover:border-bar-ink/60 hover:text-bar-ink sm:px-2.5"
+        >
+          <Icon className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+          <span className="hidden sm:inline">{isDark ? "Light" : "Dark"}</span>
+        </button>
+      </Tooltip.Trigger>
+      <Tooltip.Portal>
+        <Tooltip.Content
+          sideOffset={4}
+          collisionPadding={8}
+          className="z-50 max-w-[260px] rounded bg-ink px-2 py-1 text-xs text-sheet"
+        >
+          {label}
+        </Tooltip.Content>
+      </Tooltip.Portal>
+    </Tooltip.Root>
+  );
+}
+
+function Header({ section, health, theme, onToggleTheme }) {
   const navRef = useRef(null);
   useEffect(() => {
     // Not scrollIntoView: in Chrome that also moves the keyboard starting point past the skip link.
@@ -49,7 +82,7 @@ function Header({ section, health }) {
 
   const api = !health ? "Connecting" : health.status === "ok" ? "API online" : health.status === "degraded" ? "API degraded" : "API offline";
   return (
-    <header className="on-dark bg-petrol-deep text-paper">
+    <header className="on-dark bg-bar text-bar-ink dark:border-b dark:border-rule">
       <div className="mx-auto flex max-w-[1440px] flex-wrap items-center gap-x-8 px-4 sm:px-6">
         <a href={href("overview")} className="flex items-center gap-2 py-3 text-lg font-semibold tracking-tight">
           <svg viewBox="3 3 10 10" className="h-4 w-4" aria-hidden="true">
@@ -58,9 +91,12 @@ function Header({ section, health }) {
           </svg>
           FirmScope
         </a>
-        <span className="ml-auto text-sm text-petrol-pale sm:order-last" role="status">
-          {api}
-        </span>
+        <div className="ml-auto flex items-center gap-3 sm:order-last">
+          <span className="text-sm text-bar-muted" role="status">
+            {api}
+          </span>
+          <ThemeToggle theme={theme} onToggle={onToggleTheme} />
+        </div>
         <nav ref={navRef} aria-label="Main" className="-mx-4 w-[calc(100%+2rem)] overflow-x-auto px-3 sm:mx-0 sm:w-auto sm:px-0">
           <ul className="flex">
             {SECTIONS.map((s) => (
@@ -70,8 +106,8 @@ function Header({ section, health }) {
                   aria-current={section === s.id ? "page" : undefined}
                   className={`block border-b-[3px] px-2.5 pb-2 pt-2.5 -outline-offset-2 sm:py-3 ${
                     section === s.id
-                      ? "border-paper font-medium text-paper"
-                      : "border-transparent text-petrol-pale hover:text-paper"
+                      ? "border-bar-ink font-medium text-bar-ink"
+                      : "border-transparent text-bar-muted hover:text-bar-ink"
                   }`}
                 >
                   {s.label}
@@ -87,6 +123,7 @@ function Header({ section, health }) {
 
 export default function App() {
   const route = useHashRoute();
+  const { theme, toggleTheme } = useTheme();
   const section = SECTIONS.some((s) => s.id === route.section) ? route.section : "overview";
   const openScanId = section === "scans" ? route.id : "";
 
@@ -295,7 +332,7 @@ export default function App() {
       >
         Skip to content
       </a>
-      <Header section={section} health={health} />
+      <Header section={section} health={health} theme={theme} onToggleTheme={toggleTheme} />
       <main ref={mainRef} id="main" tabIndex={-1} className="mx-auto max-w-[1440px] px-4 pb-16 pt-7 sm:px-6">
         {(loadError || offline || actionError) && (
           <div className="mb-6 space-y-3">

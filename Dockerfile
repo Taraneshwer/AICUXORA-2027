@@ -75,12 +75,12 @@ RUN pip install --no-cache-dir --upgrade pip \
 
 # Verify all required extraction utilities are present (fail build loudly if any are missing)
 RUN for tool in binwalk unsquashfs sasquatch jefferson ubireader_extract_files debugfs 7z cpio file strings; do \
-        command -v "$tool" >/dev/null 2>&1 || { echo "MISSING REQUIRED TOOL: $tool" >&2; exit 1; }; \
+    command -v "$tool" >/dev/null 2>&1 || { echo "MISSING REQUIRED TOOL: $tool" >&2; exit 1; }; \
     done
 
 COPY . .
 
-RUN mkdir -p /app/workspace/uploads /app/workspace/extracts /app/samples /app/data/models \
+RUN mkdir -p /app/workspace/uploads /app/workspace/extracts     /app/samples /app/data/models \
     && chown -R aicuxora:aicuxora /app
 
 USER aicuxora

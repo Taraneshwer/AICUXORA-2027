@@ -19,7 +19,7 @@ export default function ConfirmDialog({ request, onClose }) {
   return (
     <Dialog.Root open={Boolean(request)} onOpenChange={(open) => !open && !busy && onClose()}>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-40 bg-ink/40" />
+        <Dialog.Overlay className="fixed inset-0 z-40 bg-ink/40 dark:bg-paper/75" />
         <Dialog.Content
           role="alertdialog"
           className="fixed left-1/2 top-1/3 z-50 w-[calc(100vw-2rem)] max-w-md -translate-x-1/2 -translate-y-1/3 rounded border border-edge bg-sheet p-5 shadow-overlay"
