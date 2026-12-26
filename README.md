@@ -501,6 +501,6 @@ The full list is in [docs/LIMITATIONS.md](docs/LIMITATIONS.md).
 
 ## Team Aerofiesta
 
-Sreekanth · Taraneshwar · Kameshwaran · Megha Ilamurughu · Deepthi · Parikshith
+Sreekanth · Taraneshwer · Kameshwaran · Megha Ilamurughu · Deepthi · Parikshith
 
 Chennai Institute of Technology
