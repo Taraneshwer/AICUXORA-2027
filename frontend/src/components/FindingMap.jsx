@@ -23,6 +23,14 @@ const GROUPS = [
 ];
 
 /** One square per finding of a saved comparison; the ones the update introduced are lit by severity. */
+/** "3 critical, 3 high": the colours of the squares, in words. */
+const bySeverity = (items) =>
+  Object.keys(SEVERITY_RANK)
+    .map((s) => [items.filter((f) => f.severity === s).length, severityLabel(s).toLowerCase()])
+    .filter(([n]) => n)
+    .map(([n, s]) => `${n} ${s}`)
+    .join(", ");
+
 export default function FindingMap({ comparison }) {
   const [comp, setComp] = useState(null);
   const [picked, setPicked] = useState(0);
@@ -75,6 +83,7 @@ export default function FindingMap({ comparison }) {
           <div key={g.key}>
             <p className="mb-1.5 text-sm text-bar-muted">
               <span className="font-semibold tabular-nums text-bar-ink">{g.items.length}</span> {g.label.toLowerCase()}
+              {g.key === "new" && `: ${bySeverity(g.items)}`}
             </p>
             <div className="flex flex-wrap gap-[3px]">
               {g.items.map((item, i) => {

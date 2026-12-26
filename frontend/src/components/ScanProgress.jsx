@@ -106,7 +106,7 @@ export default function ScanProgress({ scan, onCancel }) {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-end justify-between gap-3 border-t border-ink pt-4">
+      <div className="flex flex-wrap items-end justify-between gap-3 pt-4">
         <div>
           <p role="status" className="text-xl font-semibold">
             {cancelling

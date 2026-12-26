@@ -68,7 +68,7 @@ function LatestResult({ scan }) {
   const score = scan.risk_summary?.score ?? scan.risk_score;
   const lowerBound = scan.status === "partial";
   return (
-    <div className="grid border-y border-ink lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
+    <div className="grid lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
       <div className="py-5 lg:pr-8">
         <p className="mb-4 break-words text-sm text-ink-2">
           Latest result:{" "}
@@ -92,7 +92,7 @@ function LatestResult({ scan }) {
           <ScoreScale score={score} lowerBound={lowerBound} />
         </div>
       </div>
-      <div className="border-t border-rule py-5 lg:border-l lg:border-t-0 lg:pl-8">
+      <div className="py-5 lg:pl-8">
         <h2 className="mb-1 text-lg">Fix first</h2>
         <FixFirst scan={scan} limit={4} />
         <a href={href("scans", scan.id)} className="link mt-3 inline-block text-sm">
@@ -199,7 +199,7 @@ export default function OverviewPage({ loading, scans, comparisons, stats, syste
         </Section>
         {systemInfo && (
           <Section title="Scan engine">
-            <div className="border-t border-ink pt-2">
+            <div>
               <EngineFacts systemInfo={systemInfo} />
             </div>
           </Section>

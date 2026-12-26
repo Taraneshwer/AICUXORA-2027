@@ -259,7 +259,7 @@ function ChangeDiagram({ counts, onPick }) {
     <>
       <div className="self-center text-sm text-ink-2">{name}</div>
       <div className="grid" style={{ gridTemplateColumns: columns }}>
-        {order.map((k) => (present.includes(k) ? segment(k, name) : <div key={k} className="h-12 border-y border-dashed border-rule" />))}
+        {order.map((k) => (present.includes(k) ? segment(k, name) : <div key={k} className="h-12" />))}
       </div>
     </>
   );
@@ -380,7 +380,7 @@ function ComparisonResult({ comp, onDelete }) {
         </Section>
         <div className="space-y-8">
           <Section title="Risk score">
-            <div className="space-y-3 border-t border-ink pt-3">
+            <div className="space-y-3 pt-1">
               {[
                 ["Original", original],
                 ["Updated", updated],
@@ -395,7 +395,7 @@ function ComparisonResult({ comp, onDelete }) {
             </div>
           </Section>
           <Section title="Next steps">
-            <ul className="list-disc space-y-1 border-t border-ink pl-5 pt-3 marker:text-ink-3">
+            <ul className="list-disc space-y-1 pl-5 pt-1 marker:text-ink-3">
               {(comp.recommendations || []).map((r) => (
                 <li key={r}>{r}</li>
               ))}
@@ -406,7 +406,7 @@ function ComparisonResult({ comp, onDelete }) {
 
       <div ref={listRef} className="scroll-mt-4">
         <Tabs.Root value={bucket} onValueChange={setBucket}>
-          <Tabs.List aria-label="Findings by change" className="grid grid-cols-2 border-b border-ink sm:grid-cols-4">
+          <Tabs.List aria-label="Findings by change" className="grid grid-cols-2 border-b border-rule sm:grid-cols-4">
             {BUCKETS.map((b) => {
               const Icon = b.icon;
               return (

@@ -445,3 +445,16 @@ def test_configuration(monkeypatch) -> None:
         monkeypatch.setenv("TURSO_AUTH_TOKEN", token)
         found = libsql.client_from_environment()
         assert (found and str(found[0]._http.base_url).rstrip("/")) == address
+
+
+def test_the_website_prefix_passes_the_same_gate(store: LibraryStore) -> None:
+    """Vercel answers /api itself on the scanner, so the website forwards to /site/api."""
+    alice = browser("alice")
+    assert alice.get("/site/api/auth/me").json()["user"]["username"] == "alice"
+    stranger = browser()
+    for path in ("/site/api/library", "/site/api/library/aaaaaaaaaaaa", "/site/api//library", "/site/api/site/api/library"):
+        assert stranger.get(path).status_code in (401, 404), path
+    assert stranger.get("/site/api/library").status_code == 401
+    assert alice.post("/site/api/auth/logout", headers={"X-FirmScope": ""}).status_code == 403
+    rewrite = json.loads((Path(__file__).parents[1] / "frontend" / "vercel.json").read_text(encoding="utf-8"))["rewrites"][0]
+    assert rewrite["destination"].endswith(hosted.SITE_PREFIX + ":path*")

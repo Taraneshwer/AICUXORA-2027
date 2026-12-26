@@ -113,7 +113,7 @@ export default function UploadPanel({ onUpload, isUploading, uploadProgress, max
                     aria-valuemax={100}
                     className="h-2 border border-edge bg-well"
                   >
-                    <div className="h-full bg-petrol transition-[width] duration-300" style={{ width: `${uploadProgress}%` }} />
+                    <div className="h-full origin-left bg-petrol transition-transform duration-300" style={{ transform: `scaleX(${uploadProgress / 100})` }} />
                   </div>
                   <p className="mt-1 text-sm tabular-nums text-ink-2">
                     {uploadProgress < 100 ? `Uploading, ${uploadProgress}%` : "Uploaded, waiting for the scanner"}
@@ -179,7 +179,7 @@ export default function UploadPanel({ onUpload, isUploading, uploadProgress, max
           ))}
         </ol>
         <Facts
-          className="mt-3 border-t border-rule pt-3"
+          className="mt-4"
           items={[
             ["Execution", "Files are read, never run"],
             ["Locked ZIP files", "Supported, with their password"],

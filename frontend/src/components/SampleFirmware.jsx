@@ -57,9 +57,9 @@ export default function SampleFirmware({ comparisons = [] }) {
       title="Sample firmware to try"
       note="Download a file, then scan it above. To compare, scan both files of a pair, then open Compare. The links go to the publishers' own servers."
     >
-      <div className="grid gap-x-10 border-t border-ink lg:grid-cols-2">
+      <div className="grid gap-x-10 gap-y-3 pt-1 lg:grid-cols-2">
         {PAIRS.map((pair) => (
-          <div key={pair.title} className="border-b border-rule py-3">
+          <div key={pair.title} className="py-2">
             <h3>{pair.title}</h3>
             <p className="text-sm text-ink-2">{pair.about}</p>
             <ul className="mt-1.5 space-y-0.5 text-sm">
@@ -80,7 +80,7 @@ export default function SampleFirmware({ comparisons = [] }) {
             </p>
           </div>
         ))}
-        <div className="border-b border-rule py-3">
+        <div className="py-2">
           <h3>Scan a single image</h3>
           <ul className="mt-1.5 space-y-1.5 text-sm">
             {SINGLES.map(([name, size, url, expect]) => (

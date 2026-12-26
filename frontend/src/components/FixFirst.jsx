@@ -21,7 +21,7 @@ export default function FixFirst({ scan, limit, expandable = false, onPick }) {
   }
   return (
     <>
-      <ol className="divide-y divide-rule text-sm">
+      <ol className="space-y-3 text-sm">
         {items.map((item, i) => (
           <li
             key={`${item.title}-${item.file}-${i}`}

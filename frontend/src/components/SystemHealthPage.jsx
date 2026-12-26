@@ -84,7 +84,7 @@ export default function SystemHealthPage({ health, systemInfo, onRefresh }) {
           <div className="grid gap-x-10 gap-y-8 md:grid-cols-2 xl:grid-cols-3">
             <Section title="Detection data">
               <Facts
-                className="border-t border-ink pt-2"
+                className="pt-1"
                 items={[
                   ["CVE database", cve.valid ? `Version ${cve.version}` : "Not available"],
                   ["Coverage", `${plural(cve.cve_count ?? 0, "CVE")} for ${plural(cve.component_count ?? 0, "component")}`],
@@ -97,7 +97,7 @@ export default function SystemHealthPage({ health, systemInfo, onRefresh }) {
             </Section>
             <Section title="Limits">
               <Facts
-                className="border-t border-ink pt-2"
+                className="pt-1"
                 items={[
                   ["Upload", `${formatNumber(limits.max_upload_mb)} MB`],
                   ["Extracted size", `${formatNumber(limits.max_extracted_mb)} MB`],
@@ -109,7 +109,7 @@ export default function SystemHealthPage({ health, systemInfo, onRefresh }) {
             </Section>
             <Section title="Runtime">
               <Facts
-                className="border-t border-ink pt-2"
+                className="pt-1"
                 items={[
                   ["API", DEMO_MODE ? "Saved data, no live API" : health?.status === "ok" ? "Online" : "Offline"],
                   ["FirmScope", systemInfo.version],

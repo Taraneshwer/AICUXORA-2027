@@ -391,7 +391,7 @@ function Dashboard({ user, canSignIn, onSignOut }) {
       </a>
       <Header section={section} health={health} theme={theme} onToggleTheme={toggleTheme} user={user} canSignIn={canSignIn} onSignOut={onSignOut} />
       {DEMO_MODE && !["overview", "privacy", "account", "missing"].includes(section) && (
-        <div role="note" className="border-b border-rule bg-petrol-soft">
+        <div role="note" className="bg-petrol-soft">
           <p className="mx-auto max-w-[1440px] px-4 py-2 text-sm sm:px-6">
             {CAN_SCAN ? (
               <>
@@ -428,7 +428,7 @@ function Dashboard({ user, canSignIn, onSignOut }) {
           </div>
         )}
 
-        <div key={pageKey} className="page-in">
+        <div key={pageKey}>
         {section === "missing" ? (
           <PageHeader title="Page not found">
             <p className="mb-5">There is no page at this address. The link may be old or incomplete.</p>
@@ -485,7 +485,7 @@ function Dashboard({ user, canSignIn, onSignOut }) {
         </div>
       </main>
       </div>
-      <footer className="border-t border-rule">
+      <footer className="mt-6 bg-well">
         <div className="mx-auto flex max-w-[1440px] flex-wrap gap-x-6 gap-y-2 px-4 py-6 text-sm text-ink-2 sm:px-6">
           <span>FirmScope by team aerofiesta. Static analysis: a clean scan is not proof of safety.</span>
           <a href={href("privacy")} className="link sm:ml-auto">

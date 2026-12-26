@@ -101,11 +101,11 @@ function Summary({ scan }) {
   const lowerBound = scan.status === "partial" || summary?.assessment_status === "partial";
   const counts = summary?.severity_counts || {};
   return (
-    <div className="grid border-y border-ink md:grid-cols-2 xl:grid-cols-[minmax(0,5fr)_minmax(0,4fr)_minmax(0,4fr)]">
+    <div className="grid md:grid-cols-2 xl:grid-cols-[minmax(0,5fr)_minmax(0,4fr)_minmax(0,4fr)]">
       <div className="py-5 md:col-span-2 xl:col-span-1 xl:pr-8">
         <Verdict scan={scan} />
       </div>
-      <div className="border-t border-rule py-5 md:pr-8 xl:border-l xl:border-t-0 xl:pl-8">
+      <div className="py-5 md:pr-8 xl:pl-8">
         <p className="mb-1.5">
           {typeof score === "number" ? (
             <>
@@ -129,7 +129,7 @@ function Summary({ scan }) {
           ))}
         </dl>
       </div>
-      <div className="border-t border-rule py-5 md:border-l md:pl-8 xl:border-t-0">
+      <div className="py-5 md:pl-8">
         <Facts
           items={[
             ["Scan", <Status value={scan.status} />],
@@ -370,7 +370,7 @@ export default function ScanResult({ scan, onCancel, onDelete }) {
       <CoverageNotice scan={scan} />
       <Summary scan={scan} />
       <Section title="Fix first">
-        <div className="border-t border-ink">
+        <div>
           <FixFirst scan={scan} limit={5} expandable onPick={pick} />
         </div>
       </Section>

@@ -93,8 +93,8 @@ export function ScoreScale({ score, lowerBound = false }) {
   return (
     <div>
       <div className="relative h-3" aria-hidden="true">
-        <div className={`absolute inset-0 border border-edge ${known && !lowerBound ? "bg-well" : "hatch"}`} />
-        {known && <div className={`absolute inset-y-0 left-0 transition-[width] duration-500 ${lowerBound ? "bg-ink" : zoneColour(score)}`} style={{ width: `${score}%` }} />}
+        <div className={`absolute inset-0 ${known && !lowerBound ? "bg-well" : "hatch"}`} />
+        {known && <div className={`absolute inset-0 origin-left transition-transform duration-500 ${lowerBound ? "bg-ink" : zoneColour(score)}`} style={{ transform: `scaleX(${score / 100})` }} />}
         {[25, 75].map((t) => (
           <div key={t} className="absolute -bottom-1.5 -top-0.5 w-px bg-ink" style={{ left: `${t}%` }} />
         ))}

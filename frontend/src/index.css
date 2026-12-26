@@ -9,29 +9,29 @@
     /* Surfaces */
     --color-paper: 244 247 247;
     --color-sheet: 255 255 255;
-    --color-well: 230 237 237;
+    --color-well: 230 236 237;
 
     /* Lines */
-    --color-rule: 205 215 215;
-    --color-edge: 112 128 129;
+    --color-rule: 205 214 215;
+    --color-edge: 112 127 129;
 
     /* Text */
-    --color-ink: 13 32 36;
-    --color-ink-2: 58 77 81;
-    --color-ink-3: 82 98 101;
+    --color-ink: 13 33 36;
+    --color-ink-2: 58 78 81;
+    --color-ink-3: 82 99 101;
 
     /* Accent */
     --color-petrol: 0 94 106;
-    --color-petrol-deep: 0 68 78;
-    --color-petrol-soft: 214 234 236;
-    --color-petrol-pale: 160 205 210;
+    --color-petrol-deep: 0 69 78;
+    --color-petrol-soft: 214 233 236;
+    --color-petrol-pale: 160 204 210;
 
     /* Top bar */
-    --color-bar: 10 51 57;
+    --color-bar: 10 52 57;
     --color-bar-ink: 244 247 247;
-    --color-bar-muted: 166 201 204;
-    --color-bar-raise: 17 67 75;
-    --color-bar-line: 44 97 105;
+    --color-bar-muted: 166 200 204;
+    --color-bar-raise: 17 68 75;
+    --color-bar-line: 44 98 105;
 
     /* Severity on the dark band, the same in both themes */
     --color-lit-crit: 255 138 128;
@@ -44,38 +44,38 @@
     --color-medium: 115 87 0;
     --color-amber: 217 150 43;
 
-    --shadow-overlay: 0 1px 2px rgb(26 30 31 / 0.12), 0 12px 32px rgb(26 30 31 / 0.18);
+    --shadow-overlay: 0 1px 2px rgb(10 51 57 / 0.14), 0 12px 32px rgb(10 51 57 / 0.2);
   }
 
   :root.dark {
     color-scheme: dark;
 
     /* Surfaces */
-    --color-paper: 13 20 22;
-    --color-sheet: 20 29 32;
-    --color-well: 28 40 43;
+    --color-paper: 13 21 22;
+    --color-sheet: 20 31 32;
+    --color-well: 28 41 43;
 
     /* Lines */
-    --color-rule: 43 58 62;
-    --color-edge: 104 112 111;
+    --color-rule: 43 60 62;
+    --color-edge: 104 111 112;
 
     /* Text */
     --color-ink: 230 238 239;
-    --color-ink-2: 172 187 190;
-    --color-ink-3: 138 154 157;
+    --color-ink-2: 172 188 190;
+    --color-ink-3: 138 155 157;
 
     /* Accent */
-    --color-petrol: 77 181 191;
-    --color-petrol-deep: 104 199 208;
+    --color-petrol: 77 178 191;
+    --color-petrol-deep: 104 196 208;
     --color-petrol-soft: 24 52 56;
     --color-petrol-pale: 43 93 100;
 
     /* Top bar */
-    --color-bar: 11 34 38;
+    --color-bar: 11 35 38;
     --color-bar-ink: 230 238 239;
-    --color-bar-muted: 150 190 193;
-    --color-bar-raise: 17 48 54;
-    --color-bar-line: 38 78 85;
+    --color-bar-muted: 150 188 193;
+    --color-bar-raise: 17 50 54;
+    --color-bar-line: 38 80 85;
 
     /* Severity & release decisions */
     --color-crit: 240 106 106;
@@ -83,7 +83,7 @@
     --color-medium: 212 179 76;
     --color-amber: 217 150 43;
 
-    --shadow-overlay: 0 1px 2px rgb(0 0 0 / 0.45), 0 12px 32px rgb(0 0 0 / 0.6);
+    --shadow-overlay: 0 1px 2px rgb(2 12 14 / 0.5), 0 12px 32px rgb(2 12 14 / 0.65);
   }
 
   html {
@@ -108,6 +108,14 @@
   kbd {
     @apply font-mono;
     font-size: 0.95em;
+  }
+
+  /* 0 and O must not be confused in hashes, versions and paths. */
+  code,
+  kbd,
+  pre,
+  .font-mono {
+    font-variant-numeric: slashed-zero;
   }
 
   :focus-visible {
@@ -155,10 +163,6 @@
     animation: light-up 320ms ease-out backwards;
   }
 
-  .page-in {
-    animation: page-in 180ms ease-out;
-  }
-
   .link {
     @apply text-petrol underline decoration-petrol-pale underline-offset-[3px] hover:decoration-petrol;
   }
@@ -170,15 +174,8 @@
 
 @keyframes light-up {
   from {
-    background-color: rgb(var(--color-bar-line));
-    transform: scale(0.7);
-  }
-}
-
-@keyframes page-in {
-  from {
     opacity: 0;
-    transform: translateY(6px);
+    transform: scale(0.7);
   }
 }
 

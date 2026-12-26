@@ -29,9 +29,9 @@ export default function PrivacyPage({ user }) {
         Institute of Technology. Last changed 26 December 2026.
       </PageHeader>
       <Section title="Your data">
-        <dl className="border-t border-ink">
+        <dl className="space-y-4 pt-1">
           {(DEMO_MODE ? HOSTED : LOCAL).map(([term, text]) => (
-            <div key={term} className="grid gap-x-6 gap-y-0.5 border-b border-rule py-3 sm:grid-cols-[14rem_minmax(0,1fr)]">
+            <div key={term} className="grid gap-x-6 gap-y-0.5 sm:grid-cols-[14rem_minmax(0,1fr)]">
               <dt className="font-medium">{term}</dt>
               <dd className="text-ink-2">{text}</dd>
             </div>
@@ -52,7 +52,7 @@ export default function PrivacyPage({ user }) {
         </p>
       </Section>
       <Section title="Terms of use">
-        <ul className="list-disc space-y-2 border-t border-ink pl-5 pt-3 marker:text-ink-3">
+        <ul className="list-disc space-y-2 pl-5 pt-1 marker:text-ink-3">
           <li>Upload only firmware that you own or are allowed to analyse.</li>
           {DEMO_MODE && <li>Do not upload confidential firmware here. Scan it with FirmScope on your own computer.</li>}
           <li>

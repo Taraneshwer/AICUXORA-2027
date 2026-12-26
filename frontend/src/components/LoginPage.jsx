@@ -49,7 +49,7 @@ export default function LoginPage({ onSignedIn, optional = false }) {
   };
 
   return (
-    <main className="grid min-h-screen lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+    <main className="grid min-h-svh lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
       <div className="on-dark flex flex-col justify-between gap-10 bg-bar px-6 py-8 text-bar-ink sm:px-12 lg:py-12">
         <p className="flex items-center gap-2 text-lg font-semibold tracking-tight">
           <svg viewBox="3 3 10 10" className="h-4 w-4" aria-hidden="true">

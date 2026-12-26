@@ -7,7 +7,7 @@
   "rewrites": [
     {
       "source": "/api/:path*",
-      "destination": "https://firmscope-scanner.vercel.app/api/:path*"
+      "destination": "https://firmscope-scanner.vercel.app/site/api/:path*"
     }
   ],
   "headers": [

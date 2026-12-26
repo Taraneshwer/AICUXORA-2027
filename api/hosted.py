@@ -81,12 +81,32 @@ ALLOWED_ORIGINS = {
     if o.strip()
 }
 
+SITE_PREFIX = "/site/api/"
+
+
+class SitePrefixMiddleware:
+    """Serves /api/... as /site/api/...: Vercel keeps /api on a deployment for its own functions.
+
+    It is the outermost layer, so the login gate and all other checks see the real /api path.
+    """
+
+    def __init__(self, app: Any) -> None:
+        self.app = app
+
+    async def __call__(self, scope: dict[str, Any], receive: Any, send: Any) -> None:
+        if scope["type"] == "http" and scope["path"].startswith(SITE_PREFIX):
+            cut = len(SITE_PREFIX) - len("/api/")
+            scope = {**scope, "path": scope["path"][cut:], "raw_path": scope.get("raw_path", b"")[cut:]}
+        await self.app(scope, receive, send)
+
+
 app = FastAPI(title="FirmScope hosted scanner", docs_url=None, redoc_url=None, openapi_url=None)
 store = store_from_environment()  # None without a hosted database: guests only
 _accounts = AuthSettings(lambda: store, hosted=True, origins=ALLOWED_ORIGINS)
 install_auth(app, _accounts)
 app.include_router(library_router(_accounts))
-app.add_middleware(SecurityMiddleware)  # last, so that it also covers the answers of the login gate
+app.add_middleware(SecurityMiddleware)  # after the login gate, so that it also covers its answers
+app.add_middleware(SitePrefixMiddleware)  # last
 _one_scan = asyncio.Semaphore(1)  # one scan at a time per instance: the engines need its CPU and memory
 _visitors = 0
 _open_sockets: dict[str, int] = {}  # per client; entries are removed when the count reaches 0

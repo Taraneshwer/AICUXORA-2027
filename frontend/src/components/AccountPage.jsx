@@ -55,7 +55,7 @@ export default function AccountPage({ user, onSignOut, onDeleted }) {
       </PageHeader>
       <div className="grid gap-10 md:grid-cols-2">
         <Section title="Change your password">
-          <form onSubmit={change.submit} className="space-y-4 border-t border-ink pt-4">
+          <form onSubmit={change.submit} className="space-y-4 pt-1">
             {/* Lets password managers save the new password under the right name. */}
             <input type="text" name="username" autoComplete="username" value={user.username} readOnly hidden />
             <PasswordField id="current" name="current" label="Current password" autoComplete="current-password" />
@@ -68,7 +68,7 @@ export default function AccountPage({ user, onSignOut, onDeleted }) {
           </form>
         </Section>
         <Section title="Delete your account">
-          <form onSubmit={removal.submit} className="space-y-4 border-t border-ink pt-4">
+          <form onSubmit={removal.submit} className="space-y-4 pt-1">
             <p className="text-ink-2">
               Deletes your account with all its scans, comparisons and reports at once. This cannot be undone. Download
               the reports you want to keep first.
