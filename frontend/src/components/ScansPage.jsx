@@ -7,7 +7,7 @@ import Button from "./ui/Button.jsx";
 import { Loading, Notice, PageHeader, Section } from "./ui/layout.jsx";
 import { href } from "../hooks/useHashRoute.js";
 
-export default function ScansPage({ scanId, scan, scanError, scans, upload, onCancel, onDelete }) {
+export default function ScansPage({ scanId, scan, scanError, scans, comparisons, upload, onCancel, onDelete }) {
   if (scanId) {
     if (scanError) {
       return (
@@ -24,7 +24,7 @@ export default function ScansPage({ scanId, scan, scanError, scans, upload, onCa
     <div className="space-y-9">
       <PageHeader title="Scan firmware" />
       <UploadPanel {...upload} />
-      <SampleFirmware />
+      <SampleFirmware comparisons={comparisons} />
       <Section title="Recent scans">
         <ScansTable
           scans={scans.length > 8 ? scans.slice(0, 8) : scans}

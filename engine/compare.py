@@ -22,7 +22,7 @@ from engine.vuln_scanner import _normalize_version
 from engine.yara_scanner import YaraRuleManager
 
 SEVERITY_ORDER = {"critical": 0, "high": 1, "medium": 2, "low": 3, "info": 4}
-_KERNEL_VER_RE = re.compile(r"/lib/modules/\d+\.\d+\.\d+[^/]*/")
+_KERNEL_VER_RE = re.compile(r"/lib/modules/\d+\.\d+\.\d+(?!\d)[^/]*/")
 _SO_VER_RE = re.compile(r"(\.so)(?:\.\d+)+$")
 _ACCOUNT_IN_TITLE_RE = re.compile(r"Account\s+'([^']+)'", re.IGNORECASE)
 # Finding types where one file can hold several different findings of the same type

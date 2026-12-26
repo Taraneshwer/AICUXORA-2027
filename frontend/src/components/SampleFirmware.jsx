@@ -1,4 +1,5 @@
 import React from "react";
+import { href } from "../hooks/useHashRoute.js";
 import { Section } from "./ui/layout.jsx";
 
 const OPENWRT = "https://downloads.openwrt.org/releases";
@@ -36,7 +37,7 @@ const PAIRS = [
 ];
 
 const SINGLES = [
-  ["OpenIPC, IP camera (GK7205V200)", "7 MB", "https://github.com/OpenIPC/firmware/releases/download/latest/openipc.gk7205v200-nor-lite-split.tgz", "Score 51 for the 25 December build. This link always gives the newest build, so the result can change."],
+  ["OpenIPC, IP camera (GK7205V200)", "7 MB", "https://github.com/OpenIPC/firmware/releases/download/latest/openipc.gk7205v200-nor-lite-split.tgz", "Score 79 for the 25 December build. This link always gives the newest build, so the result can change."],
   ["DVRF v0.3, deliberately vulnerable router", "8 MB", "https://raw.githubusercontent.com/praetorian-inc/DVRF/master/Firmware/DVRF_v03.bin", "Score 58."],
 ];
 
@@ -48,7 +49,9 @@ function FileLink({ url, children }) {
   );
 }
 
-export default function SampleFirmware() {
+export default function SampleFirmware({ comparisons = [] }) {
+  const saved = (pair) =>
+    comparisons.find((c) => !c.mine && pair.files.every(([, , , url], i) => url.endsWith(`/${i ? c.updated_filename : c.original_filename}`)));
   return (
     <Section
       title="Sample firmware to try"
@@ -67,7 +70,14 @@ export default function SampleFirmware() {
                 </li>
               ))}
             </ul>
-            <p className="mt-1.5 text-sm">{pair.expect}</p>
+            <p className="mt-1.5 text-sm">
+              {pair.expect}{" "}
+              {saved(pair) && (
+                <a href={href("compare", saved(pair).id)} className="link">
+                  Open the saved result
+                </a>
+              )}
+            </p>
           </div>
         ))}
         <div className="border-b border-rule py-3">

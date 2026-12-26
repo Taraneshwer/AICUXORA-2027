@@ -249,7 +249,7 @@ function ChangeDiagram({ counts, onPick }) {
         type="button"
         onClick={() => onPick(key)}
         aria-label={`${counts[key]} ${b.label.toLowerCase()}, in ${name}. Show the list.`}
-        className={`h-10 text-left font-semibold tabular-nums hover:opacity-85 ${b.fill}`}
+        className={`h-12 text-left text-lg font-semibold tabular-nums transition-opacity hover:opacity-85 ${b.fill}`}
       >
         <span className={key === "unconfirmed" ? "ml-1.5 bg-sheet px-1" : "px-2"}>{counts[key]}</span>
       </button>
@@ -259,7 +259,7 @@ function ChangeDiagram({ counts, onPick }) {
     <>
       <div className="self-center text-sm text-ink-2">{name}</div>
       <div className="grid" style={{ gridTemplateColumns: columns }}>
-        {order.map((k) => (present.includes(k) ? segment(k, name) : <div key={k} className="h-10 border-y border-dashed border-rule" />))}
+        {order.map((k) => (present.includes(k) ? segment(k, name) : <div key={k} className="h-12 border-y border-dashed border-rule" />))}
       </div>
     </>
   );

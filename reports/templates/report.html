@@ -375,6 +375,13 @@
     {% endif %}
 
     <h2>Detailed Security Findings ({{ findings | length }})</h2>
+    {% if owasp_summary %}
+    <p class="submeta" style="font-size: 12px; margin: 0 0 10px;">
+      <strong>OWASP IoT Top 10 (2018):</strong>
+      {% for key, count in owasp_summary %}{{ key[0] }} {{ key[1] }}: <strong>{{ count }}</strong>{{ "; " if not loop.last }}{% endfor %}.
+      Unmapped: {{ findings | length - owasp_summary | sum(attribute=1) }}.
+    </p>
+    {% endif %}
     <table class="data-table">
       <thead>
         <tr>
@@ -400,6 +407,8 @@
           <td>
             <strong>{{ f.title }}</strong>
             {% if f.needs_verification %}<span class="pill-verify">Verify</span>{% endif %}
+            {% set owasp = owasp_iot(f) %}
+            {% if owasp %}<div class="submeta">OWASP IoT {{ owasp.id }}: {{ owasp.name }}</div>{% endif %}
             <div class="evidence"><strong>Evidence:</strong> <code>{{ f.evidence }}</code></div>
             <div class="rec"><strong>Remediation:</strong> {{ f.recommendation }}</div>
           </td>

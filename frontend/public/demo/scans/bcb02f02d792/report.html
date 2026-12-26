@@ -387,7 +387,7 @@
 
     
     
-    <h2>ELF Binary Hardening Summary (218 / 218 unique binaries analyzed &bull; 100.0% coverage)</h2>
+    <h2>ELF Binary Hardening Summary (218 / 218 unique binaries analyzed &bull; 100% coverage)</h2>
     
     <table class="data-table">
       <thead>
@@ -1417,6 +1417,13 @@
     
 
     <h2>Detailed Security Findings (171)</h2>
+    
+    <p class="submeta" style="font-size: 12px; margin: 0 0 10px;">
+      <strong>OWASP IoT Top 10 (2018):</strong>
+      I1 Weak, Guessable, or Hardcoded Passwords: <strong>2</strong>; I5 Use of Insecure or Outdated Components: <strong>2</strong>.
+      Unmapped: 167.
+    </p>
+    
     <table class="data-table">
       <thead>
         <tr>
@@ -1442,6 +1449,8 @@
           <td>
             <strong>YARA [YARA-CRED-001]: Firmware Hardcoded Admin Credential Pair</strong>
             <span class="pill-verify">Verify</span>
+            
+            <div class="submeta">OWASP IoT I1: Weak, Guessable, or Hardcoded Passwords</div>
             <div class="evidence"><strong>Evidence:</strong> <code>$p3=adm**** (redacted) — Detects explicit hardcoded default administrative credentials in firmware configs or binaries (excluding Unix chown user:group syntax).</code></div>
             <div class="rec"><strong>Remediation:</strong> Eliminate static hardcoded credentials and require unique per-device password provisioning on first boot.</div>
           </td>
@@ -1468,6 +1477,8 @@
           <td>
             <strong>YARA [YARA-CRED-001]: Firmware Hardcoded Admin Credential Pair</strong>
             <span class="pill-verify">Verify</span>
+            
+            <div class="submeta">OWASP IoT I1: Weak, Guessable, or Hardcoded Passwords</div>
             <div class="evidence"><strong>Evidence:</strong> <code>$p3=adm**** (redacted) — Detects explicit hardcoded default administrative credentials in firmware configs or binaries (excluding Unix chown user:group syntax).</code></div>
             <div class="rec"><strong>Remediation:</strong> Eliminate static hardcoded credentials and require unique per-device password provisioning on first boot.</div>
           </td>
@@ -1494,6 +1505,8 @@
           <td>
             <strong>BusyBox udhcpc out-of-bounds read in DHCP option parsing (busybox 1.7.2)</strong>
             
+            
+            <div class="submeta">OWASP IoT I5: Use of Insecure or Outdated Components</div>
             <div class="evidence"><strong>Evidence:</strong> <code>Detected busybox 1.7.2 via binary_string (affected &lt;= 1.29.3 (fixed in 1.30.0))</code></div>
             <div class="rec"><strong>Remediation:</strong> Upgrade BusyBox to &gt;= 1.30.0 to fix DHCP client memory disclosure.</div>
           </td>
@@ -1520,6 +1533,8 @@
           <td>
             <strong>BusyBox use-after-free in awk applet (busybox 1.7.2)</strong>
             
+            
+            <div class="submeta">OWASP IoT I5: Use of Insecure or Outdated Components</div>
             <div class="evidence"><strong>Evidence:</strong> <code>Detected busybox 1.7.2 via binary_string (affected &lt;= 1.33.1 (fixed in 1.34.0))</code></div>
             <div class="rec"><strong>Remediation:</strong> Upgrade BusyBox to &gt;= 1.34.0 and disable unnecessary applets.</div>
           </td>
@@ -1546,6 +1561,8 @@
           <td>
             <strong>Format-string shell command template detected in ELF binary</strong>
             <span class="pill-verify">Verify</span>
+            
+            
             <div class="evidence"><strong>Evidence:</strong> <code>Template(s): iptables -t nat -D PREROUTING -p tcp -m tcp -d %s --dport %d -j ACCEPT</code></div>
             <div class="rec"><strong>Remediation:</strong> Audit where this format string is populated to ensure untrusted input cannot inject shell metacharacters.</div>
           </td>
@@ -1572,6 +1589,8 @@
           <td>
             <strong>Binary imports inherently unsafe C function(s): mktemp</strong>
             <span class="pill-verify">Verify</span>
+            
+            
             <div class="evidence"><strong>Evidence:</strong> <code>Imported unsafe symbol(s): mktemp (unbounded buffer/temp race risk)</code></div>
             <div class="rec"><strong>Remediation:</strong> Replace gets() with fgets() and mktemp() with mkstemp(), and audit call sites.</div>
           </td>
@@ -1598,6 +1617,8 @@
           <td>
             <strong>Binary imports inherently unsafe C function(s): mktemp</strong>
             <span class="pill-verify">Verify</span>
+            
+            
             <div class="evidence"><strong>Evidence:</strong> <code>Imported unsafe symbol(s): mktemp (unbounded buffer/temp race risk)</code></div>
             <div class="rec"><strong>Remediation:</strong> Replace gets() with fgets() and mktemp() with mkstemp(), and audit call sites.</div>
           </td>
@@ -1624,6 +1645,8 @@
           <td>
             <strong>Hardcoded external IP address found in binary</strong>
             <span class="pill-verify">Verify</span>
+            
+            
             <div class="evidence"><strong>Evidence:</strong> <code>Hardcoded IP(s): 35.0.0.0 (requires manual context review)</code></div>
             <div class="rec"><strong>Remediation:</strong> Verify whether external IP endpoints are legitimate telemetry/vendor endpoints and replace hardcoded IPs with authenticated TLS hostnames.</div>
           </td>
@@ -1650,13 +1673,15 @@
           <td>
             <strong>Network-capable binary imports shell/command execution functions</strong>
             <span class="pill-verify">Verify</span>
+            
+            
             <div class="evidence"><strong>Evidence:</strong> <code>Command exec imports=[&#39;execl&#39;, &#39;execlp&#39;, &#39;execv&#39;, &#39;execve&#39;]; network imports=[&#39;accept&#39;, &#39;bind&#39;, &#39;connect&#39;, &#39;listen&#39;]. Requires manual dataflow review for command injection.</code></div>
             <div class="rec"><strong>Remediation:</strong> Audit call sites of system()/popen()/exec* to verify no untrusted network input reaches shell commands.</div>
           </td>
           <td>
             <code>/bin/busybox</code>
             
-            <div class="submeta">CVSS 5.0</div>
+            <div class="submeta">CVSS 5</div>
             
             <div class="submeta">CWE-78</div>
           </td>
@@ -1676,13 +1701,15 @@
           <td>
             <strong>Network-capable binary imports shell/command execution functions</strong>
             <span class="pill-verify">Verify</span>
+            
+            
             <div class="evidence"><strong>Evidence:</strong> <code>Command exec imports=[&#39;popen&#39;, &#39;system&#39;]; network imports=[&#39;accept&#39;, &#39;bind&#39;, &#39;listen&#39;, &#39;recv&#39;]. Requires manual dataflow review for command injection.</code></div>
             <div class="rec"><strong>Remediation:</strong> Audit call sites of system()/popen()/exec* to verify no untrusted network input reaches shell commands.</div>
           </td>
           <td>
             <code>/usr/sbin/httpd</code>
             
-            <div class="submeta">CVSS 5.0</div>
+            <div class="submeta">CVSS 5</div>
             
             <div class="submeta">CWE-78</div>
           </td>
@@ -1702,13 +1729,15 @@
           <td>
             <strong>Network-capable binary imports shell/command execution functions</strong>
             <span class="pill-verify">Verify</span>
+            
+            
             <div class="evidence"><strong>Evidence:</strong> <code>Command exec imports=[&#39;execl&#39;, &#39;execve&#39;, &#39;system&#39;]; network imports=[&#39;connect&#39;, &#39;socket&#39;]. Requires manual dataflow review for command injection.</code></div>
             <div class="rec"><strong>Remediation:</strong> Audit call sites of system()/popen()/exec* to verify no untrusted network input reaches shell commands.</div>
           </td>
           <td>
             <code>/usr/sbin/pppd</code>
             
-            <div class="submeta">CVSS 5.0</div>
+            <div class="submeta">CVSS 5</div>
             
             <div class="submeta">CWE-78</div>
           </td>
@@ -1728,13 +1757,15 @@
           <td>
             <strong>Network-capable binary imports shell/command execution functions</strong>
             <span class="pill-verify">Verify</span>
+            
+            
             <div class="evidence"><strong>Evidence:</strong> <code>Command exec imports=[&#39;system&#39;]; network imports=[&#39;bind&#39;, &#39;connect&#39;, &#39;recv&#39;, &#39;recvfrom&#39;]. Requires manual dataflow review for command injection.</code></div>
             <div class="rec"><strong>Remediation:</strong> Audit call sites of system()/popen()/exec* to verify no untrusted network input reaches shell commands.</div>
           </td>
           <td>
             <code>/usr/sbin/tftpd</code>
             
-            <div class="submeta">CVSS 5.0</div>
+            <div class="submeta">CVSS 5</div>
             
             <div class="submeta">CWE-78</div>
           </td>
@@ -1754,13 +1785,15 @@
           <td>
             <strong>Network-capable binary imports shell/command execution functions</strong>
             <span class="pill-verify">Verify</span>
+            
+            
             <div class="evidence"><strong>Evidence:</strong> <code>Command exec imports=[&#39;system&#39;]; network imports=[&#39;bind&#39;, &#39;recv&#39;, &#39;recvmsg&#39;, &#39;sendto&#39;]. Requires manual dataflow review for command injection.</code></div>
             <div class="rec"><strong>Remediation:</strong> Audit call sites of system()/popen()/exec* to verify no untrusted network input reaches shell commands.</div>
           </td>
           <td>
             <code>/bin/wps_monitor</code>
             
-            <div class="submeta">CVSS 5.0</div>
+            <div class="submeta">CVSS 5</div>
             
             <div class="submeta">CWE-78</div>
           </td>
@@ -1780,13 +1813,15 @@
           <td>
             <strong>Network-capable binary imports shell/command execution functions</strong>
             <span class="pill-verify">Verify</span>
+            
+            
             <div class="evidence"><strong>Evidence:</strong> <code>Command exec imports=[&#39;system&#39;]; network imports=[&#39;bind&#39;, &#39;recvfrom&#39;, &#39;sendto&#39;, &#39;socket&#39;]. Requires manual dataflow review for command injection.</code></div>
             <div class="rec"><strong>Remediation:</strong> Audit call sites of system()/popen()/exec* to verify no untrusted network input reaches shell commands.</div>
           </td>
           <td>
             <code>/sbin/6rd_nud</code>
             
-            <div class="submeta">CVSS 5.0</div>
+            <div class="submeta">CVSS 5</div>
             
             <div class="submeta">CWE-78</div>
           </td>
@@ -1806,13 +1841,15 @@
           <td>
             <strong>Network-capable binary imports shell/command execution functions</strong>
             <span class="pill-verify">Verify</span>
+            
+            
             <div class="evidence"><strong>Evidence:</strong> <code>Command exec imports=[&#39;execl&#39;, &#39;execlp&#39;, &#39;execvp&#39;, &#39;system&#39;]; network imports=[&#39;bind&#39;, &#39;recv&#39;, &#39;socket&#39;]. Requires manual dataflow review for command injection.</code></div>
             <div class="rec"><strong>Remediation:</strong> Audit call sites of system()/popen()/exec* to verify no untrusted network input reaches shell commands.</div>
           </td>
           <td>
             <code>/sbin/hotplug2</code>
             
-            <div class="submeta">CVSS 5.0</div>
+            <div class="submeta">CVSS 5</div>
             
             <div class="submeta">CWE-78</div>
           </td>
@@ -1832,13 +1869,15 @@
           <td>
             <strong>Network-capable binary imports shell/command execution functions</strong>
             <span class="pill-verify">Verify</span>
+            
+            
             <div class="evidence"><strong>Evidence:</strong> <code>Command exec imports=[&#39;execve&#39;, &#39;popen&#39;, &#39;system&#39;]; network imports=[&#39;bind&#39;, &#39;connect&#39;, &#39;recvfrom&#39;, &#39;recvmsg&#39;]. Requires manual dataflow review for command injection.</code></div>
             <div class="rec"><strong>Remediation:</strong> Audit call sites of system()/popen()/exec* to verify no untrusted network input reaches shell commands.</div>
           </td>
           <td>
             <code>/sbin/rc</code>
             
-            <div class="submeta">CVSS 5.0</div>
+            <div class="submeta">CVSS 5</div>
             
             <div class="submeta">CWE-78</div>
           </td>
@@ -1858,13 +1897,15 @@
           <td>
             <strong>Network-capable binary imports shell/command execution functions</strong>
             <span class="pill-verify">Verify</span>
+            
+            
             <div class="evidence"><strong>Evidence:</strong> <code>Command exec imports=[&#39;system&#39;]; network imports=[&#39;bind&#39;, &#39;connect&#39;, &#39;recv&#39;, &#39;recvfrom&#39;]. Requires manual dataflow review for command injection.</code></div>
             <div class="rec"><strong>Remediation:</strong> Audit call sites of system()/popen()/exec* to verify no untrusted network input reaches shell commands.</div>
           </td>
           <td>
             <code>/usr/sbin/bpalogin</code>
             
-            <div class="submeta">CVSS 5.0</div>
+            <div class="submeta">CVSS 5</div>
             
             <div class="submeta">CWE-78</div>
           </td>
@@ -1884,13 +1925,15 @@
           <td>
             <strong>Network-capable binary imports shell/command execution functions</strong>
             <span class="pill-verify">Verify</span>
+            
+            
             <div class="evidence"><strong>Evidence:</strong> <code>Command exec imports=[&#39;execve&#39;]; network imports=[&#39;recv&#39;, &#39;sendto&#39;, &#39;socket&#39;]. Requires manual dataflow review for command injection.</code></div>
             <div class="rec"><strong>Remediation:</strong> Audit call sites of system()/popen()/exec* to verify no untrusted network input reaches shell commands.</div>
           </td>
           <td>
             <code>/usr/sbin/dhclient</code>
             
-            <div class="submeta">CVSS 5.0</div>
+            <div class="submeta">CVSS 5</div>
             
             <div class="submeta">CWE-78</div>
           </td>
@@ -1910,13 +1953,15 @@
           <td>
             <strong>Network-capable binary imports shell/command execution functions</strong>
             <span class="pill-verify">Verify</span>
+            
+            
             <div class="evidence"><strong>Evidence:</strong> <code>Command exec imports=[&#39;system&#39;]; network imports=[&#39;recv&#39;, &#39;sendto&#39;, &#39;socket&#39;]. Requires manual dataflow review for command injection.</code></div>
             <div class="rec"><strong>Remediation:</strong> Audit call sites of system()/popen()/exec* to verify no untrusted network input reaches shell commands.</div>
           </td>
           <td>
             <code>/usr/sbin/dhcpd</code>
             
-            <div class="submeta">CVSS 5.0</div>
+            <div class="submeta">CVSS 5</div>
             
             <div class="submeta">CWE-78</div>
           </td>
@@ -1936,13 +1981,15 @@
           <td>
             <strong>Network-capable binary imports shell/command execution functions</strong>
             <span class="pill-verify">Verify</span>
+            
+            
             <div class="evidence"><strong>Evidence:</strong> <code>Command exec imports=[&#39;execl&#39;, &#39;system&#39;]; network imports=[&#39;connect&#39;, &#39;recv&#39;, &#39;send&#39;, &#39;socket&#39;]. Requires manual dataflow review for command injection.</code></div>
             <div class="rec"><strong>Remediation:</strong> Audit call sites of system()/popen()/exec* to verify no untrusted network input reaches shell commands.</div>
           </td>
           <td>
             <code>/usr/sbin/ez-ipupdate</code>
             
-            <div class="submeta">CVSS 5.0</div>
+            <div class="submeta">CVSS 5</div>
             
             <div class="submeta">CWE-78</div>
           </td>
@@ -1962,13 +2009,15 @@
           <td>
             <strong>Network-capable binary imports shell/command execution functions</strong>
             <span class="pill-verify">Verify</span>
+            
+            
             <div class="evidence"><strong>Evidence:</strong> <code>Command exec imports=[&#39;system&#39;]; network imports=[&#39;recvmsg&#39;, &#39;sendto&#39;, &#39;socket&#39;]. Requires manual dataflow review for command injection.</code></div>
             <div class="rec"><strong>Remediation:</strong> Audit call sites of system()/popen()/exec* to verify no untrusted network input reaches shell commands.</div>
           </td>
           <td>
             <code>/usr/sbin/igmpxmld</code>
             
-            <div class="submeta">CVSS 5.0</div>
+            <div class="submeta">CVSS 5</div>
             
             <div class="submeta">CWE-78</div>
           </td>
@@ -1988,13 +2037,15 @@
           <td>
             <strong>Network-capable binary imports shell/command execution functions</strong>
             <span class="pill-verify">Verify</span>
+            
+            
             <div class="evidence"><strong>Evidence:</strong> <code>Command exec imports=[&#39;execv&#39;]; network imports=[&#39;socket&#39;]. Requires manual dataflow review for command injection.</code></div>
             <div class="rec"><strong>Remediation:</strong> Audit call sites of system()/popen()/exec* to verify no untrusted network input reaches shell commands.</div>
           </td>
           <td>
             <code>/usr/sbin/ip6tables</code>
             
-            <div class="submeta">CVSS 5.0</div>
+            <div class="submeta">CVSS 5</div>
             
             <div class="submeta">CWE-78</div>
           </td>
@@ -2014,13 +2065,15 @@
           <td>
             <strong>Network-capable binary imports shell/command execution functions</strong>
             <span class="pill-verify">Verify</span>
+            
+            
             <div class="evidence"><strong>Evidence:</strong> <code>Command exec imports=[&#39;execv&#39;]; network imports=[&#39;socket&#39;]. Requires manual dataflow review for command injection.</code></div>
             <div class="rec"><strong>Remediation:</strong> Audit call sites of system()/popen()/exec* to verify no untrusted network input reaches shell commands.</div>
           </td>
           <td>
             <code>/usr/sbin/ip6tables-restore</code>
             
-            <div class="submeta">CVSS 5.0</div>
+            <div class="submeta">CVSS 5</div>
             
             <div class="submeta">CWE-78</div>
           </td>
@@ -2040,13 +2093,15 @@
           <td>
             <strong>Network-capable binary imports shell/command execution functions</strong>
             <span class="pill-verify">Verify</span>
+            
+            
             <div class="evidence"><strong>Evidence:</strong> <code>Command exec imports=[&#39;execv&#39;]; network imports=[&#39;socket&#39;]. Requires manual dataflow review for command injection.</code></div>
             <div class="rec"><strong>Remediation:</strong> Audit call sites of system()/popen()/exec* to verify no untrusted network input reaches shell commands.</div>
           </td>
           <td>
             <code>/usr/sbin/iptables</code>
             
-            <div class="submeta">CVSS 5.0</div>
+            <div class="submeta">CVSS 5</div>
             
             <div class="submeta">CWE-78</div>
           </td>
@@ -2066,13 +2121,15 @@
           <td>
             <strong>Network-capable binary imports shell/command execution functions</strong>
             <span class="pill-verify">Verify</span>
+            
+            
             <div class="evidence"><strong>Evidence:</strong> <code>Command exec imports=[&#39;execv&#39;]; network imports=[&#39;socket&#39;]. Requires manual dataflow review for command injection.</code></div>
             <div class="rec"><strong>Remediation:</strong> Audit call sites of system()/popen()/exec* to verify no untrusted network input reaches shell commands.</div>
           </td>
           <td>
             <code>/usr/sbin/iptables-restore</code>
             
-            <div class="submeta">CVSS 5.0</div>
+            <div class="submeta">CVSS 5</div>
             
             <div class="submeta">CWE-78</div>
           </td>
@@ -2092,13 +2149,15 @@
           <td>
             <strong>Network-capable binary imports shell/command execution functions</strong>
             <span class="pill-verify">Verify</span>
+            
+            
             <div class="evidence"><strong>Evidence:</strong> <code>Command exec imports=[&#39;system&#39;]; network imports=[&#39;bind&#39;, &#39;recvmsg&#39;, &#39;sendto&#39;, &#39;socket&#39;]. Requires manual dataflow review for command injection.</code></div>
             <div class="rec"><strong>Remediation:</strong> Audit call sites of system()/popen()/exec* to verify no untrusted network input reaches shell commands.</div>
           </td>
           <td>
             <code>/usr/sbin/nlinkd</code>
             
-            <div class="submeta">CVSS 5.0</div>
+            <div class="submeta">CVSS 5</div>
             
             <div class="submeta">CWE-78</div>
           </td>
@@ -2118,13 +2177,15 @@
           <td>
             <strong>Network-capable binary imports shell/command execution functions</strong>
             <span class="pill-verify">Verify</span>
+            
+            
             <div class="evidence"><strong>Evidence:</strong> <code>Command exec imports=[&#39;execve&#39;, &#39;system&#39;]; network imports=[&#39;bind&#39;, &#39;connect&#39;, &#39;recvfrom&#39;, &#39;sendto&#39;]. Requires manual dataflow review for command injection.</code></div>
             <div class="rec"><strong>Remediation:</strong> Audit call sites of system()/popen()/exec* to verify no untrusted network input reaches shell commands.</div>
           </td>
           <td>
             <code>/usr/sbin/pppoecd</code>
             
-            <div class="submeta">CVSS 5.0</div>
+            <div class="submeta">CVSS 5</div>
             
             <div class="submeta">CWE-78</div>
           </td>
@@ -2144,13 +2205,15 @@
           <td>
             <strong>Network-capable binary imports shell/command execution functions</strong>
             <span class="pill-verify">Verify</span>
+            
+            
             <div class="evidence"><strong>Evidence:</strong> <code>Command exec imports=[&#39;execvp&#39;]; network imports=[&#39;accept&#39;, &#39;bind&#39;, &#39;connect&#39;, &#39;listen&#39;]. Requires manual dataflow review for command injection.</code></div>
             <div class="rec"><strong>Remediation:</strong> Audit call sites of system()/popen()/exec* to verify no untrusted network input reaches shell commands.</div>
           </td>
           <td>
             <code>/usr/sbin/pptp</code>
             
-            <div class="submeta">CVSS 5.0</div>
+            <div class="submeta">CVSS 5</div>
             
             <div class="submeta">CWE-78</div>
           </td>
@@ -2170,13 +2233,15 @@
           <td>
             <strong>Network-capable binary imports shell/command execution functions</strong>
             <span class="pill-verify">Verify</span>
+            
+            
             <div class="evidence"><strong>Evidence:</strong> <code>Command exec imports=[&#39;popen&#39;]; network imports=[&#39;recvmsg&#39;, &#39;socket&#39;]. Requires manual dataflow review for command injection.</code></div>
             <div class="rec"><strong>Remediation:</strong> Audit call sites of system()/popen()/exec* to verify no untrusted network input reaches shell commands.</div>
           </td>
           <td>
             <code>/usr/sbin/radvd</code>
             
-            <div class="submeta">CVSS 5.0</div>
+            <div class="submeta">CVSS 5</div>
             
             <div class="submeta">CWE-78</div>
           </td>
@@ -2196,13 +2261,15 @@
           <td>
             <strong>Network-capable binary imports shell/command execution functions</strong>
             <span class="pill-verify">Verify</span>
+            
+            
             <div class="evidence"><strong>Evidence:</strong> <code>Command exec imports=[&#39;system&#39;]; network imports=[&#39;bind&#39;, &#39;connect&#39;, &#39;recv&#39;, &#39;send&#39;]. Requires manual dataflow review for command injection.</code></div>
             <div class="rec"><strong>Remediation:</strong> Audit call sites of system()/popen()/exec* to verify no untrusted network input reaches shell commands.</div>
           </td>
           <td>
             <code>/usr/sbin/tzoupdate-1.11</code>
             
-            <div class="submeta">CVSS 5.0</div>
+            <div class="submeta">CVSS 5</div>
             
             <div class="submeta">CWE-78</div>
           </td>
@@ -2222,13 +2289,15 @@
           <td>
             <strong>Network-capable binary imports shell/command execution functions</strong>
             <span class="pill-verify">Verify</span>
+            
+            
             <div class="evidence"><strong>Evidence:</strong> <code>Command exec imports=[&#39;system&#39;]; network imports=[&#39;accept&#39;, &#39;bind&#39;, &#39;listen&#39;, &#39;socket&#39;]. Requires manual dataflow review for command injection.</code></div>
             <div class="rec"><strong>Remediation:</strong> Audit call sites of system()/popen()/exec* to verify no untrusted network input reaches shell commands.</div>
           </td>
           <td>
             <code>/pwnable/ShellCode_Required/socket_cmd</code>
             
-            <div class="submeta">CVSS 5.0</div>
+            <div class="submeta">CVSS 5</div>
             
             <div class="submeta">CWE-78</div>
           </td>
@@ -2248,13 +2317,15 @@
           <td>
             <strong>Network-capable binary imports shell/command execution functions</strong>
             <span class="pill-verify">Verify</span>
+            
+            
             <div class="evidence"><strong>Evidence:</strong> <code>Command exec imports=[&#39;execl&#39;, &#39;execv&#39;, &#39;execvp&#39;, &#39;system&#39;]; network imports=[&#39;accept&#39;, &#39;bind&#39;, &#39;connect&#39;, &#39;listen&#39;]. Requires manual dataflow review for command injection.</code></div>
             <div class="rec"><strong>Remediation:</strong> Audit call sites of system()/popen()/exec* to verify no untrusted network input reaches shell commands.</div>
           </td>
           <td>
             <code>/lib/libbigballofmud.so</code>
             
-            <div class="submeta">CVSS 5.0</div>
+            <div class="submeta">CVSS 5</div>
             
             <div class="submeta">CWE-78</div>
           </td>
@@ -2274,13 +2345,15 @@
           <td>
             <strong>Network-capable binary imports shell/command execution functions</strong>
             <span class="pill-verify">Verify</span>
+            
+            
             <div class="evidence"><strong>Evidence:</strong> <code>Command exec imports=[&#39;execvp&#39;]; network imports=[&#39;bind&#39;, &#39;recvfrom&#39;, &#39;recvmsg&#39;, &#39;sendto&#39;]. Requires manual dataflow review for command injection.</code></div>
             <div class="rec"><strong>Remediation:</strong> Audit call sites of system()/popen()/exec* to verify no untrusted network input reaches shell commands.</div>
           </td>
           <td>
             <code>/usr/lib/libdhcp.so</code>
             
-            <div class="submeta">CVSS 5.0</div>
+            <div class="submeta">CVSS 5</div>
             
             <div class="submeta">CWE-78</div>
           </td>
@@ -2300,13 +2373,15 @@
           <td>
             <strong>Network-capable binary imports shell/command execution functions</strong>
             <span class="pill-verify">Verify</span>
+            
+            
             <div class="evidence"><strong>Evidence:</strong> <code>Command exec imports=[&#39;execvp&#39;, &#39;popen&#39;, &#39;system&#39;]; network imports=[&#39;bind&#39;, &#39;recv&#39;, &#39;recvfrom&#39;, &#39;sendto&#39;]. Requires manual dataflow review for command injection.</code></div>
             <div class="rec"><strong>Remediation:</strong> Audit call sites of system()/popen()/exec* to verify no untrusted network input reaches shell commands.</div>
           </td>
           <td>
             <code>/usr/lib/libshared.so</code>
             
-            <div class="submeta">CVSS 5.0</div>
+            <div class="submeta">CVSS 5</div>
             
             <div class="submeta">CWE-78</div>
           </td>
@@ -2325,6 +2400,8 @@
           </td>
           <td>
             <strong>Missing ELF hardening protections (NX, PIE, Canary, RELRO)</strong>
+            
+            
             
             <div class="evidence"><strong>Evidence:</strong> <code>NX=False, PIE=False, Canary=False, RELRO=none</code></div>
             <div class="rec"><strong>Remediation:</strong> Recompile binary with -fstack-protector-strong, -fPIE -pie, -Wl,-z,relro,-z,now, and non-executable stack.</div>
@@ -2351,6 +2428,8 @@
           </td>
           <td>
             <strong>Missing ELF hardening protections (NX, Canary)</strong>
+            
+            
             
             <div class="evidence"><strong>Evidence:</strong> <code>NX=False, PIE=True, Canary=False, RELRO=partial</code></div>
             <div class="rec"><strong>Remediation:</strong> Recompile binary with -fstack-protector-strong, -fPIE -pie, -Wl,-z,relro,-z,now, and non-executable stack.</div>
@@ -2378,6 +2457,8 @@
           <td>
             <strong>Missing ELF hardening protections (NX, Canary)</strong>
             
+            
+            
             <div class="evidence"><strong>Evidence:</strong> <code>NX=False, PIE=True, Canary=False, RELRO=partial</code></div>
             <div class="rec"><strong>Remediation:</strong> Recompile binary with -fstack-protector-strong, -fPIE -pie, -Wl,-z,relro,-z,now, and non-executable stack.</div>
           </td>
@@ -2403,6 +2484,8 @@
           </td>
           <td>
             <strong>Missing ELF hardening protections (NX, PIE, Canary, RELRO)</strong>
+            
+            
             
             <div class="evidence"><strong>Evidence:</strong> <code>NX=False, PIE=False, Canary=False, RELRO=none</code></div>
             <div class="rec"><strong>Remediation:</strong> Recompile binary with -fstack-protector-strong, -fPIE -pie, -Wl,-z,relro,-z,now, and non-executable stack.</div>
@@ -2430,6 +2513,8 @@
           <td>
             <strong>Missing ELF hardening protections (NX, PIE, Canary, RELRO)</strong>
             
+            
+            
             <div class="evidence"><strong>Evidence:</strong> <code>NX=False, PIE=False, Canary=False, RELRO=none</code></div>
             <div class="rec"><strong>Remediation:</strong> Recompile binary with -fstack-protector-strong, -fPIE -pie, -Wl,-z,relro,-z,now, and non-executable stack.</div>
           </td>
@@ -2455,6 +2540,8 @@
           </td>
           <td>
             <strong>Missing ELF hardening protections (NX, PIE, Canary, RELRO)</strong>
+            
+            
             
             <div class="evidence"><strong>Evidence:</strong> <code>NX=False, PIE=False, Canary=False, RELRO=none</code></div>
             <div class="rec"><strong>Remediation:</strong> Recompile binary with -fstack-protector-strong, -fPIE -pie, -Wl,-z,relro,-z,now, and non-executable stack.</div>
@@ -2482,6 +2569,8 @@
           <td>
             <strong>Missing ELF hardening protections (NX, PIE, Canary, RELRO)</strong>
             
+            
+            
             <div class="evidence"><strong>Evidence:</strong> <code>NX=False, PIE=False, Canary=False, RELRO=none</code></div>
             <div class="rec"><strong>Remediation:</strong> Recompile binary with -fstack-protector-strong, -fPIE -pie, -Wl,-z,relro,-z,now, and non-executable stack.</div>
           </td>
@@ -2507,6 +2596,8 @@
           </td>
           <td>
             <strong>Missing ELF hardening protections (NX, PIE, Canary, RELRO)</strong>
+            
+            
             
             <div class="evidence"><strong>Evidence:</strong> <code>NX=False, PIE=False, Canary=False, RELRO=none</code></div>
             <div class="rec"><strong>Remediation:</strong> Recompile binary with -fstack-protector-strong, -fPIE -pie, -Wl,-z,relro,-z,now, and non-executable stack.</div>
@@ -2534,6 +2625,8 @@
           <td>
             <strong>Missing ELF hardening protections (NX, PIE, Canary, RELRO)</strong>
             
+            
+            
             <div class="evidence"><strong>Evidence:</strong> <code>NX=False, PIE=False, Canary=False, RELRO=none</code></div>
             <div class="rec"><strong>Remediation:</strong> Recompile binary with -fstack-protector-strong, -fPIE -pie, -Wl,-z,relro,-z,now, and non-executable stack.</div>
           </td>
@@ -2560,6 +2653,8 @@
           <td>
             <strong>Missing ELF hardening protections (NX, PIE, Canary, RELRO)</strong>
             
+            
+            
             <div class="evidence"><strong>Evidence:</strong> <code>NX=False, PIE=False, Canary=False, RELRO=none</code></div>
             <div class="rec"><strong>Remediation:</strong> Recompile binary with -fstack-protector-strong, -fPIE -pie, -Wl,-z,relro,-z,now, and non-executable stack.</div>
           </td>
@@ -2585,6 +2680,8 @@
           </td>
           <td>
             <strong>Missing ELF hardening protections (NX, PIE, Canary, RELRO)</strong>
+            
+            
             
             <div class="evidence"><strong>Evidence:</strong> <code>NX=False, PIE=False, Canary=False, RELRO=none</code></div>
             <div class="rec"><strong>Remediation:</strong> Recompile binary with -fstack-protector-strong, -fPIE -pie, -Wl,-z,relro,-z,now, and non-executable stack.</div>
@@ -2612,6 +2709,8 @@
           <td>
             <strong>Missing ELF hardening protections (NX, PIE, Canary, RELRO)</strong>
             
+            
+            
             <div class="evidence"><strong>Evidence:</strong> <code>NX=False, PIE=False, Canary=False, RELRO=none</code></div>
             <div class="rec"><strong>Remediation:</strong> Recompile binary with -fstack-protector-strong, -fPIE -pie, -Wl,-z,relro,-z,now, and non-executable stack.</div>
           </td>
@@ -2637,6 +2736,8 @@
           </td>
           <td>
             <strong>Missing ELF hardening protections (NX, PIE, Canary, RELRO)</strong>
+            
+            
             
             <div class="evidence"><strong>Evidence:</strong> <code>NX=False, PIE=False, Canary=False, RELRO=none</code></div>
             <div class="rec"><strong>Remediation:</strong> Recompile binary with -fstack-protector-strong, -fPIE -pie, -Wl,-z,relro,-z,now, and non-executable stack.</div>
@@ -2664,6 +2765,8 @@
           <td>
             <strong>Missing ELF hardening protections (NX, PIE, Canary, RELRO)</strong>
             
+            
+            
             <div class="evidence"><strong>Evidence:</strong> <code>NX=False, PIE=False, Canary=False, RELRO=none</code></div>
             <div class="rec"><strong>Remediation:</strong> Recompile binary with -fstack-protector-strong, -fPIE -pie, -Wl,-z,relro,-z,now, and non-executable stack.</div>
           </td>
@@ -2689,6 +2792,8 @@
           </td>
           <td>
             <strong>Missing ELF hardening protections (NX, PIE, Canary, RELRO)</strong>
+            
+            
             
             <div class="evidence"><strong>Evidence:</strong> <code>NX=False, PIE=False, Canary=False, RELRO=none</code></div>
             <div class="rec"><strong>Remediation:</strong> Recompile binary with -fstack-protector-strong, -fPIE -pie, -Wl,-z,relro,-z,now, and non-executable stack.</div>
@@ -2716,6 +2821,8 @@
           <td>
             <strong>Missing ELF hardening protections (NX, PIE, Canary, RELRO)</strong>
             
+            
+            
             <div class="evidence"><strong>Evidence:</strong> <code>NX=False, PIE=False, Canary=False, RELRO=none</code></div>
             <div class="rec"><strong>Remediation:</strong> Recompile binary with -fstack-protector-strong, -fPIE -pie, -Wl,-z,relro,-z,now, and non-executable stack.</div>
           </td>
@@ -2742,6 +2849,8 @@
           <td>
             <strong>Missing ELF hardening protections (NX, PIE, Canary, RELRO)</strong>
             
+            
+            
             <div class="evidence"><strong>Evidence:</strong> <code>NX=False, PIE=False, Canary=False, RELRO=none</code></div>
             <div class="rec"><strong>Remediation:</strong> Recompile binary with -fstack-protector-strong, -fPIE -pie, -Wl,-z,relro,-z,now, and non-executable stack.</div>
           </td>
@@ -2767,6 +2876,8 @@
           </td>
           <td>
             <strong>Missing ELF hardening protections (NX, PIE, Canary, RELRO)</strong>
+            
+            
             
             <div class="evidence"><strong>Evidence:</strong> <code>NX=False, PIE=False, Canary=False, RELRO=none</code></div>
             <div class="rec"><strong>Remediation:</strong> Recompile binary with -fstack-protector-strong, -fPIE -pie, -Wl,-z,relro,-z,now, and non-executable stack.</div>
@@ -2794,6 +2905,8 @@
           <td>
             <strong>Missing ELF hardening protections (NX, PIE, Canary, RELRO)</strong>
             
+            
+            
             <div class="evidence"><strong>Evidence:</strong> <code>NX=False, PIE=False, Canary=False, RELRO=none</code></div>
             <div class="rec"><strong>Remediation:</strong> Recompile binary with -fstack-protector-strong, -fPIE -pie, -Wl,-z,relro,-z,now, and non-executable stack.</div>
           </td>
@@ -2819,6 +2932,8 @@
           </td>
           <td>
             <strong>Missing ELF hardening protections (NX, PIE, Canary, RELRO)</strong>
+            
+            
             
             <div class="evidence"><strong>Evidence:</strong> <code>NX=False, PIE=False, Canary=False, RELRO=none</code></div>
             <div class="rec"><strong>Remediation:</strong> Recompile binary with -fstack-protector-strong, -fPIE -pie, -Wl,-z,relro,-z,now, and non-executable stack.</div>
@@ -2846,6 +2961,8 @@
           <td>
             <strong>Missing ELF hardening protections (NX, PIE, Canary, RELRO)</strong>
             
+            
+            
             <div class="evidence"><strong>Evidence:</strong> <code>NX=False, PIE=False, Canary=False, RELRO=none</code></div>
             <div class="rec"><strong>Remediation:</strong> Recompile binary with -fstack-protector-strong, -fPIE -pie, -Wl,-z,relro,-z,now, and non-executable stack.</div>
           </td>
@@ -2871,6 +2988,8 @@
           </td>
           <td>
             <strong>Missing ELF hardening protections (NX, PIE, Canary, RELRO)</strong>
+            
+            
             
             <div class="evidence"><strong>Evidence:</strong> <code>NX=False, PIE=False, Canary=False, RELRO=none</code></div>
             <div class="rec"><strong>Remediation:</strong> Recompile binary with -fstack-protector-strong, -fPIE -pie, -Wl,-z,relro,-z,now, and non-executable stack.</div>
@@ -2898,6 +3017,8 @@
           <td>
             <strong>Missing ELF hardening protections (NX, PIE, Canary, RELRO)</strong>
             
+            
+            
             <div class="evidence"><strong>Evidence:</strong> <code>NX=False, PIE=False, Canary=False, RELRO=none</code></div>
             <div class="rec"><strong>Remediation:</strong> Recompile binary with -fstack-protector-strong, -fPIE -pie, -Wl,-z,relro,-z,now, and non-executable stack.</div>
           </td>
@@ -2923,6 +3044,8 @@
           </td>
           <td>
             <strong>Missing ELF hardening protections (NX, PIE, Canary, RELRO)</strong>
+            
+            
             
             <div class="evidence"><strong>Evidence:</strong> <code>NX=False, PIE=False, Canary=False, RELRO=none</code></div>
             <div class="rec"><strong>Remediation:</strong> Recompile binary with -fstack-protector-strong, -fPIE -pie, -Wl,-z,relro,-z,now, and non-executable stack.</div>
@@ -2950,6 +3073,8 @@
           <td>
             <strong>Missing ELF hardening protections (NX, PIE, Canary, RELRO)</strong>
             
+            
+            
             <div class="evidence"><strong>Evidence:</strong> <code>NX=False, PIE=False, Canary=False, RELRO=none</code></div>
             <div class="rec"><strong>Remediation:</strong> Recompile binary with -fstack-protector-strong, -fPIE -pie, -Wl,-z,relro,-z,now, and non-executable stack.</div>
           </td>
@@ -2975,6 +3100,8 @@
           </td>
           <td>
             <strong>Missing ELF hardening protections (NX, PIE, Canary, RELRO)</strong>
+            
+            
             
             <div class="evidence"><strong>Evidence:</strong> <code>NX=False, PIE=False, Canary=False, RELRO=none</code></div>
             <div class="rec"><strong>Remediation:</strong> Recompile binary with -fstack-protector-strong, -fPIE -pie, -Wl,-z,relro,-z,now, and non-executable stack.</div>
@@ -3002,6 +3129,8 @@
           <td>
             <strong>Missing ELF hardening protections (NX, PIE, Canary, RELRO)</strong>
             
+            
+            
             <div class="evidence"><strong>Evidence:</strong> <code>NX=False, PIE=False, Canary=False, RELRO=none</code></div>
             <div class="rec"><strong>Remediation:</strong> Recompile binary with -fstack-protector-strong, -fPIE -pie, -Wl,-z,relro,-z,now, and non-executable stack.</div>
           </td>
@@ -3027,6 +3156,8 @@
           </td>
           <td>
             <strong>Missing ELF hardening protections (NX, PIE, Canary, RELRO)</strong>
+            
+            
             
             <div class="evidence"><strong>Evidence:</strong> <code>NX=False, PIE=False, Canary=False, RELRO=none</code></div>
             <div class="rec"><strong>Remediation:</strong> Recompile binary with -fstack-protector-strong, -fPIE -pie, -Wl,-z,relro,-z,now, and non-executable stack.</div>
@@ -3054,6 +3185,8 @@
           <td>
             <strong>Missing ELF hardening protections (NX, PIE, Canary, RELRO)</strong>
             
+            
+            
             <div class="evidence"><strong>Evidence:</strong> <code>NX=False, PIE=False, Canary=False, RELRO=none</code></div>
             <div class="rec"><strong>Remediation:</strong> Recompile binary with -fstack-protector-strong, -fPIE -pie, -Wl,-z,relro,-z,now, and non-executable stack.</div>
           </td>
@@ -3079,6 +3212,8 @@
           </td>
           <td>
             <strong>Missing ELF hardening protections (NX, PIE, Canary, RELRO)</strong>
+            
+            
             
             <div class="evidence"><strong>Evidence:</strong> <code>NX=False, PIE=False, Canary=False, RELRO=none</code></div>
             <div class="rec"><strong>Remediation:</strong> Recompile binary with -fstack-protector-strong, -fPIE -pie, -Wl,-z,relro,-z,now, and non-executable stack.</div>
@@ -3106,6 +3241,8 @@
           <td>
             <strong>Missing ELF hardening protections (NX, PIE, Canary, RELRO)</strong>
             
+            
+            
             <div class="evidence"><strong>Evidence:</strong> <code>NX=False, PIE=False, Canary=False, RELRO=none</code></div>
             <div class="rec"><strong>Remediation:</strong> Recompile binary with -fstack-protector-strong, -fPIE -pie, -Wl,-z,relro,-z,now, and non-executable stack.</div>
           </td>
@@ -3131,6 +3268,8 @@
           </td>
           <td>
             <strong>Missing ELF hardening protections (NX, PIE, Canary, RELRO)</strong>
+            
+            
             
             <div class="evidence"><strong>Evidence:</strong> <code>NX=False, PIE=False, Canary=False, RELRO=none</code></div>
             <div class="rec"><strong>Remediation:</strong> Recompile binary with -fstack-protector-strong, -fPIE -pie, -Wl,-z,relro,-z,now, and non-executable stack.</div>
@@ -3158,6 +3297,8 @@
           <td>
             <strong>Missing ELF hardening protections (NX, PIE, Canary, RELRO)</strong>
             
+            
+            
             <div class="evidence"><strong>Evidence:</strong> <code>NX=False, PIE=False, Canary=False, RELRO=none</code></div>
             <div class="rec"><strong>Remediation:</strong> Recompile binary with -fstack-protector-strong, -fPIE -pie, -Wl,-z,relro,-z,now, and non-executable stack.</div>
           </td>
@@ -3183,6 +3324,8 @@
           </td>
           <td>
             <strong>Missing ELF hardening protections (NX, PIE, Canary, RELRO)</strong>
+            
+            
             
             <div class="evidence"><strong>Evidence:</strong> <code>NX=False, PIE=False, Canary=False, RELRO=none</code></div>
             <div class="rec"><strong>Remediation:</strong> Recompile binary with -fstack-protector-strong, -fPIE -pie, -Wl,-z,relro,-z,now, and non-executable stack.</div>
@@ -3210,6 +3353,8 @@
           <td>
             <strong>Missing ELF hardening protections (NX, PIE, Canary, RELRO)</strong>
             
+            
+            
             <div class="evidence"><strong>Evidence:</strong> <code>NX=False, PIE=False, Canary=False, RELRO=none</code></div>
             <div class="rec"><strong>Remediation:</strong> Recompile binary with -fstack-protector-strong, -fPIE -pie, -Wl,-z,relro,-z,now, and non-executable stack.</div>
           </td>
@@ -3235,6 +3380,8 @@
           </td>
           <td>
             <strong>Missing ELF hardening protections (NX, PIE, Canary, RELRO)</strong>
+            
+            
             
             <div class="evidence"><strong>Evidence:</strong> <code>NX=False, PIE=False, Canary=False, RELRO=none</code></div>
             <div class="rec"><strong>Remediation:</strong> Recompile binary with -fstack-protector-strong, -fPIE -pie, -Wl,-z,relro,-z,now, and non-executable stack.</div>
@@ -3262,6 +3409,8 @@
           <td>
             <strong>Missing ELF hardening protections (NX, PIE, Canary, RELRO)</strong>
             
+            
+            
             <div class="evidence"><strong>Evidence:</strong> <code>NX=False, PIE=False, Canary=False, RELRO=none</code></div>
             <div class="rec"><strong>Remediation:</strong> Recompile binary with -fstack-protector-strong, -fPIE -pie, -Wl,-z,relro,-z,now, and non-executable stack.</div>
           </td>
@@ -3287,6 +3436,8 @@
           </td>
           <td>
             <strong>Missing ELF hardening protections (NX, PIE, Canary, RELRO)</strong>
+            
+            
             
             <div class="evidence"><strong>Evidence:</strong> <code>NX=False, PIE=False, Canary=False, RELRO=none</code></div>
             <div class="rec"><strong>Remediation:</strong> Recompile binary with -fstack-protector-strong, -fPIE -pie, -Wl,-z,relro,-z,now, and non-executable stack.</div>
@@ -3314,6 +3465,8 @@
           <td>
             <strong>Missing ELF hardening protections (NX, PIE, Canary, RELRO)</strong>
             
+            
+            
             <div class="evidence"><strong>Evidence:</strong> <code>NX=False, PIE=False, Canary=False, RELRO=none</code></div>
             <div class="rec"><strong>Remediation:</strong> Recompile binary with -fstack-protector-strong, -fPIE -pie, -Wl,-z,relro,-z,now, and non-executable stack.</div>
           </td>
@@ -3339,6 +3492,8 @@
           </td>
           <td>
             <strong>Missing ELF hardening protections (NX, PIE, Canary, RELRO)</strong>
+            
+            
             
             <div class="evidence"><strong>Evidence:</strong> <code>NX=False, PIE=False, Canary=False, RELRO=none</code></div>
             <div class="rec"><strong>Remediation:</strong> Recompile binary with -fstack-protector-strong, -fPIE -pie, -Wl,-z,relro,-z,now, and non-executable stack.</div>
@@ -3366,6 +3521,8 @@
           <td>
             <strong>Missing ELF hardening protections (NX, PIE, Canary, RELRO)</strong>
             
+            
+            
             <div class="evidence"><strong>Evidence:</strong> <code>NX=False, PIE=False, Canary=False, RELRO=none</code></div>
             <div class="rec"><strong>Remediation:</strong> Recompile binary with -fstack-protector-strong, -fPIE -pie, -Wl,-z,relro,-z,now, and non-executable stack.</div>
           </td>
@@ -3391,6 +3548,8 @@
           </td>
           <td>
             <strong>Missing ELF hardening protections (NX, PIE, Canary, RELRO)</strong>
+            
+            
             
             <div class="evidence"><strong>Evidence:</strong> <code>NX=False, PIE=False, Canary=False, RELRO=none</code></div>
             <div class="rec"><strong>Remediation:</strong> Recompile binary with -fstack-protector-strong, -fPIE -pie, -Wl,-z,relro,-z,now, and non-executable stack.</div>
@@ -3418,6 +3577,8 @@
           <td>
             <strong>Missing ELF hardening protections (NX, PIE, Canary, RELRO)</strong>
             
+            
+            
             <div class="evidence"><strong>Evidence:</strong> <code>NX=False, PIE=False, Canary=False, RELRO=none</code></div>
             <div class="rec"><strong>Remediation:</strong> Recompile binary with -fstack-protector-strong, -fPIE -pie, -Wl,-z,relro,-z,now, and non-executable stack.</div>
           </td>
@@ -3444,6 +3605,8 @@
           <td>
             <strong>Missing ELF hardening protections (NX, PIE, Canary, RELRO)</strong>
             
+            
+            
             <div class="evidence"><strong>Evidence:</strong> <code>NX=False, PIE=False, Canary=False, RELRO=none</code></div>
             <div class="rec"><strong>Remediation:</strong> Recompile binary with -fstack-protector-strong, -fPIE -pie, -Wl,-z,relro,-z,now, and non-executable stack.</div>
           </td>
@@ -3469,6 +3632,8 @@
           </td>
           <td>
             <strong>Missing ELF hardening protections (NX, PIE, Canary, RELRO)</strong>
+            
+            
             
             <div class="evidence"><strong>Evidence:</strong> <code>NX=False, PIE=False, Canary=False, RELRO=none</code></div>
             <div class="rec"><strong>Remediation:</strong> Recompile binary with -fstack-protector-strong, -fPIE -pie, -Wl,-z,relro,-z,now, and non-executable stack.</div>
@@ -3496,6 +3661,8 @@
           <td>
             <strong>Missing ELF hardening protections (NX, PIE, Canary, RELRO)</strong>
             
+            
+            
             <div class="evidence"><strong>Evidence:</strong> <code>NX=False, PIE=False, Canary=False, RELRO=none</code></div>
             <div class="rec"><strong>Remediation:</strong> Recompile binary with -fstack-protector-strong, -fPIE -pie, -Wl,-z,relro,-z,now, and non-executable stack.</div>
           </td>
@@ -3522,6 +3689,8 @@
           <td>
             <strong>Missing ELF hardening protections (NX, PIE, Canary, RELRO)</strong>
             
+            
+            
             <div class="evidence"><strong>Evidence:</strong> <code>NX=False, PIE=False, Canary=False, RELRO=none</code></div>
             <div class="rec"><strong>Remediation:</strong> Recompile binary with -fstack-protector-strong, -fPIE -pie, -Wl,-z,relro,-z,now, and non-executable stack.</div>
           </td>
@@ -3547,6 +3716,8 @@
           </td>
           <td>
             <strong>Missing ELF hardening protections (NX, PIE, Canary, RELRO)</strong>
+            
+            
             
             <div class="evidence"><strong>Evidence:</strong> <code>NX=False, PIE=False, Canary=False, RELRO=none</code></div>
             <div class="rec"><strong>Remediation:</strong> Recompile binary with -fstack-protector-strong, -fPIE -pie, -Wl,-z,relro,-z,now, and non-executable stack.</div>
@@ -3574,6 +3745,8 @@
           <td>
             <strong>Missing ELF hardening protections (NX, PIE, Canary, RELRO)</strong>
             
+            
+            
             <div class="evidence"><strong>Evidence:</strong> <code>NX=False, PIE=False, Canary=False, RELRO=none</code></div>
             <div class="rec"><strong>Remediation:</strong> Recompile binary with -fstack-protector-strong, -fPIE -pie, -Wl,-z,relro,-z,now, and non-executable stack.</div>
           </td>
@@ -3599,6 +3772,8 @@
           </td>
           <td>
             <strong>Missing ELF hardening protections (NX, PIE, Canary, RELRO)</strong>
+            
+            
             
             <div class="evidence"><strong>Evidence:</strong> <code>NX=False, PIE=False, Canary=False, RELRO=none</code></div>
             <div class="rec"><strong>Remediation:</strong> Recompile binary with -fstack-protector-strong, -fPIE -pie, -Wl,-z,relro,-z,now, and non-executable stack.</div>
@@ -3626,6 +3801,8 @@
           <td>
             <strong>Missing ELF hardening protections (NX, PIE, Canary, RELRO)</strong>
             
+            
+            
             <div class="evidence"><strong>Evidence:</strong> <code>NX=False, PIE=False, Canary=False, RELRO=none</code></div>
             <div class="rec"><strong>Remediation:</strong> Recompile binary with -fstack-protector-strong, -fPIE -pie, -Wl,-z,relro,-z,now, and non-executable stack.</div>
           </td>
@@ -3651,6 +3828,8 @@
           </td>
           <td>
             <strong>Missing ELF hardening protections (NX, PIE, Canary, RELRO)</strong>
+            
+            
             
             <div class="evidence"><strong>Evidence:</strong> <code>NX=False, PIE=False, Canary=False, RELRO=none</code></div>
             <div class="rec"><strong>Remediation:</strong> Recompile binary with -fstack-protector-strong, -fPIE -pie, -Wl,-z,relro,-z,now, and non-executable stack.</div>
@@ -3678,6 +3857,8 @@
           <td>
             <strong>Missing ELF hardening protections (NX, PIE, Canary, RELRO)</strong>
             
+            
+            
             <div class="evidence"><strong>Evidence:</strong> <code>NX=False, PIE=False, Canary=False, RELRO=none</code></div>
             <div class="rec"><strong>Remediation:</strong> Recompile binary with -fstack-protector-strong, -fPIE -pie, -Wl,-z,relro,-z,now, and non-executable stack.</div>
           </td>
@@ -3703,6 +3884,8 @@
           </td>
           <td>
             <strong>Missing ELF hardening protections (NX, PIE, Canary, RELRO)</strong>
+            
+            
             
             <div class="evidence"><strong>Evidence:</strong> <code>NX=False, PIE=False, Canary=False, RELRO=none</code></div>
             <div class="rec"><strong>Remediation:</strong> Recompile binary with -fstack-protector-strong, -fPIE -pie, -Wl,-z,relro,-z,now, and non-executable stack.</div>
@@ -3730,6 +3913,8 @@
           <td>
             <strong>Missing ELF hardening protections (NX, PIE, Canary, RELRO)</strong>
             
+            
+            
             <div class="evidence"><strong>Evidence:</strong> <code>NX=False, PIE=False, Canary=False, RELRO=none</code></div>
             <div class="rec"><strong>Remediation:</strong> Recompile binary with -fstack-protector-strong, -fPIE -pie, -Wl,-z,relro,-z,now, and non-executable stack.</div>
           </td>
@@ -3756,6 +3941,8 @@
           <td>
             <strong>Missing ELF hardening protections (NX, PIE, Canary, RELRO)</strong>
             
+            
+            
             <div class="evidence"><strong>Evidence:</strong> <code>NX=False, PIE=False, Canary=False, RELRO=none</code></div>
             <div class="rec"><strong>Remediation:</strong> Recompile binary with -fstack-protector-strong, -fPIE -pie, -Wl,-z,relro,-z,now, and non-executable stack.</div>
           </td>
@@ -3781,6 +3968,8 @@
           </td>
           <td>
             <strong>Missing ELF hardening protections (NX, PIE, Canary, RELRO)</strong>
+            
+            
             
             <div class="evidence"><strong>Evidence:</strong> <code>NX=False, PIE=False, Canary=False, RELRO=none</code></div>
             <div class="rec"><strong>Remediation:</strong> Recompile binary with -fstack-protector-strong, -fPIE -pie, -Wl,-z,relro,-z,now, and non-executable stack.</div>
@@ -3808,6 +3997,8 @@
           <td>
             <strong>Missing ELF hardening protections (NX, PIE, Canary, RELRO)</strong>
             
+            
+            
             <div class="evidence"><strong>Evidence:</strong> <code>NX=False, PIE=False, Canary=False, RELRO=none</code></div>
             <div class="rec"><strong>Remediation:</strong> Recompile binary with -fstack-protector-strong, -fPIE -pie, -Wl,-z,relro,-z,now, and non-executable stack.</div>
           </td>
@@ -3833,6 +4024,8 @@
           </td>
           <td>
             <strong>Missing ELF hardening protections (NX, PIE, Canary, RELRO)</strong>
+            
+            
             
             <div class="evidence"><strong>Evidence:</strong> <code>NX=False, PIE=False, Canary=False, RELRO=none</code></div>
             <div class="rec"><strong>Remediation:</strong> Recompile binary with -fstack-protector-strong, -fPIE -pie, -Wl,-z,relro,-z,now, and non-executable stack.</div>
@@ -3860,6 +4053,8 @@
           <td>
             <strong>Missing ELF hardening protections (NX, PIE, Canary, RELRO)</strong>
             
+            
+            
             <div class="evidence"><strong>Evidence:</strong> <code>NX=False, PIE=False, Canary=False, RELRO=none</code></div>
             <div class="rec"><strong>Remediation:</strong> Recompile binary with -fstack-protector-strong, -fPIE -pie, -Wl,-z,relro,-z,now, and non-executable stack.</div>
           </td>
@@ -3885,6 +4080,8 @@
           </td>
           <td>
             <strong>Missing ELF hardening protections (NX, PIE, Canary, RELRO)</strong>
+            
+            
             
             <div class="evidence"><strong>Evidence:</strong> <code>NX=False, PIE=False, Canary=False, RELRO=none</code></div>
             <div class="rec"><strong>Remediation:</strong> Recompile binary with -fstack-protector-strong, -fPIE -pie, -Wl,-z,relro,-z,now, and non-executable stack.</div>
@@ -3912,6 +4109,8 @@
           <td>
             <strong>Missing ELF hardening protections (NX, PIE, Canary, RELRO)</strong>
             
+            
+            
             <div class="evidence"><strong>Evidence:</strong> <code>NX=False, PIE=False, Canary=False, RELRO=none</code></div>
             <div class="rec"><strong>Remediation:</strong> Recompile binary with -fstack-protector-strong, -fPIE -pie, -Wl,-z,relro,-z,now, and non-executable stack.</div>
           </td>
@@ -3937,6 +4136,8 @@
           </td>
           <td>
             <strong>Missing ELF hardening protections (NX, PIE, Canary, RELRO)</strong>
+            
+            
             
             <div class="evidence"><strong>Evidence:</strong> <code>NX=False, PIE=False, Canary=False, RELRO=none</code></div>
             <div class="rec"><strong>Remediation:</strong> Recompile binary with -fstack-protector-strong, -fPIE -pie, -Wl,-z,relro,-z,now, and non-executable stack.</div>
@@ -3964,6 +4165,8 @@
           <td>
             <strong>Missing ELF hardening protections (NX, PIE, Canary, RELRO)</strong>
             
+            
+            
             <div class="evidence"><strong>Evidence:</strong> <code>NX=False, PIE=False, Canary=False, RELRO=none</code></div>
             <div class="rec"><strong>Remediation:</strong> Recompile binary with -fstack-protector-strong, -fPIE -pie, -Wl,-z,relro,-z,now, and non-executable stack.</div>
           </td>
@@ -3989,6 +4192,8 @@
           </td>
           <td>
             <strong>Missing ELF hardening protections (NX, PIE, Canary, RELRO)</strong>
+            
+            
             
             <div class="evidence"><strong>Evidence:</strong> <code>NX=False, PIE=False, Canary=False, RELRO=none</code></div>
             <div class="rec"><strong>Remediation:</strong> Recompile binary with -fstack-protector-strong, -fPIE -pie, -Wl,-z,relro,-z,now, and non-executable stack.</div>
@@ -4016,6 +4221,8 @@
           <td>
             <strong>Missing ELF hardening protections (NX, PIE, Canary, RELRO)</strong>
             
+            
+            
             <div class="evidence"><strong>Evidence:</strong> <code>NX=False, PIE=False, Canary=False, RELRO=none</code></div>
             <div class="rec"><strong>Remediation:</strong> Recompile binary with -fstack-protector-strong, -fPIE -pie, -Wl,-z,relro,-z,now, and non-executable stack.</div>
           </td>
@@ -4042,6 +4249,8 @@
           <td>
             <strong>Missing ELF hardening protections (NX, PIE, Canary, RELRO)</strong>
             
+            
+            
             <div class="evidence"><strong>Evidence:</strong> <code>NX=False, PIE=False, Canary=False, RELRO=none</code></div>
             <div class="rec"><strong>Remediation:</strong> Recompile binary with -fstack-protector-strong, -fPIE -pie, -Wl,-z,relro,-z,now, and non-executable stack.</div>
           </td>
@@ -4067,6 +4276,8 @@
           </td>
           <td>
             <strong>Missing ELF hardening protections (NX, PIE, Canary, RELRO)</strong>
+            
+            
             
             <div class="evidence"><strong>Evidence:</strong> <code>NX=False, PIE=False, Canary=False, RELRO=none</code></div>
             <div class="rec"><strong>Remediation:</strong> Recompile binary with -fstack-protector-strong, -fPIE -pie, -Wl,-z,relro,-z,now, and non-executable stack.</div>
@@ -4094,6 +4305,8 @@
           <td>
             <strong>Missing ELF hardening protections (NX, PIE, Canary, RELRO)</strong>
             
+            
+            
             <div class="evidence"><strong>Evidence:</strong> <code>NX=False, PIE=False, Canary=False, RELRO=none</code></div>
             <div class="rec"><strong>Remediation:</strong> Recompile binary with -fstack-protector-strong, -fPIE -pie, -Wl,-z,relro,-z,now, and non-executable stack.</div>
           </td>
@@ -4120,6 +4333,8 @@
           <td>
             <strong>Missing ELF hardening protections (NX, PIE, Canary, RELRO)</strong>
             
+            
+            
             <div class="evidence"><strong>Evidence:</strong> <code>NX=False, PIE=False, Canary=False, RELRO=none</code></div>
             <div class="rec"><strong>Remediation:</strong> Recompile binary with -fstack-protector-strong, -fPIE -pie, -Wl,-z,relro,-z,now, and non-executable stack.</div>
           </td>
@@ -4145,6 +4360,8 @@
           </td>
           <td>
             <strong>Missing ELF hardening protections (NX, PIE, Canary, RELRO)</strong>
+            
+            
             
             <div class="evidence"><strong>Evidence:</strong> <code>NX=False, PIE=False, Canary=False, RELRO=none</code></div>
             <div class="rec"><strong>Remediation:</strong> Recompile binary with -fstack-protector-strong, -fPIE -pie, -Wl,-z,relro,-z,now, and non-executable stack.</div>
@@ -4172,6 +4389,8 @@
           <td>
             <strong>Missing ELF hardening protections (NX, PIE, Canary, RELRO)</strong>
             
+            
+            
             <div class="evidence"><strong>Evidence:</strong> <code>NX=False, PIE=False, Canary=False, RELRO=none</code></div>
             <div class="rec"><strong>Remediation:</strong> Recompile binary with -fstack-protector-strong, -fPIE -pie, -Wl,-z,relro,-z,now, and non-executable stack.</div>
           </td>
@@ -4197,6 +4416,8 @@
           </td>
           <td>
             <strong>Missing ELF hardening protections (NX, PIE, Canary, RELRO)</strong>
+            
+            
             
             <div class="evidence"><strong>Evidence:</strong> <code>NX=False, PIE=False, Canary=False, RELRO=none</code></div>
             <div class="rec"><strong>Remediation:</strong> Recompile binary with -fstack-protector-strong, -fPIE -pie, -Wl,-z,relro,-z,now, and non-executable stack.</div>
@@ -4224,6 +4445,8 @@
           <td>
             <strong>Missing ELF hardening protections (NX, PIE, Canary, RELRO)</strong>
             
+            
+            
             <div class="evidence"><strong>Evidence:</strong> <code>NX=False, PIE=False, Canary=False, RELRO=none</code></div>
             <div class="rec"><strong>Remediation:</strong> Recompile binary with -fstack-protector-strong, -fPIE -pie, -Wl,-z,relro,-z,now, and non-executable stack.</div>
           </td>
@@ -4249,6 +4472,8 @@
           </td>
           <td>
             <strong>Missing ELF hardening protections (NX, PIE, Canary, RELRO)</strong>
+            
+            
             
             <div class="evidence"><strong>Evidence:</strong> <code>NX=False, PIE=False, Canary=False, RELRO=none</code></div>
             <div class="rec"><strong>Remediation:</strong> Recompile binary with -fstack-protector-strong, -fPIE -pie, -Wl,-z,relro,-z,now, and non-executable stack.</div>
@@ -4276,6 +4501,8 @@
           <td>
             <strong>Missing ELF hardening protections (NX, PIE, Canary, RELRO)</strong>
             
+            
+            
             <div class="evidence"><strong>Evidence:</strong> <code>NX=False, PIE=False, Canary=False, RELRO=none</code></div>
             <div class="rec"><strong>Remediation:</strong> Recompile binary with -fstack-protector-strong, -fPIE -pie, -Wl,-z,relro,-z,now, and non-executable stack.</div>
           </td>
@@ -4301,6 +4528,8 @@
           </td>
           <td>
             <strong>Missing ELF hardening protections (NX, PIE, Canary, RELRO)</strong>
+            
+            
             
             <div class="evidence"><strong>Evidence:</strong> <code>NX=False, PIE=False, Canary=False, RELRO=none</code></div>
             <div class="rec"><strong>Remediation:</strong> Recompile binary with -fstack-protector-strong, -fPIE -pie, -Wl,-z,relro,-z,now, and non-executable stack.</div>
@@ -4328,6 +4557,8 @@
           <td>
             <strong>Missing ELF hardening protections (NX, PIE, Canary, RELRO)</strong>
             
+            
+            
             <div class="evidence"><strong>Evidence:</strong> <code>NX=False, PIE=False, Canary=False, RELRO=none</code></div>
             <div class="rec"><strong>Remediation:</strong> Recompile binary with -fstack-protector-strong, -fPIE -pie, -Wl,-z,relro,-z,now, and non-executable stack.</div>
           </td>
@@ -4353,6 +4584,8 @@
           </td>
           <td>
             <strong>Missing ELF hardening protections (NX, PIE, Canary, RELRO)</strong>
+            
+            
             
             <div class="evidence"><strong>Evidence:</strong> <code>NX=False, PIE=False, Canary=False, RELRO=none</code></div>
             <div class="rec"><strong>Remediation:</strong> Recompile binary with -fstack-protector-strong, -fPIE -pie, -Wl,-z,relro,-z,now, and non-executable stack.</div>
@@ -4380,6 +4613,8 @@
           <td>
             <strong>Missing ELF hardening protections (NX, PIE, Canary, RELRO)</strong>
             
+            
+            
             <div class="evidence"><strong>Evidence:</strong> <code>NX=False, PIE=False, Canary=False, RELRO=none</code></div>
             <div class="rec"><strong>Remediation:</strong> Recompile binary with -fstack-protector-strong, -fPIE -pie, -Wl,-z,relro,-z,now, and non-executable stack.</div>
           </td>
@@ -4405,6 +4640,8 @@
           </td>
           <td>
             <strong>Missing ELF hardening protections (NX, PIE, Canary, RELRO)</strong>
+            
+            
             
             <div class="evidence"><strong>Evidence:</strong> <code>NX=False, PIE=False, Canary=False, RELRO=none</code></div>
             <div class="rec"><strong>Remediation:</strong> Recompile binary with -fstack-protector-strong, -fPIE -pie, -Wl,-z,relro,-z,now, and non-executable stack.</div>
@@ -4432,6 +4669,8 @@
           <td>
             <strong>Missing ELF hardening protections (NX, PIE, Canary, RELRO)</strong>
             
+            
+            
             <div class="evidence"><strong>Evidence:</strong> <code>NX=False, PIE=False, Canary=False, RELRO=none</code></div>
             <div class="rec"><strong>Remediation:</strong> Recompile binary with -fstack-protector-strong, -fPIE -pie, -Wl,-z,relro,-z,now, and non-executable stack.</div>
           </td>
@@ -4457,6 +4696,8 @@
           </td>
           <td>
             <strong>Missing ELF hardening protections (NX, Canary)</strong>
+            
+            
             
             <div class="evidence"><strong>Evidence:</strong> <code>NX=False, PIE=True, Canary=False, RELRO=partial</code></div>
             <div class="rec"><strong>Remediation:</strong> Recompile binary with -fstack-protector-strong, -fPIE -pie, -Wl,-z,relro,-z,now, and non-executable stack.</div>
@@ -4484,6 +4725,8 @@
           <td>
             <strong>Network binary uses unsafe string functions without full memory hardening</strong>
             <span class="pill-verify">Verify</span>
+            
+            
             <div class="evidence"><strong>Evidence:</strong> <code>Imports [&#39;sprintf&#39;, &#39;sscanf&#39;, &#39;strcat&#39;, &#39;strcpy&#39;] with NX=False, Canary=False (requires manual verification)</code></div>
             <div class="rec"><strong>Remediation:</strong> Enable stack canaries and NX, and migrate strcpy/strcat/sprintf calls to bounded alternatives (strlcpy/snprintf).</div>
           </td>
@@ -4510,6 +4753,8 @@
           <td>
             <strong>Network binary uses unsafe string functions without full memory hardening</strong>
             <span class="pill-verify">Verify</span>
+            
+            
             <div class="evidence"><strong>Evidence:</strong> <code>Imports [&#39;sscanf&#39;] with NX=False, Canary=False (requires manual verification)</code></div>
             <div class="rec"><strong>Remediation:</strong> Enable stack canaries and NX, and migrate strcpy/strcat/sprintf calls to bounded alternatives (strlcpy/snprintf).</div>
           </td>
@@ -4536,6 +4781,8 @@
           <td>
             <strong>Network binary uses unsafe string functions without full memory hardening</strong>
             <span class="pill-verify">Verify</span>
+            
+            
             <div class="evidence"><strong>Evidence:</strong> <code>Imports [&#39;sscanf&#39;, &#39;strcpy&#39;] with NX=False, Canary=False (requires manual verification)</code></div>
             <div class="rec"><strong>Remediation:</strong> Enable stack canaries and NX, and migrate strcpy/strcat/sprintf calls to bounded alternatives (strlcpy/snprintf).</div>
           </td>
@@ -4562,6 +4809,8 @@
           <td>
             <strong>Network binary uses unsafe string functions without full memory hardening</strong>
             <span class="pill-verify">Verify</span>
+            
+            
             <div class="evidence"><strong>Evidence:</strong> <code>Imports [&#39;sprintf&#39;, &#39;sscanf&#39;, &#39;strcat&#39;, &#39;strcpy&#39;, &#39;vsprintf&#39;] with NX=False, Canary=False (requires manual verification)</code></div>
             <div class="rec"><strong>Remediation:</strong> Enable stack canaries and NX, and migrate strcpy/strcat/sprintf calls to bounded alternatives (strlcpy/snprintf).</div>
           </td>
@@ -4588,6 +4837,8 @@
           <td>
             <strong>Network binary uses unsafe string functions without full memory hardening</strong>
             <span class="pill-verify">Verify</span>
+            
+            
             <div class="evidence"><strong>Evidence:</strong> <code>Imports [&#39;sprintf&#39;, &#39;sscanf&#39;, &#39;strcpy&#39;] with NX=False, Canary=False (requires manual verification)</code></div>
             <div class="rec"><strong>Remediation:</strong> Enable stack canaries and NX, and migrate strcpy/strcat/sprintf calls to bounded alternatives (strlcpy/snprintf).</div>
           </td>
@@ -4614,6 +4865,8 @@
           <td>
             <strong>Network binary uses unsafe string functions without full memory hardening</strong>
             <span class="pill-verify">Verify</span>
+            
+            
             <div class="evidence"><strong>Evidence:</strong> <code>Imports [&#39;sprintf&#39;, &#39;sscanf&#39;, &#39;strcpy&#39;] with NX=False, Canary=False (requires manual verification)</code></div>
             <div class="rec"><strong>Remediation:</strong> Enable stack canaries and NX, and migrate strcpy/strcat/sprintf calls to bounded alternatives (strlcpy/snprintf).</div>
           </td>
@@ -4640,6 +4893,8 @@
           <td>
             <strong>Network binary uses unsafe string functions without full memory hardening</strong>
             <span class="pill-verify">Verify</span>
+            
+            
             <div class="evidence"><strong>Evidence:</strong> <code>Imports [&#39;sprintf&#39;, &#39;strcat&#39;, &#39;strcpy&#39;] with NX=False, Canary=False (requires manual verification)</code></div>
             <div class="rec"><strong>Remediation:</strong> Enable stack canaries and NX, and migrate strcpy/strcat/sprintf calls to bounded alternatives (strlcpy/snprintf).</div>
           </td>
@@ -4666,6 +4921,8 @@
           <td>
             <strong>Network binary uses unsafe string functions without full memory hardening</strong>
             <span class="pill-verify">Verify</span>
+            
+            
             <div class="evidence"><strong>Evidence:</strong> <code>Imports [&#39;sprintf&#39;, &#39;sscanf&#39;, &#39;strcat&#39;, &#39;strcpy&#39;] with NX=False, Canary=False (requires manual verification)</code></div>
             <div class="rec"><strong>Remediation:</strong> Enable stack canaries and NX, and migrate strcpy/strcat/sprintf calls to bounded alternatives (strlcpy/snprintf).</div>
           </td>
@@ -4692,6 +4949,8 @@
           <td>
             <strong>Network binary uses unsafe string functions without full memory hardening</strong>
             <span class="pill-verify">Verify</span>
+            
+            
             <div class="evidence"><strong>Evidence:</strong> <code>Imports [&#39;sprintf&#39;] with NX=False, Canary=False (requires manual verification)</code></div>
             <div class="rec"><strong>Remediation:</strong> Enable stack canaries and NX, and migrate strcpy/strcat/sprintf calls to bounded alternatives (strlcpy/snprintf).</div>
           </td>
@@ -4718,6 +4977,8 @@
           <td>
             <strong>Network binary uses unsafe string functions without full memory hardening</strong>
             <span class="pill-verify">Verify</span>
+            
+            
             <div class="evidence"><strong>Evidence:</strong> <code>Imports [&#39;strcpy&#39;] with NX=False, Canary=False (requires manual verification)</code></div>
             <div class="rec"><strong>Remediation:</strong> Enable stack canaries and NX, and migrate strcpy/strcat/sprintf calls to bounded alternatives (strlcpy/snprintf).</div>
           </td>
@@ -4744,6 +5005,8 @@
           <td>
             <strong>Network binary uses unsafe string functions without full memory hardening</strong>
             <span class="pill-verify">Verify</span>
+            
+            
             <div class="evidence"><strong>Evidence:</strong> <code>Imports [&#39;sprintf&#39;, &#39;sscanf&#39;, &#39;strcat&#39;, &#39;strcpy&#39;] with NX=False, Canary=False (requires manual verification)</code></div>
             <div class="rec"><strong>Remediation:</strong> Enable stack canaries and NX, and migrate strcpy/strcat/sprintf calls to bounded alternatives (strlcpy/snprintf).</div>
           </td>
@@ -4770,6 +5033,8 @@
           <td>
             <strong>Network binary uses unsafe string functions without full memory hardening</strong>
             <span class="pill-verify">Verify</span>
+            
+            
             <div class="evidence"><strong>Evidence:</strong> <code>Imports [&#39;sscanf&#39;, &#39;strcpy&#39;] with NX=False, Canary=False (requires manual verification)</code></div>
             <div class="rec"><strong>Remediation:</strong> Enable stack canaries and NX, and migrate strcpy/strcat/sprintf calls to bounded alternatives (strlcpy/snprintf).</div>
           </td>
@@ -4796,6 +5061,8 @@
           <td>
             <strong>Network binary uses unsafe string functions without full memory hardening</strong>
             <span class="pill-verify">Verify</span>
+            
+            
             <div class="evidence"><strong>Evidence:</strong> <code>Imports [&#39;sprintf&#39;, &#39;sscanf&#39;, &#39;strcat&#39;, &#39;strcpy&#39;] with NX=False, Canary=False (requires manual verification)</code></div>
             <div class="rec"><strong>Remediation:</strong> Enable stack canaries and NX, and migrate strcpy/strcat/sprintf calls to bounded alternatives (strlcpy/snprintf).</div>
           </td>
@@ -4822,6 +5089,8 @@
           <td>
             <strong>Network binary uses unsafe string functions without full memory hardening</strong>
             <span class="pill-verify">Verify</span>
+            
+            
             <div class="evidence"><strong>Evidence:</strong> <code>Imports [&#39;sprintf&#39;, &#39;sscanf&#39;, &#39;strcat&#39;, &#39;strcpy&#39;, &#39;vsprintf&#39;] with NX=False, Canary=False (requires manual verification)</code></div>
             <div class="rec"><strong>Remediation:</strong> Enable stack canaries and NX, and migrate strcpy/strcat/sprintf calls to bounded alternatives (strlcpy/snprintf).</div>
           </td>
@@ -4848,6 +5117,8 @@
           <td>
             <strong>Network binary uses unsafe string functions without full memory hardening</strong>
             <span class="pill-verify">Verify</span>
+            
+            
             <div class="evidence"><strong>Evidence:</strong> <code>Imports [&#39;sscanf&#39;] with NX=False, Canary=False (requires manual verification)</code></div>
             <div class="rec"><strong>Remediation:</strong> Enable stack canaries and NX, and migrate strcpy/strcat/sprintf calls to bounded alternatives (strlcpy/snprintf).</div>
           </td>
@@ -4874,6 +5145,8 @@
           <td>
             <strong>Network binary uses unsafe string functions without full memory hardening</strong>
             <span class="pill-verify">Verify</span>
+            
+            
             <div class="evidence"><strong>Evidence:</strong> <code>Imports [&#39;sprintf&#39;, &#39;strcat&#39;, &#39;strcpy&#39;] with NX=False, Canary=False (requires manual verification)</code></div>
             <div class="rec"><strong>Remediation:</strong> Enable stack canaries and NX, and migrate strcpy/strcat/sprintf calls to bounded alternatives (strlcpy/snprintf).</div>
           </td>
@@ -4900,6 +5173,8 @@
           <td>
             <strong>Network binary uses unsafe string functions without full memory hardening</strong>
             <span class="pill-verify">Verify</span>
+            
+            
             <div class="evidence"><strong>Evidence:</strong> <code>Imports [&#39;sprintf&#39;, &#39;strcat&#39;, &#39;strcpy&#39;] with NX=False, Canary=False (requires manual verification)</code></div>
             <div class="rec"><strong>Remediation:</strong> Enable stack canaries and NX, and migrate strcpy/strcat/sprintf calls to bounded alternatives (strlcpy/snprintf).</div>
           </td>
@@ -4926,6 +5201,8 @@
           <td>
             <strong>Network binary uses unsafe string functions without full memory hardening</strong>
             <span class="pill-verify">Verify</span>
+            
+            
             <div class="evidence"><strong>Evidence:</strong> <code>Imports [&#39;sprintf&#39;, &#39;sscanf&#39;, &#39;strcat&#39;, &#39;strcpy&#39;] with NX=False, Canary=False (requires manual verification)</code></div>
             <div class="rec"><strong>Remediation:</strong> Enable stack canaries and NX, and migrate strcpy/strcat/sprintf calls to bounded alternatives (strlcpy/snprintf).</div>
           </td>
@@ -4952,6 +5229,8 @@
           <td>
             <strong>Binary imports deprecated cryptographic primitive(s): MD5_Init</strong>
             <span class="pill-verify">Verify</span>
+            
+            
             <div class="evidence"><strong>Evidence:</strong> <code>Weak crypto symbols: MD5_Init</code></div>
             <div class="rec"><strong>Remediation:</strong> Verify whether weak primitives (MD5/DES/RC4) are used for security-critical operations and migrate to SHA-256/AES-GCM.</div>
           </td>
@@ -4978,6 +5257,8 @@
           <td>
             <strong>Network binary uses unsafe string functions without full memory hardening</strong>
             <span class="pill-verify">Verify</span>
+            
+            
             <div class="evidence"><strong>Evidence:</strong> <code>Imports [&#39;sprintf&#39;, &#39;sscanf&#39;, &#39;strcpy&#39;] with NX=False, Canary=False (requires manual verification)</code></div>
             <div class="rec"><strong>Remediation:</strong> Enable stack canaries and NX, and migrate strcpy/strcat/sprintf calls to bounded alternatives (strlcpy/snprintf).</div>
           </td>
@@ -5004,6 +5285,8 @@
           <td>
             <strong>Network binary uses unsafe string functions without full memory hardening</strong>
             <span class="pill-verify">Verify</span>
+            
+            
             <div class="evidence"><strong>Evidence:</strong> <code>Imports [&#39;strcpy&#39;] with NX=False, Canary=False (requires manual verification)</code></div>
             <div class="rec"><strong>Remediation:</strong> Enable stack canaries and NX, and migrate strcpy/strcat/sprintf calls to bounded alternatives (strlcpy/snprintf).</div>
           </td>
@@ -5030,6 +5313,8 @@
           <td>
             <strong>Network binary uses unsafe string functions without full memory hardening</strong>
             <span class="pill-verify">Verify</span>
+            
+            
             <div class="evidence"><strong>Evidence:</strong> <code>Imports [&#39;sprintf&#39;, &#39;sscanf&#39;, &#39;strcpy&#39;] with NX=False, Canary=False (requires manual verification)</code></div>
             <div class="rec"><strong>Remediation:</strong> Enable stack canaries and NX, and migrate strcpy/strcat/sprintf calls to bounded alternatives (strlcpy/snprintf).</div>
           </td>
@@ -5056,6 +5341,8 @@
           <td>
             <strong>Network binary uses unsafe string functions without full memory hardening</strong>
             <span class="pill-verify">Verify</span>
+            
+            
             <div class="evidence"><strong>Evidence:</strong> <code>Imports [&#39;sprintf&#39;, &#39;sscanf&#39;, &#39;strcat&#39;, &#39;strcpy&#39;] with NX=False, Canary=False (requires manual verification)</code></div>
             <div class="rec"><strong>Remediation:</strong> Enable stack canaries and NX, and migrate strcpy/strcat/sprintf calls to bounded alternatives (strlcpy/snprintf).</div>
           </td>
@@ -5082,6 +5369,8 @@
           <td>
             <strong>Network binary uses unsafe string functions without full memory hardening</strong>
             <span class="pill-verify">Verify</span>
+            
+            
             <div class="evidence"><strong>Evidence:</strong> <code>Imports [&#39;sprintf&#39;, &#39;sscanf&#39;, &#39;strcat&#39;, &#39;strcpy&#39;] with NX=False, Canary=False (requires manual verification)</code></div>
             <div class="rec"><strong>Remediation:</strong> Enable stack canaries and NX, and migrate strcpy/strcat/sprintf calls to bounded alternatives (strlcpy/snprintf).</div>
           </td>
@@ -5108,6 +5397,8 @@
           <td>
             <strong>Network binary uses unsafe string functions without full memory hardening</strong>
             <span class="pill-verify">Verify</span>
+            
+            
             <div class="evidence"><strong>Evidence:</strong> <code>Imports [&#39;sprintf&#39;, &#39;sscanf&#39;, &#39;strcat&#39;, &#39;strcpy&#39;] with NX=False, Canary=False (requires manual verification)</code></div>
             <div class="rec"><strong>Remediation:</strong> Enable stack canaries and NX, and migrate strcpy/strcat/sprintf calls to bounded alternatives (strlcpy/snprintf).</div>
           </td>
@@ -5134,6 +5425,8 @@
           <td>
             <strong>Network binary uses unsafe string functions without full memory hardening</strong>
             <span class="pill-verify">Verify</span>
+            
+            
             <div class="evidence"><strong>Evidence:</strong> <code>Imports [&#39;sprintf&#39;, &#39;sscanf&#39;, &#39;strcat&#39;, &#39;strcpy&#39;] with NX=False, Canary=False (requires manual verification)</code></div>
             <div class="rec"><strong>Remediation:</strong> Enable stack canaries and NX, and migrate strcpy/strcat/sprintf calls to bounded alternatives (strlcpy/snprintf).</div>
           </td>
@@ -5160,6 +5453,8 @@
           <td>
             <strong>Network binary uses unsafe string functions without full memory hardening</strong>
             <span class="pill-verify">Verify</span>
+            
+            
             <div class="evidence"><strong>Evidence:</strong> <code>Imports [&#39;sprintf&#39;, &#39;sscanf&#39;, &#39;strcat&#39;, &#39;strcpy&#39;] with NX=False, Canary=False (requires manual verification)</code></div>
             <div class="rec"><strong>Remediation:</strong> Enable stack canaries and NX, and migrate strcpy/strcat/sprintf calls to bounded alternatives (strlcpy/snprintf).</div>
           </td>
@@ -5186,6 +5481,8 @@
           <td>
             <strong>Network binary uses unsafe string functions without full memory hardening</strong>
             <span class="pill-verify">Verify</span>
+            
+            
             <div class="evidence"><strong>Evidence:</strong> <code>Imports [&#39;sprintf&#39;, &#39;sscanf&#39;, &#39;strcpy&#39;] with NX=False, Canary=False (requires manual verification)</code></div>
             <div class="rec"><strong>Remediation:</strong> Enable stack canaries and NX, and migrate strcpy/strcat/sprintf calls to bounded alternatives (strlcpy/snprintf).</div>
           </td>
@@ -5212,6 +5509,8 @@
           <td>
             <strong>Network binary uses unsafe string functions without full memory hardening</strong>
             <span class="pill-verify">Verify</span>
+            
+            
             <div class="evidence"><strong>Evidence:</strong> <code>Imports [&#39;sscanf&#39;, &#39;strcpy&#39;] with NX=False, Canary=False (requires manual verification)</code></div>
             <div class="rec"><strong>Remediation:</strong> Enable stack canaries and NX, and migrate strcpy/strcat/sprintf calls to bounded alternatives (strlcpy/snprintf).</div>
           </td>
@@ -5238,6 +5537,8 @@
           <td>
             <strong>Network binary uses unsafe string functions without full memory hardening</strong>
             <span class="pill-verify">Verify</span>
+            
+            
             <div class="evidence"><strong>Evidence:</strong> <code>Imports [&#39;strcpy&#39;] with NX=False, Canary=False (requires manual verification)</code></div>
             <div class="rec"><strong>Remediation:</strong> Enable stack canaries and NX, and migrate strcpy/strcat/sprintf calls to bounded alternatives (strlcpy/snprintf).</div>
           </td>
@@ -5264,6 +5565,8 @@
           <td>
             <strong>Network binary uses unsafe string functions without full memory hardening</strong>
             <span class="pill-verify">Verify</span>
+            
+            
             <div class="evidence"><strong>Evidence:</strong> <code>Imports [&#39;sprintf&#39;, &#39;sscanf&#39;, &#39;strcpy&#39;] with NX=False, Canary=False (requires manual verification)</code></div>
             <div class="rec"><strong>Remediation:</strong> Enable stack canaries and NX, and migrate strcpy/strcat/sprintf calls to bounded alternatives (strlcpy/snprintf).</div>
           </td>
@@ -5290,6 +5593,8 @@
           <td>
             <strong>Network binary uses unsafe string functions without full memory hardening</strong>
             <span class="pill-verify">Verify</span>
+            
+            
             <div class="evidence"><strong>Evidence:</strong> <code>Imports [&#39;sprintf&#39;, &#39;sscanf&#39;] with NX=False, Canary=False (requires manual verification)</code></div>
             <div class="rec"><strong>Remediation:</strong> Enable stack canaries and NX, and migrate strcpy/strcat/sprintf calls to bounded alternatives (strlcpy/snprintf).</div>
           </td>
@@ -5316,6 +5621,8 @@
           <td>
             <strong>Network binary uses unsafe string functions without full memory hardening</strong>
             <span class="pill-verify">Verify</span>
+            
+            
             <div class="evidence"><strong>Evidence:</strong> <code>Imports [&#39;sscanf&#39;] with NX=False, Canary=False (requires manual verification)</code></div>
             <div class="rec"><strong>Remediation:</strong> Enable stack canaries and NX, and migrate strcpy/strcat/sprintf calls to bounded alternatives (strlcpy/snprintf).</div>
           </td>
@@ -5342,6 +5649,8 @@
           <td>
             <strong>Network binary uses unsafe string functions without full memory hardening</strong>
             <span class="pill-verify">Verify</span>
+            
+            
             <div class="evidence"><strong>Evidence:</strong> <code>Imports [&#39;sprintf&#39;, &#39;sscanf&#39;, &#39;strcpy&#39;] with NX=False, Canary=False (requires manual verification)</code></div>
             <div class="rec"><strong>Remediation:</strong> Enable stack canaries and NX, and migrate strcpy/strcat/sprintf calls to bounded alternatives (strlcpy/snprintf).</div>
           </td>
@@ -5368,6 +5677,8 @@
           <td>
             <strong>Network binary uses unsafe string functions without full memory hardening</strong>
             <span class="pill-verify">Verify</span>
+            
+            
             <div class="evidence"><strong>Evidence:</strong> <code>Imports [&#39;strcpy&#39;] with NX=False, Canary=False (requires manual verification)</code></div>
             <div class="rec"><strong>Remediation:</strong> Enable stack canaries and NX, and migrate strcpy/strcat/sprintf calls to bounded alternatives (strlcpy/snprintf).</div>
           </td>
@@ -5394,6 +5705,8 @@
           <td>
             <strong>Network binary uses unsafe string functions without full memory hardening</strong>
             <span class="pill-verify">Verify</span>
+            
+            
             <div class="evidence"><strong>Evidence:</strong> <code>Imports [&#39;sscanf&#39;] with NX=False, Canary=False (requires manual verification)</code></div>
             <div class="rec"><strong>Remediation:</strong> Enable stack canaries and NX, and migrate strcpy/strcat/sprintf calls to bounded alternatives (strlcpy/snprintf).</div>
           </td>
@@ -5420,6 +5733,8 @@
           <td>
             <strong>Network binary uses unsafe string functions without full memory hardening</strong>
             <span class="pill-verify">Verify</span>
+            
+            
             <div class="evidence"><strong>Evidence:</strong> <code>Imports [&#39;sprintf&#39;] with NX=False, Canary=False (requires manual verification)</code></div>
             <div class="rec"><strong>Remediation:</strong> Enable stack canaries and NX, and migrate strcpy/strcat/sprintf calls to bounded alternatives (strlcpy/snprintf).</div>
           </td>
@@ -5446,6 +5761,8 @@
           <td>
             <strong>Network binary uses unsafe string functions without full memory hardening</strong>
             <span class="pill-verify">Verify</span>
+            
+            
             <div class="evidence"><strong>Evidence:</strong> <code>Imports [&#39;sprintf&#39;, &#39;sscanf&#39;, &#39;strcat&#39;, &#39;strcpy&#39;] with NX=False, Canary=False (requires manual verification)</code></div>
             <div class="rec"><strong>Remediation:</strong> Enable stack canaries and NX, and migrate strcpy/strcat/sprintf calls to bounded alternatives (strlcpy/snprintf).</div>
           </td>
@@ -5472,6 +5789,8 @@
           <td>
             <strong>Network binary uses unsafe string functions without full memory hardening</strong>
             <span class="pill-verify">Verify</span>
+            
+            
             <div class="evidence"><strong>Evidence:</strong> <code>Imports [&#39;sprintf&#39;, &#39;sscanf&#39;, &#39;strcpy&#39;] with NX=False, Canary=False (requires manual verification)</code></div>
             <div class="rec"><strong>Remediation:</strong> Enable stack canaries and NX, and migrate strcpy/strcat/sprintf calls to bounded alternatives (strlcpy/snprintf).</div>
           </td>
@@ -5498,6 +5817,8 @@
           <td>
             <strong>Network binary uses unsafe string functions without full memory hardening</strong>
             <span class="pill-verify">Verify</span>
+            
+            
             <div class="evidence"><strong>Evidence:</strong> <code>Imports [&#39;sprintf&#39;, &#39;strcpy&#39;] with NX=False, Canary=False (requires manual verification)</code></div>
             <div class="rec"><strong>Remediation:</strong> Enable stack canaries and NX, and migrate strcpy/strcat/sprintf calls to bounded alternatives (strlcpy/snprintf).</div>
           </td>
@@ -5524,6 +5845,8 @@
           <td>
             <strong>Network binary uses unsafe string functions without full memory hardening</strong>
             <span class="pill-verify">Verify</span>
+            
+            
             <div class="evidence"><strong>Evidence:</strong> <code>Imports [&#39;strcpy&#39;] with NX=False, Canary=False (requires manual verification)</code></div>
             <div class="rec"><strong>Remediation:</strong> Enable stack canaries and NX, and migrate strcpy/strcat/sprintf calls to bounded alternatives (strlcpy/snprintf).</div>
           </td>
@@ -5550,6 +5873,8 @@
           <td>
             <strong>Network binary uses unsafe string functions without full memory hardening</strong>
             <span class="pill-verify">Verify</span>
+            
+            
             <div class="evidence"><strong>Evidence:</strong> <code>Imports [&#39;sscanf&#39;] with NX=False, Canary=False (requires manual verification)</code></div>
             <div class="rec"><strong>Remediation:</strong> Enable stack canaries and NX, and migrate strcpy/strcat/sprintf calls to bounded alternatives (strlcpy/snprintf).</div>
           </td>
@@ -5576,6 +5901,8 @@
           <td>
             <strong>Network binary uses unsafe string functions without full memory hardening</strong>
             <span class="pill-verify">Verify</span>
+            
+            
             <div class="evidence"><strong>Evidence:</strong> <code>Imports [&#39;sprintf&#39;] with NX=False, Canary=False (requires manual verification)</code></div>
             <div class="rec"><strong>Remediation:</strong> Enable stack canaries and NX, and migrate strcpy/strcat/sprintf calls to bounded alternatives (strlcpy/snprintf).</div>
           </td>
@@ -5602,6 +5929,8 @@
           <td>
             <strong>Network binary uses unsafe string functions without full memory hardening</strong>
             <span class="pill-verify">Verify</span>
+            
+            
             <div class="evidence"><strong>Evidence:</strong> <code>Imports [&#39;sprintf&#39;, &#39;sscanf&#39;, &#39;strcat&#39;, &#39;strcpy&#39;] with NX=False, Canary=False (requires manual verification)</code></div>
             <div class="rec"><strong>Remediation:</strong> Enable stack canaries and NX, and migrate strcpy/strcat/sprintf calls to bounded alternatives (strlcpy/snprintf).</div>
           </td>
@@ -5628,6 +5957,8 @@
           <td>
             <strong>Network binary uses unsafe string functions without full memory hardening</strong>
             <span class="pill-verify">Verify</span>
+            
+            
             <div class="evidence"><strong>Evidence:</strong> <code>Imports [&#39;sprintf&#39;, &#39;sscanf&#39;] with NX=False, Canary=False (requires manual verification)</code></div>
             <div class="rec"><strong>Remediation:</strong> Enable stack canaries and NX, and migrate strcpy/strcat/sprintf calls to bounded alternatives (strlcpy/snprintf).</div>
           </td>
@@ -5654,6 +5985,8 @@
           <td>
             <strong>Network binary uses unsafe string functions without full memory hardening</strong>
             <span class="pill-verify">Verify</span>
+            
+            
             <div class="evidence"><strong>Evidence:</strong> <code>Imports [&#39;sprintf&#39;, &#39;strcat&#39;, &#39;strcpy&#39;, &#39;vsprintf&#39;] with NX=False, Canary=False (requires manual verification)</code></div>
             <div class="rec"><strong>Remediation:</strong> Enable stack canaries and NX, and migrate strcpy/strcat/sprintf calls to bounded alternatives (strlcpy/snprintf).</div>
           </td>
@@ -5680,6 +6013,8 @@
           <td>
             <strong>Binary imports deprecated cryptographic primitive(s): MD5_Init</strong>
             <span class="pill-verify">Verify</span>
+            
+            
             <div class="evidence"><strong>Evidence:</strong> <code>Weak crypto symbols: MD5_Init</code></div>
             <div class="rec"><strong>Remediation:</strong> Verify whether weak primitives (MD5/DES/RC4) are used for security-critical operations and migrate to SHA-256/AES-GCM.</div>
           </td>
@@ -5706,6 +6041,8 @@
           <td>
             <strong>Network binary uses unsafe string functions without full memory hardening</strong>
             <span class="pill-verify">Verify</span>
+            
+            
             <div class="evidence"><strong>Evidence:</strong> <code>Imports [&#39;strcpy&#39;] with NX=False, Canary=False (requires manual verification)</code></div>
             <div class="rec"><strong>Remediation:</strong> Enable stack canaries and NX, and migrate strcpy/strcat/sprintf calls to bounded alternatives (strlcpy/snprintf).</div>
           </td>
@@ -5732,6 +6069,8 @@
           <td>
             <strong>Network binary uses unsafe string functions without full memory hardening</strong>
             <span class="pill-verify">Verify</span>
+            
+            
             <div class="evidence"><strong>Evidence:</strong> <code>Imports [&#39;sprintf&#39;, &#39;strcpy&#39;] with NX=False, Canary=False (requires manual verification)</code></div>
             <div class="rec"><strong>Remediation:</strong> Enable stack canaries and NX, and migrate strcpy/strcat/sprintf calls to bounded alternatives (strlcpy/snprintf).</div>
           </td>
@@ -5758,6 +6097,8 @@
           <td>
             <strong>Network binary uses unsafe string functions without full memory hardening</strong>
             <span class="pill-verify">Verify</span>
+            
+            
             <div class="evidence"><strong>Evidence:</strong> <code>Imports [&#39;sprintf&#39;, &#39;sscanf&#39;] with NX=False, Canary=False (requires manual verification)</code></div>
             <div class="rec"><strong>Remediation:</strong> Enable stack canaries and NX, and migrate strcpy/strcat/sprintf calls to bounded alternatives (strlcpy/snprintf).</div>
           </td>
@@ -5784,6 +6125,8 @@
           <td>
             <strong>Network binary uses unsafe string functions without full memory hardening</strong>
             <span class="pill-verify">Verify</span>
+            
+            
             <div class="evidence"><strong>Evidence:</strong> <code>Imports [&#39;sprintf&#39;, &#39;sscanf&#39;, &#39;strcpy&#39;] with NX=False, Canary=False (requires manual verification)</code></div>
             <div class="rec"><strong>Remediation:</strong> Enable stack canaries and NX, and migrate strcpy/strcat/sprintf calls to bounded alternatives (strlcpy/snprintf).</div>
           </td>
@@ -5810,6 +6153,8 @@
           <td>
             <strong>Network binary uses unsafe string functions without full memory hardening</strong>
             <span class="pill-verify">Verify</span>
+            
+            
             <div class="evidence"><strong>Evidence:</strong> <code>Imports [&#39;sprintf&#39;, &#39;sscanf&#39;, &#39;strcat&#39;, &#39;strcpy&#39;] with NX=False, Canary=False (requires manual verification)</code></div>
             <div class="rec"><strong>Remediation:</strong> Enable stack canaries and NX, and migrate strcpy/strcat/sprintf calls to bounded alternatives (strlcpy/snprintf).</div>
           </td>
@@ -5836,6 +6181,8 @@
           <td>
             <strong>Network binary uses unsafe string functions without full memory hardening</strong>
             <span class="pill-verify">Verify</span>
+            
+            
             <div class="evidence"><strong>Evidence:</strong> <code>Imports [&#39;sprintf&#39;, &#39;sscanf&#39;, &#39;strcat&#39;, &#39;strcpy&#39;] with NX=False, Canary=False (requires manual verification)</code></div>
             <div class="rec"><strong>Remediation:</strong> Enable stack canaries and NX, and migrate strcpy/strcat/sprintf calls to bounded alternatives (strlcpy/snprintf).</div>
           </td>
@@ -5861,6 +6208,8 @@
           </td>
           <td>
             <strong>High-entropy firmware image (possibly encrypted or compressed)</strong>
+            
+            
             
             <div class="evidence"><strong>Evidence:</strong> <code>Average Shannon entropy = 7.992/8.0 (threshold 7.5)</code></div>
             <div class="rec"><strong>Remediation:</strong> Verify whether firmware is encrypted or packed with a proprietary header before static filesystem analysis.</div>

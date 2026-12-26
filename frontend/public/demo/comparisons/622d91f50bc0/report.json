@@ -1,0 +1,2471 @@
+{
+  "id": "622d91f50bc0",
+  "created_at": "2026-12-25T16:11:22.182544+00:00",
+  "original_scan_id": "90a60a164621",
+  "updated_scan_id": "3eca8a8ba5a0",
+  "original_scan": {
+    "id": "90a60a164621",
+    "filename": "openwrt-19.07.10-x86-64-combined-squashfs.img.gz",
+    "sha256": "8db72821b6ef9462b33f7c5e7876114099f40e259118fd33d26fd28233522441",
+    "status": "completed",
+    "extraction_status": "extracted",
+    "arch": "x86_64",
+    "file_count": 907,
+    "duration_seconds": 6.43,
+    "risk_score": 91,
+    "risk_rating": "Critical",
+    "severity_counts": {
+      "critical": 1,
+      "high": 5,
+      "medium": 29,
+      "low": 33,
+      "info": 1
+    },
+    "release_decision": {
+      "decision": "HOLD RELEASE",
+      "key": "hold_release",
+      "reason": "Release blocked due to 1 Critical finding and risk score 91/100 (>= 75)."
+    },
+    "created_at": "2026-12-25T16:11:22.182544+00:00"
+  },
+  "updated_scan": {
+    "id": "3eca8a8ba5a0",
+    "filename": "openwrt-23.05.5-x86-64-generic-squashfs-combined.img.gz",
+    "sha256": "788a786a7c2692cce1ac8922b71c4030958cb8ddd7f6b507fbba79c757a04fdf",
+    "status": "completed",
+    "extraction_status": "extracted",
+    "arch": "x86_64",
+    "file_count": 1069,
+    "duration_seconds": 14.084,
+    "risk_score": 53,
+    "risk_rating": "High",
+    "severity_counts": {
+      "critical": 1,
+      "high": 0,
+      "medium": 23,
+      "low": 25,
+      "info": 1
+    },
+    "release_decision": {
+      "decision": "HOLD RELEASE",
+      "key": "hold_release",
+      "reason": "Release blocked due to 1 Critical finding."
+    },
+    "created_at": "2026-12-24T13:53:27.774997+00:00"
+  },
+  "comparable": true,
+  "compatibility_warnings": [],
+  "risk_delta": -38,
+  "risk_trend": "improved",
+  "counts": {
+    "resolved": 26,
+    "new": 7,
+    "remaining": 42,
+    "unconfirmed": 0,
+    "original_duplicates_collapsed": 0,
+    "updated_duplicates_collapsed": 0
+  },
+  "findings": {
+    "resolved": [
+      {
+        "identity": "cve::CVE-2021-42380::busybox",
+        "classification": "RESOLVED",
+        "module": "vuln_scanner",
+        "type": "known_cve",
+        "category": "cve",
+        "severity": "high",
+        "title": "BusyBox use-after-free in awk applet (busybox 1.30.1)",
+        "file": "/usr/lib/opkg/status",
+        "cve": "CVE-2021-42380",
+        "cvss": 7.2,
+        "confidence": 0.71,
+        "needs_verification": true,
+        "recommendation": "Upgrade BusyBox to >= 1.34.0 and disable unnecessary applets. Confirm whether the firmware vendor backported the fix for CVE-2021-42380.",
+        "original_evidence": "Detected busybox 1.30.1 via package_manifest (affected <= 1.33.1 (fixed in 1.34.0)) [vendor release '1.30.1-6' detected \u2014 verify whether patch was backported]",
+        "updated_evidence": null,
+        "comparison_note": "No longer detected in completed updated firmware scan."
+      },
+      {
+        "identity": "cve::CVE-2022-30065::busybox",
+        "classification": "RESOLVED",
+        "module": "vuln_scanner",
+        "type": "known_cve",
+        "category": "cve",
+        "severity": "high",
+        "title": "BusyBox use-after-free in awk applet processing crafted input (busybox 1.30.1)",
+        "file": "/usr/lib/opkg/status",
+        "cve": "CVE-2022-30065",
+        "cvss": 7.8,
+        "confidence": 0.71,
+        "needs_verification": true,
+        "recommendation": "Upgrade BusyBox to >= 1.36.0 or apply the awk fix commit. Confirm whether the firmware vendor backported the fix for CVE-2022-30065.",
+        "original_evidence": "Detected busybox 1.30.1 via package_manifest (affected <= 1.35.0 (fixed in 1.35.1)) [vendor release '1.30.1-6' detected \u2014 verify whether patch was backported]",
+        "updated_evidence": null,
+        "comparison_note": "No longer detected in completed updated firmware scan."
+      },
+      {
+        "identity": "cve::CVE-2020-25684::dnsmasq",
+        "classification": "RESOLVED",
+        "module": "vuln_scanner",
+        "type": "known_cve",
+        "category": "cve",
+        "severity": "high",
+        "title": "DNSpooq: dnsmasq cache poisoning via insufficient DNS response validation (dnsmasq 2.80)",
+        "file": "/usr/lib/opkg/status",
+        "cve": "CVE-2020-25684",
+        "cvss": 7.4,
+        "confidence": 0.71,
+        "needs_verification": true,
+        "recommendation": "Upgrade dnsmasq to >= 2.83. Confirm whether the firmware vendor backported the fix for CVE-2020-25684.",
+        "original_evidence": "Detected dnsmasq 2.80 via package_manifest (affected <= 2.82 (fixed in 2.83)) [vendor release '2.80-16.3' detected \u2014 verify whether patch was backported]",
+        "updated_evidence": null,
+        "comparison_note": "No longer detected in completed updated firmware scan."
+      },
+      {
+        "identity": "cve::CVE-2020-25681::dnsmasq",
+        "classification": "RESOLVED",
+        "module": "vuln_scanner",
+        "type": "known_cve",
+        "category": "cve",
+        "severity": "high",
+        "title": "DNSpooq: heap buffer overflow in dnsmasq DNSSEC sort_rrset() (dnsmasq 2.80)",
+        "file": "/usr/lib/opkg/status",
+        "cve": "CVE-2020-25681",
+        "cvss": 8.1,
+        "confidence": 0.71,
+        "needs_verification": true,
+        "recommendation": "Upgrade dnsmasq to >= 2.83 and disable unused DNSSEC features if unpatched. Confirm whether the firmware vendor backported the fix for CVE-2020-25681.",
+        "original_evidence": "Detected dnsmasq 2.80 via package_manifest (affected <= 2.82 (fixed in 2.83)) [vendor release '2.80-16.3' detected \u2014 verify whether patch was backported]",
+        "updated_evidence": null,
+        "comparison_note": "No longer detected in completed updated firmware scan."
+      },
+      {
+        "identity": "cve::CVE-2023-28450::dnsmasq",
+        "classification": "RESOLVED",
+        "module": "vuln_scanner",
+        "type": "known_cve",
+        "category": "cve",
+        "severity": "high",
+        "title": "dnsmasq default EDNS0 packet size allows DNS amplification/fragmentation attacks (dnsmasq 2.80)",
+        "file": "/usr/lib/opkg/status",
+        "cve": "CVE-2023-28450",
+        "cvss": 7.5,
+        "confidence": 0.71,
+        "needs_verification": true,
+        "recommendation": "Upgrade dnsmasq to >= 2.90 or set --edns-packet-max=1232. Confirm whether the firmware vendor backported the fix for CVE-2023-28450.",
+        "original_evidence": "Detected dnsmasq 2.80 via package_manifest (affected <= 2.89 (fixed in 2.90)) [vendor release '2.80-16.3' detected \u2014 verify whether patch was backported]",
+        "updated_evidence": null,
+        "comparison_note": "No longer detected in completed updated firmware scan."
+      },
+      {
+        "identity": "cve::CVE-2021-42374::busybox",
+        "classification": "RESOLVED",
+        "module": "vuln_scanner",
+        "type": "known_cve",
+        "category": "cve",
+        "severity": "medium",
+        "title": "BusyBox out-of-bounds heap read in lzma decompression (busybox 1.30.1)",
+        "file": "/usr/lib/opkg/status",
+        "cve": "CVE-2021-42374",
+        "cvss": 5.3,
+        "confidence": 0.71,
+        "needs_verification": true,
+        "recommendation": "Upgrade BusyBox to >= 1.34.0 or apply vendor security patches. Confirm whether the firmware vendor backported the fix for CVE-2021-42374.",
+        "original_evidence": "Detected busybox 1.30.1 via package_manifest (affected <= 1.33.1 (fixed in 1.34.0)) [vendor release '1.30.1-6' detected \u2014 verify whether patch was backported]",
+        "updated_evidence": null,
+        "comparison_note": "No longer detected in completed updated firmware scan."
+      },
+      {
+        "identity": "cve::CVE-2021-36369::dropbear",
+        "classification": "RESOLVED",
+        "module": "vuln_scanner",
+        "type": "known_cve",
+        "category": "cve",
+        "severity": "medium",
+        "title": "Dropbear SSH bypass of trivial-authentication restrictions (dropbear 2019.78)",
+        "file": "/usr/lib/opkg/status",
+        "cve": "CVE-2021-36369",
+        "cvss": 5.3,
+        "confidence": 0.71,
+        "needs_verification": true,
+        "recommendation": "Upgrade Dropbear SSH to >= 2022.82. Confirm whether the firmware vendor backported the fix for CVE-2021-36369.",
+        "original_evidence": "Detected dropbear 2019.78 via package_manifest (affected <= 2020.81 (fixed in 2022.82)) [vendor release '2019.78-2' detected \u2014 verify whether patch was backported]",
+        "updated_evidence": null,
+        "comparison_note": "No longer detected in completed updated firmware scan."
+      },
+      {
+        "identity": "binary_hardening::missing_binary_hardening::/sbin/init::cwe-693",
+        "classification": "RESOLVED",
+        "module": "binary_analyzer",
+        "type": "missing_binary_hardening",
+        "category": "binary_hardening",
+        "severity": "medium",
+        "title": "Missing ELF hardening protections (PIE, Canary)",
+        "file": "/sbin/init",
+        "cve": null,
+        "cvss": 4.3,
+        "confidence": 0.92,
+        "needs_verification": false,
+        "recommendation": "Recompile binary with -fstack-protector-strong, -fPIE -pie, -Wl,-z,relro,-z,now, and non-executable stack.",
+        "original_evidence": "NX=True, PIE=False, Canary=False, RELRO=full",
+        "updated_evidence": null,
+        "comparison_note": "No longer detected in completed updated firmware scan."
+      },
+      {
+        "identity": "binary_hardening::missing_binary_hardening::/sbin/upgraded::cwe-693",
+        "classification": "RESOLVED",
+        "module": "binary_analyzer",
+        "type": "missing_binary_hardening",
+        "category": "binary_hardening",
+        "severity": "medium",
+        "title": "Missing ELF hardening protections (PIE, Canary)",
+        "file": "/sbin/upgraded",
+        "cve": null,
+        "cvss": 4.3,
+        "confidence": 0.92,
+        "needs_verification": false,
+        "recommendation": "Recompile binary with -fstack-protector-strong, -fPIE -pie, -Wl,-z,relro,-z,now, and non-executable stack.",
+        "original_evidence": "NX=True, PIE=False, Canary=False, RELRO=full",
+        "updated_evidence": null,
+        "comparison_note": "No longer detected in completed updated firmware scan."
+      },
+      {
+        "identity": "binary_functions::network_command_exec_surface::/sbin/fw3::cwe-78",
+        "classification": "RESOLVED",
+        "module": "binary_analyzer",
+        "type": "network_command_exec_surface",
+        "category": "binary_functions",
+        "severity": "medium",
+        "title": "Network-capable binary imports shell/command execution functions",
+        "file": "/sbin/fw3",
+        "cve": null,
+        "cvss": 5.0,
+        "confidence": 0.65,
+        "needs_verification": true,
+        "recommendation": "Audit call sites of system()/popen()/exec* to verify no untrusted network input reaches shell commands.",
+        "original_evidence": "Command exec imports=['execl', 'execv', 'system']; network imports=['socket']. Requires manual dataflow review for command injection.",
+        "updated_evidence": null,
+        "comparison_note": "No longer detected in completed updated firmware scan."
+      },
+      {
+        "identity": "binary_functions::network_command_exec_surface::/usr/lib/libblkid.so::cwe-78",
+        "classification": "RESOLVED",
+        "module": "binary_analyzer",
+        "type": "network_command_exec_surface",
+        "category": "binary_functions",
+        "severity": "medium",
+        "title": "Network-capable binary imports shell/command execution functions",
+        "file": "/usr/lib/libblkid.so.1.1.0",
+        "cve": null,
+        "cvss": 5.0,
+        "confidence": 0.65,
+        "needs_verification": true,
+        "recommendation": "Audit call sites of system()/popen()/exec* to verify no untrusted network input reaches shell commands.",
+        "original_evidence": "Command exec imports=['execl', 'execv', 'execvp']; network imports=['connect', 'socket']. Requires manual dataflow review for command injection.",
+        "updated_evidence": null,
+        "comparison_note": "No longer detected in completed updated firmware scan."
+      },
+      {
+        "identity": "binary_functions::network_command_exec_surface::/usr/lib/libsmartcols.so::cwe-78",
+        "classification": "RESOLVED",
+        "module": "binary_analyzer",
+        "type": "network_command_exec_surface",
+        "category": "binary_functions",
+        "severity": "medium",
+        "title": "Network-capable binary imports shell/command execution functions",
+        "file": "/usr/lib/libsmartcols.so.1.1.0",
+        "cve": null,
+        "cvss": 5.0,
+        "confidence": 0.65,
+        "needs_verification": true,
+        "recommendation": "Audit call sites of system()/popen()/exec* to verify no untrusted network input reaches shell commands.",
+        "original_evidence": "Command exec imports=['execl', 'execvp']; network imports=['connect', 'socket']. Requires manual dataflow review for command injection.",
+        "updated_evidence": null,
+        "comparison_note": "No longer detected in completed updated firmware scan."
+      },
+      {
+        "identity": "binary_functions::network_command_exec_surface::/usr/lib/lua/nixio.so::cwe-78",
+        "classification": "RESOLVED",
+        "module": "binary_analyzer",
+        "type": "network_command_exec_surface",
+        "category": "binary_functions",
+        "severity": "medium",
+        "title": "Network-capable binary imports shell/command execution functions",
+        "file": "/usr/lib/lua/nixio.so",
+        "cve": null,
+        "cvss": 5.0,
+        "confidence": 0.65,
+        "needs_verification": true,
+        "recommendation": "Audit call sites of system()/popen()/exec* to verify no untrusted network input reaches shell commands.",
+        "original_evidence": "Command exec imports=['execv', 'execve', 'execvp']; network imports=['accept', 'bind', 'connect', 'listen']. Requires manual dataflow review for command injection.",
+        "updated_evidence": null,
+        "comparison_note": "No longer detected in completed updated firmware scan."
+      },
+      {
+        "identity": "yara::yara-cmd-002::/usr/lib/lua/luci/controller/opkg.lua",
+        "classification": "RESOLVED",
+        "module": "yara_scanner",
+        "type": "yara_suspicious_command_execution",
+        "category": "suspicious_command_execution",
+        "severity": "medium",
+        "title": "YARA [YARA-CMD-002]: Firmware Dynamic Eval Command Injection",
+        "file": "/usr/lib/lua/luci/controller/opkg.lua",
+        "cve": null,
+        "cvss": 5.5,
+        "confidence": 0.7,
+        "needs_verification": true,
+        "recommendation": "Validate and sanitize all user-controlled parameters and use parameterized APIs instead of shell interpolation.",
+        "original_evidence": "$q3=luci.http.formvalue; $e3=io.popen( \u2014 Detects CGI/Lua/Shell scripts passing untrusted query/HTTP variables directly to shell eval or os.execute.",
+        "updated_evidence": null,
+        "comparison_note": "No longer detected in completed updated firmware scan."
+      },
+      {
+        "identity": "yara::yara-cmd-002::/usr/lib/lua/luci/model/cbi/admin_system/backupfiles.lua",
+        "classification": "RESOLVED",
+        "module": "yara_scanner",
+        "type": "yara_suspicious_command_execution",
+        "category": "suspicious_command_execution",
+        "severity": "medium",
+        "title": "YARA [YARA-CMD-002]: Firmware Dynamic Eval Command Injection",
+        "file": "/usr/lib/lua/luci/model/cbi/admin_system/backupfiles.lua",
+        "cve": null,
+        "cvss": 5.5,
+        "confidence": 0.7,
+        "needs_verification": true,
+        "recommendation": "Validate and sanitize all user-controlled parameters and use parameterized APIs instead of shell interpolation.",
+        "original_evidence": "$q3=luci.http.formvalue; $e3=io.popen( \u2014 Detects CGI/Lua/Shell scripts passing untrusted query/HTTP variables directly to shell eval or os.execute.",
+        "updated_evidence": null,
+        "comparison_note": "No longer detected in completed updated firmware scan."
+      },
+      {
+        "identity": "binary_hardening::missing_binary_hardening::/sbin/fw3::cwe-693",
+        "classification": "RESOLVED",
+        "module": "binary_analyzer",
+        "type": "missing_binary_hardening",
+        "category": "binary_hardening",
+        "severity": "low",
+        "title": "Missing ELF hardening protections (PIE)",
+        "file": "/sbin/fw3",
+        "cve": null,
+        "cvss": 2.5,
+        "confidence": 0.92,
+        "needs_verification": false,
+        "recommendation": "Recompile binary with -fstack-protector-strong, -fPIE -pie, -Wl,-z,relro,-z,now, and non-executable stack.",
+        "original_evidence": "NX=True, PIE=False, Canary=True, RELRO=full",
+        "updated_evidence": null,
+        "comparison_note": "No longer detected in completed updated firmware scan."
+      },
+      {
+        "identity": "binary_hardening::missing_binary_hardening::/sbin/procd::cwe-693",
+        "classification": "RESOLVED",
+        "module": "binary_analyzer",
+        "type": "missing_binary_hardening",
+        "category": "binary_hardening",
+        "severity": "low",
+        "title": "Missing ELF hardening protections (PIE)",
+        "file": "/sbin/procd",
+        "cve": null,
+        "cvss": 2.5,
+        "confidence": 0.92,
+        "needs_verification": false,
+        "recommendation": "Recompile binary with -fstack-protector-strong, -fPIE -pie, -Wl,-z,relro,-z,now, and non-executable stack.",
+        "original_evidence": "NX=True, PIE=False, Canary=True, RELRO=full",
+        "updated_evidence": null,
+        "comparison_note": "No longer detected in completed updated firmware scan."
+      },
+      {
+        "identity": "binary_hardening::missing_binary_hardening::/sbin/rpcd::cwe-693",
+        "classification": "RESOLVED",
+        "module": "binary_analyzer",
+        "type": "missing_binary_hardening",
+        "category": "binary_hardening",
+        "severity": "low",
+        "title": "Missing ELF hardening protections (PIE)",
+        "file": "/sbin/rpcd",
+        "cve": null,
+        "cvss": 2.5,
+        "confidence": 0.92,
+        "needs_verification": false,
+        "recommendation": "Recompile binary with -fstack-protector-strong, -fPIE -pie, -Wl,-z,relro,-z,now, and non-executable stack.",
+        "original_evidence": "NX=True, PIE=False, Canary=True, RELRO=full",
+        "updated_evidence": null,
+        "comparison_note": "No longer detected in completed updated firmware scan."
+      },
+      {
+        "identity": "binary_hardening::missing_binary_hardening::/sbin/ubusd::cwe-693",
+        "classification": "RESOLVED",
+        "module": "binary_analyzer",
+        "type": "missing_binary_hardening",
+        "category": "binary_hardening",
+        "severity": "low",
+        "title": "Missing ELF hardening protections (PIE)",
+        "file": "/sbin/ubusd",
+        "cve": null,
+        "cvss": 2.5,
+        "confidence": 0.92,
+        "needs_verification": false,
+        "recommendation": "Recompile binary with -fstack-protector-strong, -fPIE -pie, -Wl,-z,relro,-z,now, and non-executable stack.",
+        "original_evidence": "NX=True, PIE=False, Canary=True, RELRO=full",
+        "updated_evidence": null,
+        "comparison_note": "No longer detected in completed updated firmware scan."
+      },
+      {
+        "identity": "binary_hardening::missing_binary_hardening::/usr/bin/lua::cwe-693",
+        "classification": "RESOLVED",
+        "module": "binary_analyzer",
+        "type": "missing_binary_hardening",
+        "category": "binary_hardening",
+        "severity": "low",
+        "title": "Missing ELF hardening protections (PIE)",
+        "file": "/usr/bin/lua",
+        "cve": null,
+        "cvss": 2.5,
+        "confidence": 0.92,
+        "needs_verification": false,
+        "recommendation": "Recompile binary with -fstack-protector-strong, -fPIE -pie, -Wl,-z,relro,-z,now, and non-executable stack.",
+        "original_evidence": "NX=True, PIE=False, Canary=True, RELRO=full",
+        "updated_evidence": null,
+        "comparison_note": "No longer detected in completed updated firmware scan."
+      },
+      {
+        "identity": "binary_hardening::missing_binary_hardening::/usr/sbin/dnsmasq::cwe-693",
+        "classification": "RESOLVED",
+        "module": "binary_analyzer",
+        "type": "missing_binary_hardening",
+        "category": "binary_hardening",
+        "severity": "low",
+        "title": "Missing ELF hardening protections (PIE)",
+        "file": "/usr/sbin/dnsmasq",
+        "cve": null,
+        "cvss": 2.5,
+        "confidence": 0.92,
+        "needs_verification": false,
+        "recommendation": "Recompile binary with -fstack-protector-strong, -fPIE -pie, -Wl,-z,relro,-z,now, and non-executable stack.",
+        "original_evidence": "NX=True, PIE=False, Canary=True, RELRO=full",
+        "updated_evidence": null,
+        "comparison_note": "No longer detected in completed updated firmware scan."
+      },
+      {
+        "identity": "binary_hardening::missing_binary_hardening::/usr/sbin/dropbear::cwe-693",
+        "classification": "RESOLVED",
+        "module": "binary_analyzer",
+        "type": "missing_binary_hardening",
+        "category": "binary_hardening",
+        "severity": "low",
+        "title": "Missing ELF hardening protections (PIE)",
+        "file": "/usr/sbin/dropbear",
+        "cve": null,
+        "cvss": 2.5,
+        "confidence": 0.92,
+        "needs_verification": false,
+        "recommendation": "Recompile binary with -fstack-protector-strong, -fPIE -pie, -Wl,-z,relro,-z,now, and non-executable stack.",
+        "original_evidence": "NX=True, PIE=False, Canary=True, RELRO=full",
+        "updated_evidence": null,
+        "comparison_note": "No longer detected in completed updated firmware scan."
+      },
+      {
+        "identity": "binary_hardening::missing_binary_hardening::/usr/sbin/odhcpd::cwe-693",
+        "classification": "RESOLVED",
+        "module": "binary_analyzer",
+        "type": "missing_binary_hardening",
+        "category": "binary_hardening",
+        "severity": "low",
+        "title": "Missing ELF hardening protections (PIE)",
+        "file": "/usr/sbin/odhcpd",
+        "cve": null,
+        "cvss": 2.5,
+        "confidence": 0.92,
+        "needs_verification": false,
+        "recommendation": "Recompile binary with -fstack-protector-strong, -fPIE -pie, -Wl,-z,relro,-z,now, and non-executable stack.",
+        "original_evidence": "NX=True, PIE=False, Canary=True, RELRO=full",
+        "updated_evidence": null,
+        "comparison_note": "No longer detected in completed updated firmware scan."
+      },
+      {
+        "identity": "binary_hardening::missing_binary_hardening::/usr/sbin/pppd::cwe-693",
+        "classification": "RESOLVED",
+        "module": "binary_analyzer",
+        "type": "missing_binary_hardening",
+        "category": "binary_hardening",
+        "severity": "low",
+        "title": "Missing ELF hardening protections (PIE)",
+        "file": "/usr/sbin/pppd",
+        "cve": null,
+        "cvss": 2.5,
+        "confidence": 0.92,
+        "needs_verification": false,
+        "recommendation": "Recompile binary with -fstack-protector-strong, -fPIE -pie, -Wl,-z,relro,-z,now, and non-executable stack.",
+        "original_evidence": "NX=True, PIE=False, Canary=True, RELRO=full",
+        "updated_evidence": null,
+        "comparison_note": "No longer detected in completed updated firmware scan."
+      },
+      {
+        "identity": "binary_hardening::missing_binary_hardening::/usr/sbin/uhttpd::cwe-693",
+        "classification": "RESOLVED",
+        "module": "binary_analyzer",
+        "type": "missing_binary_hardening",
+        "category": "binary_hardening",
+        "severity": "low",
+        "title": "Missing ELF hardening protections (PIE)",
+        "file": "/usr/sbin/uhttpd",
+        "cve": null,
+        "cvss": 2.5,
+        "confidence": 0.92,
+        "needs_verification": false,
+        "recommendation": "Recompile binary with -fstack-protector-strong, -fPIE -pie, -Wl,-z,relro,-z,now, and non-executable stack.",
+        "original_evidence": "NX=True, PIE=False, Canary=True, RELRO=full",
+        "updated_evidence": null,
+        "comparison_note": "No longer detected in completed updated firmware scan."
+      },
+      {
+        "identity": "binary_hardening::missing_binary_hardening::/usr/sbin/xtables-legacy-multi::cwe-693",
+        "classification": "RESOLVED",
+        "module": "binary_analyzer",
+        "type": "missing_binary_hardening",
+        "category": "binary_hardening",
+        "severity": "low",
+        "title": "Missing ELF hardening protections (PIE)",
+        "file": "/usr/sbin/xtables-legacy-multi",
+        "cve": null,
+        "cvss": 2.5,
+        "confidence": 0.92,
+        "needs_verification": false,
+        "recommendation": "Recompile binary with -fstack-protector-strong, -fPIE -pie, -Wl,-z,relro,-z,now, and non-executable stack.",
+        "original_evidence": "NX=True, PIE=False, Canary=True, RELRO=full",
+        "updated_evidence": null,
+        "comparison_note": "No longer detected in completed updated firmware scan."
+      }
+    ],
+    "new": [
+      {
+        "identity": "network_indicator::hardcoded_ip::/usr/sbin/grub-bios-setup::",
+        "classification": "NEW",
+        "module": "backdoor_detector",
+        "type": "hardcoded_ip",
+        "category": "network_indicator",
+        "severity": "medium",
+        "title": "Hardcoded external IP address found in binary",
+        "file": "/usr/sbin/grub-bios-setup",
+        "cve": null,
+        "cvss": 5.3,
+        "confidence": 0.65,
+        "needs_verification": true,
+        "recommendation": "Verify whether external IP endpoints are legitimate telemetry/vendor endpoints and replace hardcoded IPs with authenticated TLS hostnames.",
+        "original_evidence": null,
+        "updated_evidence": "Hardcoded IP(s): 101.3.4.1, 61.1.1.1 (requires manual context review)",
+        "comparison_note": "Newly introduced or newly detected in updated firmware."
+      },
+      {
+        "identity": "binary_hardening::missing_binary_hardening::/sbin/ujail::cwe-693",
+        "classification": "NEW",
+        "module": "binary_analyzer",
+        "type": "missing_binary_hardening",
+        "category": "binary_hardening",
+        "severity": "medium",
+        "title": "Missing ELF hardening protections (Canary)",
+        "file": "/sbin/ujail",
+        "cve": null,
+        "cvss": 4.3,
+        "confidence": 0.92,
+        "needs_verification": false,
+        "recommendation": "Recompile binary with -fstack-protector-strong, -fPIE -pie, -Wl,-z,relro,-z,now, and non-executable stack.",
+        "original_evidence": null,
+        "updated_evidence": "NX=True, PIE=True, Canary=False, RELRO=full",
+        "comparison_note": "Newly introduced or newly detected in updated firmware."
+      },
+      {
+        "identity": "binary_hardening::missing_binary_hardening::/sbin/utrace::cwe-693",
+        "classification": "NEW",
+        "module": "binary_analyzer",
+        "type": "missing_binary_hardening",
+        "category": "binary_hardening",
+        "severity": "medium",
+        "title": "Missing ELF hardening protections (Canary)",
+        "file": "/sbin/utrace",
+        "cve": null,
+        "cvss": 4.3,
+        "confidence": 0.92,
+        "needs_verification": false,
+        "recommendation": "Recompile binary with -fstack-protector-strong, -fPIE -pie, -Wl,-z,relro,-z,now, and non-executable stack.",
+        "original_evidence": null,
+        "updated_evidence": "NX=True, PIE=True, Canary=False, RELRO=full",
+        "comparison_note": "Newly introduced or newly detected in updated firmware."
+      },
+      {
+        "identity": "binary_hardening::missing_binary_hardening::/usr/sbin/nft::cwe-693",
+        "classification": "NEW",
+        "module": "binary_analyzer",
+        "type": "missing_binary_hardening",
+        "category": "binary_hardening",
+        "severity": "medium",
+        "title": "Missing ELF hardening protections (PIE, Canary)",
+        "file": "/usr/sbin/nft",
+        "cve": null,
+        "cvss": 4.3,
+        "confidence": 0.92,
+        "needs_verification": false,
+        "recommendation": "Recompile binary with -fstack-protector-strong, -fPIE -pie, -Wl,-z,relro,-z,now, and non-executable stack.",
+        "original_evidence": null,
+        "updated_evidence": "NX=True, PIE=False, Canary=False, RELRO=full",
+        "comparison_note": "Newly introduced or newly detected in updated firmware."
+      },
+      {
+        "identity": "binary_hardening::missing_binary_hardening::/usr/bin/ucode::cwe-693",
+        "classification": "NEW",
+        "module": "binary_analyzer",
+        "type": "missing_binary_hardening",
+        "category": "binary_hardening",
+        "severity": "low",
+        "title": "Missing ELF hardening protections (PIE)",
+        "file": "/usr/bin/ucode",
+        "cve": null,
+        "cvss": 2.5,
+        "confidence": 0.92,
+        "needs_verification": false,
+        "recommendation": "Recompile binary with -fstack-protector-strong, -fPIE -pie, -Wl,-z,relro,-z,now, and non-executable stack.",
+        "original_evidence": null,
+        "updated_evidence": "NX=True, PIE=False, Canary=True, RELRO=full",
+        "comparison_note": "Newly introduced or newly detected in updated firmware."
+      },
+      {
+        "identity": "binary_hardening::missing_binary_hardening::/usr/sbin/grub-bios-setup::cwe-693",
+        "classification": "NEW",
+        "module": "binary_analyzer",
+        "type": "missing_binary_hardening",
+        "category": "binary_hardening",
+        "severity": "low",
+        "title": "Missing ELF hardening protections (PIE)",
+        "file": "/usr/sbin/grub-bios-setup",
+        "cve": null,
+        "cvss": 2.5,
+        "confidence": 0.92,
+        "needs_verification": false,
+        "recommendation": "Recompile binary with -fstack-protector-strong, -fPIE -pie, -Wl,-z,relro,-z,now, and non-executable stack.",
+        "original_evidence": null,
+        "updated_evidence": "NX=True, PIE=False, Canary=True, RELRO=full",
+        "comparison_note": "Newly introduced or newly detected in updated firmware."
+      },
+      {
+        "identity": "binary_hardening::missing_binary_hardening::/usr/sbin/px5g::cwe-693",
+        "classification": "NEW",
+        "module": "binary_analyzer",
+        "type": "missing_binary_hardening",
+        "category": "binary_hardening",
+        "severity": "low",
+        "title": "Missing ELF hardening protections (PIE)",
+        "file": "/usr/sbin/px5g",
+        "cve": null,
+        "cvss": 2.5,
+        "confidence": 0.92,
+        "needs_verification": false,
+        "recommendation": "Recompile binary with -fstack-protector-strong, -fPIE -pie, -Wl,-z,relro,-z,now, and non-executable stack.",
+        "original_evidence": null,
+        "updated_evidence": "NX=True, PIE=False, Canary=True, RELRO=full",
+        "comparison_note": "Newly introduced or newly detected in updated firmware."
+      }
+    ],
+    "remaining": [
+      {
+        "identity": "acct::empty_password::/etc/shadow::root",
+        "classification": "REMAINING",
+        "module": "backdoor_detector",
+        "type": "empty_password",
+        "category": "account_security",
+        "severity": "critical",
+        "title": "Account 'root' has an empty password in /etc/shadow",
+        "file": "/etc/shadow",
+        "cve": null,
+        "cvss": 9.8,
+        "confidence": 0.98,
+        "needs_verification": false,
+        "recommendation": "Lock account 'root' or enforce a strong password on first boot.",
+        "original_evidence": "root:: (empty password hash)",
+        "updated_evidence": "root:: (empty password hash)",
+        "comparison_note": null
+      },
+      {
+        "identity": "binary_functions::unsafe_api_usage::/bin/busybox::cwe-242",
+        "classification": "REMAINING",
+        "module": "binary_analyzer",
+        "type": "unsafe_api_usage",
+        "category": "binary_functions",
+        "severity": "medium",
+        "title": "Binary imports inherently unsafe C function(s): mktemp",
+        "file": "/bin/busybox",
+        "cve": null,
+        "cvss": 5.3,
+        "confidence": 0.85,
+        "needs_verification": true,
+        "recommendation": "Replace gets() with fgets() and mktemp() with mkstemp(), and audit call sites.",
+        "original_evidence": "Imported unsafe symbol(s): mktemp (unbounded buffer/temp race risk)",
+        "updated_evidence": "Imported unsafe symbol(s): mktemp (unbounded buffer/temp race risk)",
+        "comparison_note": null
+      },
+      {
+        "identity": "binary_hardening::missing_binary_hardening::/bin/ubus::cwe-693",
+        "classification": "REMAINING",
+        "module": "binary_analyzer",
+        "type": "missing_binary_hardening",
+        "category": "binary_hardening",
+        "severity": "medium",
+        "title": "Missing ELF hardening protections (Canary)",
+        "file": "/bin/ubus",
+        "cve": null,
+        "cvss": 4.3,
+        "confidence": 0.92,
+        "needs_verification": false,
+        "recommendation": "Recompile binary with -fstack-protector-strong, -fPIE -pie, -Wl,-z,relro,-z,now, and non-executable stack.",
+        "original_evidence": "NX=True, PIE=False, Canary=False, RELRO=full",
+        "updated_evidence": "NX=True, PIE=True, Canary=False, RELRO=full",
+        "comparison_note": null
+      },
+      {
+        "identity": "binary_hardening::missing_binary_hardening::/sbin/askfirst::cwe-693",
+        "classification": "REMAINING",
+        "module": "binary_analyzer",
+        "type": "missing_binary_hardening",
+        "category": "binary_hardening",
+        "severity": "medium",
+        "title": "Missing ELF hardening protections (Canary)",
+        "file": "/sbin/askfirst",
+        "cve": null,
+        "cvss": 4.3,
+        "confidence": 0.92,
+        "needs_verification": false,
+        "recommendation": "Recompile binary with -fstack-protector-strong, -fPIE -pie, -Wl,-z,relro,-z,now, and non-executable stack.",
+        "original_evidence": "NX=True, PIE=False, Canary=False, RELRO=full",
+        "updated_evidence": "NX=True, PIE=True, Canary=False, RELRO=full",
+        "comparison_note": null
+      },
+      {
+        "identity": "binary_hardening::missing_binary_hardening::/sbin/udevtrigger::cwe-693",
+        "classification": "REMAINING",
+        "module": "binary_analyzer",
+        "type": "missing_binary_hardening",
+        "category": "binary_hardening",
+        "severity": "medium",
+        "title": "Missing ELF hardening protections (Canary)",
+        "file": "/sbin/udevtrigger",
+        "cve": null,
+        "cvss": 4.3,
+        "confidence": 0.92,
+        "needs_verification": false,
+        "recommendation": "Recompile binary with -fstack-protector-strong, -fPIE -pie, -Wl,-z,relro,-z,now, and non-executable stack.",
+        "original_evidence": "NX=True, PIE=False, Canary=False, RELRO=full",
+        "updated_evidence": "NX=True, PIE=True, Canary=False, RELRO=full",
+        "comparison_note": null
+      },
+      {
+        "identity": "binary_hardening::missing_binary_hardening::/sbin/jffs2reset::cwe-693",
+        "classification": "REMAINING",
+        "module": "binary_analyzer",
+        "type": "missing_binary_hardening",
+        "category": "binary_hardening",
+        "severity": "medium",
+        "title": "Missing ELF hardening protections (PIE, Canary)",
+        "file": "/sbin/jffs2reset",
+        "cve": null,
+        "cvss": 4.3,
+        "confidence": 0.92,
+        "needs_verification": false,
+        "recommendation": "Recompile binary with -fstack-protector-strong, -fPIE -pie, -Wl,-z,relro,-z,now, and non-executable stack.",
+        "original_evidence": "NX=True, PIE=False, Canary=False, RELRO=full",
+        "updated_evidence": "NX=True, PIE=False, Canary=False, RELRO=full",
+        "comparison_note": null
+      },
+      {
+        "identity": "binary_hardening::missing_binary_hardening::/sbin/logd::cwe-693",
+        "classification": "REMAINING",
+        "module": "binary_analyzer",
+        "type": "missing_binary_hardening",
+        "category": "binary_hardening",
+        "severity": "medium",
+        "title": "Missing ELF hardening protections (PIE, Canary)",
+        "file": "/sbin/logd",
+        "cve": null,
+        "cvss": 4.3,
+        "confidence": 0.92,
+        "needs_verification": false,
+        "recommendation": "Recompile binary with -fstack-protector-strong, -fPIE -pie, -Wl,-z,relro,-z,now, and non-executable stack.",
+        "original_evidence": "NX=True, PIE=False, Canary=False, RELRO=full",
+        "updated_evidence": "NX=True, PIE=False, Canary=False, RELRO=full",
+        "comparison_note": null
+      },
+      {
+        "identity": "binary_hardening::missing_binary_hardening::/sbin/mount_root::cwe-693",
+        "classification": "REMAINING",
+        "module": "binary_analyzer",
+        "type": "missing_binary_hardening",
+        "category": "binary_hardening",
+        "severity": "medium",
+        "title": "Missing ELF hardening protections (PIE, Canary)",
+        "file": "/sbin/mount_root",
+        "cve": null,
+        "cvss": 4.3,
+        "confidence": 0.92,
+        "needs_verification": false,
+        "recommendation": "Recompile binary with -fstack-protector-strong, -fPIE -pie, -Wl,-z,relro,-z,now, and non-executable stack.",
+        "original_evidence": "NX=True, PIE=False, Canary=False, RELRO=full",
+        "updated_evidence": "NX=True, PIE=False, Canary=False, RELRO=full",
+        "comparison_note": null
+      },
+      {
+        "identity": "binary_hardening::missing_binary_hardening::/sbin/uci::cwe-693",
+        "classification": "REMAINING",
+        "module": "binary_analyzer",
+        "type": "missing_binary_hardening",
+        "category": "binary_hardening",
+        "severity": "medium",
+        "title": "Missing ELF hardening protections (PIE, Canary)",
+        "file": "/sbin/uci",
+        "cve": null,
+        "cvss": 4.3,
+        "confidence": 0.92,
+        "needs_verification": false,
+        "recommendation": "Recompile binary with -fstack-protector-strong, -fPIE -pie, -Wl,-z,relro,-z,now, and non-executable stack.",
+        "original_evidence": "NX=True, PIE=False, Canary=False, RELRO=full",
+        "updated_evidence": "NX=True, PIE=False, Canary=False, RELRO=full",
+        "comparison_note": null
+      },
+      {
+        "identity": "binary_hardening::missing_binary_hardening::/sbin/validate_data::cwe-693",
+        "classification": "REMAINING",
+        "module": "binary_analyzer",
+        "type": "missing_binary_hardening",
+        "category": "binary_hardening",
+        "severity": "medium",
+        "title": "Missing ELF hardening protections (PIE, Canary)",
+        "file": "/sbin/validate_data",
+        "cve": null,
+        "cvss": 4.3,
+        "confidence": 0.92,
+        "needs_verification": false,
+        "recommendation": "Recompile binary with -fstack-protector-strong, -fPIE -pie, -Wl,-z,relro,-z,now, and non-executable stack.",
+        "original_evidence": "NX=True, PIE=False, Canary=False, RELRO=full",
+        "updated_evidence": "NX=True, PIE=False, Canary=False, RELRO=full",
+        "comparison_note": null
+      },
+      {
+        "identity": "binary_hardening::missing_binary_hardening::/usr/sbin/mkfs.f2fs::cwe-693",
+        "classification": "REMAINING",
+        "module": "binary_analyzer",
+        "type": "missing_binary_hardening",
+        "category": "binary_hardening",
+        "severity": "medium",
+        "title": "Missing ELF hardening protections (PIE, Canary)",
+        "file": "/usr/sbin/mkfs.f2fs",
+        "cve": null,
+        "cvss": 4.3,
+        "confidence": 0.92,
+        "needs_verification": false,
+        "recommendation": "Recompile binary with -fstack-protector-strong, -fPIE -pie, -Wl,-z,relro,-z,now, and non-executable stack.",
+        "original_evidence": "NX=True, PIE=False, Canary=False, RELRO=full",
+        "updated_evidence": "NX=True, PIE=False, Canary=False, RELRO=full",
+        "comparison_note": null
+      },
+      {
+        "identity": "binary_functions::network_command_exec_surface::/bin/busybox::cwe-78",
+        "classification": "REMAINING",
+        "module": "binary_analyzer",
+        "type": "network_command_exec_surface",
+        "category": "binary_functions",
+        "severity": "medium",
+        "title": "Network-capable binary imports shell/command execution functions",
+        "file": "/bin/busybox",
+        "cve": null,
+        "cvss": 5,
+        "confidence": 0.65,
+        "needs_verification": true,
+        "recommendation": "Audit call sites of system()/popen()/exec* to verify no untrusted network input reaches shell commands.",
+        "original_evidence": "Command exec imports=['execl', 'execlp', 'execv', 'execve']; network imports=['bind', 'connect', 'recv', 'recvfrom']. Requires manual dataflow review for command injection.",
+        "updated_evidence": "Command exec imports=['execl', 'execlp', 'execv', 'execve']; network imports=['bind', 'connect', 'recv', 'recvfrom']. Requires manual dataflow review for command injection.",
+        "comparison_note": null
+      },
+      {
+        "identity": "binary_functions::network_command_exec_surface::/sbin/netifd::cwe-78",
+        "classification": "REMAINING",
+        "module": "binary_analyzer",
+        "type": "network_command_exec_surface",
+        "category": "binary_functions",
+        "severity": "medium",
+        "title": "Network-capable binary imports shell/command execution functions",
+        "file": "/sbin/netifd",
+        "cve": null,
+        "cvss": 5,
+        "confidence": 0.65,
+        "needs_verification": true,
+        "recommendation": "Audit call sites of system()/popen()/exec* to verify no untrusted network input reaches shell commands.",
+        "original_evidence": "Command exec imports=['execvp', 'popen']; network imports=['socket']. Requires manual dataflow review for command injection.",
+        "updated_evidence": "Command exec imports=['execvp', 'popen']; network imports=['socket']. Requires manual dataflow review for command injection.",
+        "comparison_note": null
+      },
+      {
+        "identity": "binary_functions::network_command_exec_surface::/sbin/procd::cwe-78",
+        "classification": "REMAINING",
+        "module": "binary_analyzer",
+        "type": "network_command_exec_surface",
+        "category": "binary_functions",
+        "severity": "medium",
+        "title": "Network-capable binary imports shell/command execution functions",
+        "file": "/sbin/procd",
+        "cve": null,
+        "cvss": 5,
+        "confidence": 0.65,
+        "needs_verification": true,
+        "recommendation": "Audit call sites of system()/popen()/exec* to verify no untrusted network input reaches shell commands.",
+        "original_evidence": "Command exec imports=['execl', 'execlp', 'execvp']; network imports=['bind', 'recv', 'socket']. Requires manual dataflow review for command injection.",
+        "updated_evidence": "Command exec imports=['execl', 'execlp', 'execve', 'execvp']; network imports=['bind', 'recv', 'socket']. Requires manual dataflow review for command injection.",
+        "comparison_note": null
+      },
+      {
+        "identity": "binary_functions::network_command_exec_surface::/usr/sbin/dnsmasq::cwe-78",
+        "classification": "REMAINING",
+        "module": "binary_analyzer",
+        "type": "network_command_exec_surface",
+        "category": "binary_functions",
+        "severity": "medium",
+        "title": "Network-capable binary imports shell/command execution functions",
+        "file": "/usr/sbin/dnsmasq",
+        "cve": null,
+        "cvss": 5,
+        "confidence": 0.65,
+        "needs_verification": true,
+        "recommendation": "Audit call sites of system()/popen()/exec* to verify no untrusted network input reaches shell commands.",
+        "original_evidence": "Command exec imports=['execl', 'popen']; network imports=['accept', 'bind', 'connect', 'listen']. Requires manual dataflow review for command injection.",
+        "updated_evidence": "Command exec imports=['execl', 'popen']; network imports=['accept', 'bind', 'connect', 'listen']. Requires manual dataflow review for command injection.",
+        "comparison_note": null
+      },
+      {
+        "identity": "binary_functions::network_command_exec_surface::/usr/sbin/dropbear::cwe-78",
+        "classification": "REMAINING",
+        "module": "binary_analyzer",
+        "type": "network_command_exec_surface",
+        "category": "binary_functions",
+        "severity": "medium",
+        "title": "Network-capable binary imports shell/command execution functions",
+        "file": "/usr/sbin/dropbear",
+        "cve": null,
+        "cvss": 5,
+        "confidence": 0.65,
+        "needs_verification": true,
+        "recommendation": "Audit call sites of system()/popen()/exec* to verify no untrusted network input reaches shell commands.",
+        "original_evidence": "Command exec imports=['execv', 'execvp', 'popen']; network imports=['accept', 'bind', 'connect', 'listen']. Requires manual dataflow review for command injection.",
+        "updated_evidence": "Command exec imports=['execv', 'execvp']; network imports=['accept', 'bind', 'connect', 'listen']. Requires manual dataflow review for command injection.",
+        "comparison_note": null
+      },
+      {
+        "identity": "binary_functions::network_command_exec_surface::/usr/sbin/odhcp6c::cwe-78",
+        "classification": "REMAINING",
+        "module": "binary_analyzer",
+        "type": "network_command_exec_surface",
+        "category": "binary_functions",
+        "severity": "medium",
+        "title": "Network-capable binary imports shell/command execution functions",
+        "file": "/usr/sbin/odhcp6c",
+        "cve": null,
+        "cvss": 5,
+        "confidence": 0.65,
+        "needs_verification": true,
+        "recommendation": "Audit call sites of system()/popen()/exec* to verify no untrusted network input reaches shell commands.",
+        "original_evidence": "Command exec imports=['execv']; network imports=['bind', 'connect', 'recv', 'recvmsg']. Requires manual dataflow review for command injection.",
+        "updated_evidence": "Command exec imports=['execv']; network imports=['bind', 'connect', 'recv', 'recvmsg']. Requires manual dataflow review for command injection.",
+        "comparison_note": null
+      },
+      {
+        "identity": "binary_functions::network_command_exec_surface::/usr/sbin/odhcpd::cwe-78",
+        "classification": "REMAINING",
+        "module": "binary_analyzer",
+        "type": "network_command_exec_surface",
+        "category": "binary_functions",
+        "severity": "medium",
+        "title": "Network-capable binary imports shell/command execution functions",
+        "file": "/usr/sbin/odhcpd",
+        "cve": null,
+        "cvss": 5,
+        "confidence": 0.65,
+        "needs_verification": true,
+        "recommendation": "Audit call sites of system()/popen()/exec* to verify no untrusted network input reaches shell commands.",
+        "original_evidence": "Command exec imports=['execv']; network imports=['bind', 'connect', 'recvmsg', 'socket']. Requires manual dataflow review for command injection.",
+        "updated_evidence": "Command exec imports=['execv']; network imports=['bind', 'connect', 'recvmsg', 'socket']. Requires manual dataflow review for command injection.",
+        "comparison_note": null
+      },
+      {
+        "identity": "binary_functions::network_command_exec_surface::/usr/sbin/pppd::cwe-78",
+        "classification": "REMAINING",
+        "module": "binary_analyzer",
+        "type": "network_command_exec_surface",
+        "category": "binary_functions",
+        "severity": "medium",
+        "title": "Network-capable binary imports shell/command execution functions",
+        "file": "/usr/sbin/pppd",
+        "cve": null,
+        "cvss": 5,
+        "confidence": 0.65,
+        "needs_verification": true,
+        "recommendation": "Audit call sites of system()/popen()/exec* to verify no untrusted network input reaches shell commands.",
+        "original_evidence": "Command exec imports=['execl', 'execve']; network imports=['connect', 'socket']. Requires manual dataflow review for command injection.",
+        "updated_evidence": "Command exec imports=['execl', 'execve']; network imports=['bind', 'connect', 'recvmsg', 'socket']. Requires manual dataflow review for command injection.",
+        "comparison_note": null
+      },
+      {
+        "identity": "binary_functions::network_command_exec_surface::/usr/sbin/uhttpd::cwe-78",
+        "classification": "REMAINING",
+        "module": "binary_analyzer",
+        "type": "network_command_exec_surface",
+        "category": "binary_functions",
+        "severity": "medium",
+        "title": "Network-capable binary imports shell/command execution functions",
+        "file": "/usr/sbin/uhttpd",
+        "cve": null,
+        "cvss": 5,
+        "confidence": 0.65,
+        "needs_verification": true,
+        "recommendation": "Audit call sites of system()/popen()/exec* to verify no untrusted network input reaches shell commands.",
+        "original_evidence": "Command exec imports=['execl']; network imports=['accept', 'bind', 'listen', 'socket']. Requires manual dataflow review for command injection.",
+        "updated_evidence": "Command exec imports=['execl']; network imports=['accept', 'bind', 'listen', 'socket']. Requires manual dataflow review for command injection.",
+        "comparison_note": null
+      },
+      {
+        "identity": "binary_hardening::missing_binary_hardening::/bin/busybox::cwe-693",
+        "classification": "REMAINING",
+        "module": "binary_analyzer",
+        "type": "missing_binary_hardening",
+        "category": "binary_hardening",
+        "severity": "low",
+        "title": "Missing ELF hardening protections (PIE)",
+        "file": "/bin/busybox",
+        "cve": null,
+        "cvss": 2.5,
+        "confidence": 0.92,
+        "needs_verification": false,
+        "recommendation": "Recompile binary with -fstack-protector-strong, -fPIE -pie, -Wl,-z,relro,-z,now, and non-executable stack.",
+        "original_evidence": "NX=True, PIE=False, Canary=True, RELRO=full",
+        "updated_evidence": "NX=True, PIE=False, Canary=True, RELRO=full",
+        "comparison_note": null
+      },
+      {
+        "identity": "binary_hardening::missing_binary_hardening::/bin/opkg::cwe-693",
+        "classification": "REMAINING",
+        "module": "binary_analyzer",
+        "type": "missing_binary_hardening",
+        "category": "binary_hardening",
+        "severity": "low",
+        "title": "Missing ELF hardening protections (PIE)",
+        "file": "/bin/opkg",
+        "cve": null,
+        "cvss": 2.5,
+        "confidence": 0.92,
+        "needs_verification": false,
+        "recommendation": "Recompile binary with -fstack-protector-strong, -fPIE -pie, -Wl,-z,relro,-z,now, and non-executable stack.",
+        "original_evidence": "NX=True, PIE=False, Canary=True, RELRO=full",
+        "updated_evidence": "NX=True, PIE=False, Canary=True, RELRO=full",
+        "comparison_note": null
+      },
+      {
+        "identity": "binary_hardening::missing_binary_hardening::/bin/uclient-fetch::cwe-693",
+        "classification": "REMAINING",
+        "module": "binary_analyzer",
+        "type": "missing_binary_hardening",
+        "category": "binary_hardening",
+        "severity": "low",
+        "title": "Missing ELF hardening protections (PIE)",
+        "file": "/bin/uclient-fetch",
+        "cve": null,
+        "cvss": 2.5,
+        "confidence": 0.92,
+        "needs_verification": false,
+        "recommendation": "Recompile binary with -fstack-protector-strong, -fPIE -pie, -Wl,-z,relro,-z,now, and non-executable stack.",
+        "original_evidence": "NX=True, PIE=False, Canary=True, RELRO=full",
+        "updated_evidence": "NX=True, PIE=False, Canary=True, RELRO=full",
+        "comparison_note": null
+      },
+      {
+        "identity": "binary_hardening::missing_binary_hardening::/sbin/kmodloader::cwe-693",
+        "classification": "REMAINING",
+        "module": "binary_analyzer",
+        "type": "missing_binary_hardening",
+        "category": "binary_hardening",
+        "severity": "low",
+        "title": "Missing ELF hardening protections (PIE)",
+        "file": "/sbin/kmodloader",
+        "cve": null,
+        "cvss": 2.5,
+        "confidence": 0.92,
+        "needs_verification": false,
+        "recommendation": "Recompile binary with -fstack-protector-strong, -fPIE -pie, -Wl,-z,relro,-z,now, and non-executable stack.",
+        "original_evidence": "NX=True, PIE=False, Canary=True, RELRO=full",
+        "updated_evidence": "NX=True, PIE=False, Canary=True, RELRO=full",
+        "comparison_note": null
+      },
+      {
+        "identity": "binary_hardening::missing_binary_hardening::/sbin/logread::cwe-693",
+        "classification": "REMAINING",
+        "module": "binary_analyzer",
+        "type": "missing_binary_hardening",
+        "category": "binary_hardening",
+        "severity": "low",
+        "title": "Missing ELF hardening protections (PIE)",
+        "file": "/sbin/logread",
+        "cve": null,
+        "cvss": 2.5,
+        "confidence": 0.92,
+        "needs_verification": false,
+        "recommendation": "Recompile binary with -fstack-protector-strong, -fPIE -pie, -Wl,-z,relro,-z,now, and non-executable stack.",
+        "original_evidence": "NX=True, PIE=False, Canary=True, RELRO=full",
+        "updated_evidence": "NX=True, PIE=False, Canary=True, RELRO=full",
+        "comparison_note": null
+      },
+      {
+        "identity": "binary_hardening::missing_binary_hardening::/sbin/mtd::cwe-693",
+        "classification": "REMAINING",
+        "module": "binary_analyzer",
+        "type": "missing_binary_hardening",
+        "category": "binary_hardening",
+        "severity": "low",
+        "title": "Missing ELF hardening protections (PIE)",
+        "file": "/sbin/mtd",
+        "cve": null,
+        "cvss": 2.5,
+        "confidence": 0.92,
+        "needs_verification": false,
+        "recommendation": "Recompile binary with -fstack-protector-strong, -fPIE -pie, -Wl,-z,relro,-z,now, and non-executable stack.",
+        "original_evidence": "NX=True, PIE=False, Canary=True, RELRO=full",
+        "updated_evidence": "NX=True, PIE=False, Canary=True, RELRO=full",
+        "comparison_note": null
+      },
+      {
+        "identity": "binary_hardening::missing_binary_hardening::/sbin/netifd::cwe-693",
+        "classification": "REMAINING",
+        "module": "binary_analyzer",
+        "type": "missing_binary_hardening",
+        "category": "binary_hardening",
+        "severity": "low",
+        "title": "Missing ELF hardening protections (PIE)",
+        "file": "/sbin/netifd",
+        "cve": null,
+        "cvss": 2.5,
+        "confidence": 0.92,
+        "needs_verification": false,
+        "recommendation": "Recompile binary with -fstack-protector-strong, -fPIE -pie, -Wl,-z,relro,-z,now, and non-executable stack.",
+        "original_evidence": "NX=True, PIE=False, Canary=True, RELRO=full",
+        "updated_evidence": "NX=True, PIE=False, Canary=True, RELRO=full",
+        "comparison_note": null
+      },
+      {
+        "identity": "binary_hardening::missing_binary_hardening::/sbin/urngd::cwe-693",
+        "classification": "REMAINING",
+        "module": "binary_analyzer",
+        "type": "missing_binary_hardening",
+        "category": "binary_hardening",
+        "severity": "low",
+        "title": "Missing ELF hardening protections (PIE)",
+        "file": "/sbin/urngd",
+        "cve": null,
+        "cvss": 2.5,
+        "confidence": 0.92,
+        "needs_verification": false,
+        "recommendation": "Recompile binary with -fstack-protector-strong, -fPIE -pie, -Wl,-z,relro,-z,now, and non-executable stack.",
+        "original_evidence": "NX=True, PIE=False, Canary=True, RELRO=full",
+        "updated_evidence": "NX=True, PIE=False, Canary=True, RELRO=full",
+        "comparison_note": null
+      },
+      {
+        "identity": "binary_hardening::missing_binary_hardening::/usr/bin/fwtool::cwe-693",
+        "classification": "REMAINING",
+        "module": "binary_analyzer",
+        "type": "missing_binary_hardening",
+        "category": "binary_hardening",
+        "severity": "low",
+        "title": "Missing ELF hardening protections (PIE)",
+        "file": "/usr/bin/fwtool",
+        "cve": null,
+        "cvss": 2.5,
+        "confidence": 0.92,
+        "needs_verification": false,
+        "recommendation": "Recompile binary with -fstack-protector-strong, -fPIE -pie, -Wl,-z,relro,-z,now, and non-executable stack.",
+        "original_evidence": "NX=True, PIE=False, Canary=True, RELRO=full",
+        "updated_evidence": "NX=True, PIE=False, Canary=True, RELRO=full",
+        "comparison_note": null
+      },
+      {
+        "identity": "binary_hardening::missing_binary_hardening::/usr/bin/getrandom::cwe-693",
+        "classification": "REMAINING",
+        "module": "binary_analyzer",
+        "type": "missing_binary_hardening",
+        "category": "binary_hardening",
+        "severity": "low",
+        "title": "Missing ELF hardening protections (PIE)",
+        "file": "/usr/bin/getrandom",
+        "cve": null,
+        "cvss": 2.5,
+        "confidence": 0.92,
+        "needs_verification": false,
+        "recommendation": "Recompile binary with -fstack-protector-strong, -fPIE -pie, -Wl,-z,relro,-z,now, and non-executable stack.",
+        "original_evidence": "NX=True, PIE=False, Canary=True, RELRO=full",
+        "updated_evidence": "NX=True, PIE=False, Canary=True, RELRO=full",
+        "comparison_note": null
+      },
+      {
+        "identity": "binary_hardening::missing_binary_hardening::/usr/bin/jshn::cwe-693",
+        "classification": "REMAINING",
+        "module": "binary_analyzer",
+        "type": "missing_binary_hardening",
+        "category": "binary_hardening",
+        "severity": "low",
+        "title": "Missing ELF hardening protections (PIE)",
+        "file": "/usr/bin/jshn",
+        "cve": null,
+        "cvss": 2.5,
+        "confidence": 0.92,
+        "needs_verification": false,
+        "recommendation": "Recompile binary with -fstack-protector-strong, -fPIE -pie, -Wl,-z,relro,-z,now, and non-executable stack.",
+        "original_evidence": "NX=True, PIE=False, Canary=True, RELRO=full",
+        "updated_evidence": "NX=True, PIE=False, Canary=True, RELRO=full",
+        "comparison_note": null
+      },
+      {
+        "identity": "binary_hardening::missing_binary_hardening::/usr/bin/jsonfilter::cwe-693",
+        "classification": "REMAINING",
+        "module": "binary_analyzer",
+        "type": "missing_binary_hardening",
+        "category": "binary_hardening",
+        "severity": "low",
+        "title": "Missing ELF hardening protections (PIE)",
+        "file": "/usr/bin/jsonfilter",
+        "cve": null,
+        "cvss": 2.5,
+        "confidence": 0.92,
+        "needs_verification": false,
+        "recommendation": "Recompile binary with -fstack-protector-strong, -fPIE -pie, -Wl,-z,relro,-z,now, and non-executable stack.",
+        "original_evidence": "NX=True, PIE=False, Canary=True, RELRO=full",
+        "updated_evidence": "NX=True, PIE=False, Canary=True, RELRO=full",
+        "comparison_note": null
+      },
+      {
+        "identity": "binary_hardening::missing_binary_hardening::/usr/bin/luci-bwc::cwe-693",
+        "classification": "REMAINING",
+        "module": "binary_analyzer",
+        "type": "missing_binary_hardening",
+        "category": "binary_hardening",
+        "severity": "low",
+        "title": "Missing ELF hardening protections (PIE)",
+        "file": "/usr/bin/luci-bwc",
+        "cve": null,
+        "cvss": 2.5,
+        "confidence": 0.92,
+        "needs_verification": false,
+        "recommendation": "Recompile binary with -fstack-protector-strong, -fPIE -pie, -Wl,-z,relro,-z,now, and non-executable stack.",
+        "original_evidence": "NX=True, PIE=False, Canary=True, RELRO=full",
+        "updated_evidence": "NX=True, PIE=False, Canary=True, RELRO=full",
+        "comparison_note": null
+      },
+      {
+        "identity": "binary_hardening::missing_binary_hardening::/usr/bin/usign::cwe-693",
+        "classification": "REMAINING",
+        "module": "binary_analyzer",
+        "type": "missing_binary_hardening",
+        "category": "binary_hardening",
+        "severity": "low",
+        "title": "Missing ELF hardening protections (PIE)",
+        "file": "/usr/bin/usign",
+        "cve": null,
+        "cvss": 2.5,
+        "confidence": 0.92,
+        "needs_verification": false,
+        "recommendation": "Recompile binary with -fstack-protector-strong, -fPIE -pie, -Wl,-z,relro,-z,now, and non-executable stack.",
+        "original_evidence": "NX=True, PIE=False, Canary=True, RELRO=full",
+        "updated_evidence": "NX=True, PIE=False, Canary=True, RELRO=full",
+        "comparison_note": null
+      },
+      {
+        "identity": "binary_hardening::missing_binary_hardening::/usr/libexec/cgi-io::cwe-693",
+        "classification": "REMAINING",
+        "module": "binary_analyzer",
+        "type": "missing_binary_hardening",
+        "category": "binary_hardening",
+        "severity": "low",
+        "title": "Missing ELF hardening protections (PIE)",
+        "file": "/usr/libexec/cgi-io",
+        "cve": null,
+        "cvss": 2.5,
+        "confidence": 0.92,
+        "needs_verification": false,
+        "recommendation": "Recompile binary with -fstack-protector-strong, -fPIE -pie, -Wl,-z,relro,-z,now, and non-executable stack.",
+        "original_evidence": "NX=True, PIE=False, Canary=True, RELRO=full",
+        "updated_evidence": "NX=True, PIE=False, Canary=True, RELRO=full",
+        "comparison_note": null
+      },
+      {
+        "identity": "binary_hardening::missing_binary_hardening::/usr/sbin/addpart::cwe-693",
+        "classification": "REMAINING",
+        "module": "binary_analyzer",
+        "type": "missing_binary_hardening",
+        "category": "binary_hardening",
+        "severity": "low",
+        "title": "Missing ELF hardening protections (PIE)",
+        "file": "/usr/sbin/addpart",
+        "cve": null,
+        "cvss": 2.5,
+        "confidence": 0.92,
+        "needs_verification": false,
+        "recommendation": "Recompile binary with -fstack-protector-strong, -fPIE -pie, -Wl,-z,relro,-z,now, and non-executable stack.",
+        "original_evidence": "NX=True, PIE=False, Canary=True, RELRO=full",
+        "updated_evidence": "NX=True, PIE=False, Canary=True, RELRO=full",
+        "comparison_note": null
+      },
+      {
+        "identity": "binary_hardening::missing_binary_hardening::/usr/sbin/delpart::cwe-693",
+        "classification": "REMAINING",
+        "module": "binary_analyzer",
+        "type": "missing_binary_hardening",
+        "category": "binary_hardening",
+        "severity": "low",
+        "title": "Missing ELF hardening protections (PIE)",
+        "file": "/usr/sbin/delpart",
+        "cve": null,
+        "cvss": 2.5,
+        "confidence": 0.92,
+        "needs_verification": false,
+        "recommendation": "Recompile binary with -fstack-protector-strong, -fPIE -pie, -Wl,-z,relro,-z,now, and non-executable stack.",
+        "original_evidence": "NX=True, PIE=False, Canary=True, RELRO=full",
+        "updated_evidence": "NX=True, PIE=False, Canary=True, RELRO=full",
+        "comparison_note": null
+      },
+      {
+        "identity": "binary_hardening::missing_binary_hardening::/usr/sbin/e2fsck::cwe-693",
+        "classification": "REMAINING",
+        "module": "binary_analyzer",
+        "type": "missing_binary_hardening",
+        "category": "binary_hardening",
+        "severity": "low",
+        "title": "Missing ELF hardening protections (PIE)",
+        "file": "/usr/sbin/e2fsck",
+        "cve": null,
+        "cvss": 2.5,
+        "confidence": 0.92,
+        "needs_verification": false,
+        "recommendation": "Recompile binary with -fstack-protector-strong, -fPIE -pie, -Wl,-z,relro,-z,now, and non-executable stack.",
+        "original_evidence": "NX=True, PIE=False, Canary=True, RELRO=full",
+        "updated_evidence": "NX=True, PIE=False, Canary=True, RELRO=full",
+        "comparison_note": null
+      },
+      {
+        "identity": "binary_hardening::missing_binary_hardening::/usr/sbin/mke2fs::cwe-693",
+        "classification": "REMAINING",
+        "module": "binary_analyzer",
+        "type": "missing_binary_hardening",
+        "category": "binary_hardening",
+        "severity": "low",
+        "title": "Missing ELF hardening protections (PIE)",
+        "file": "/usr/sbin/mke2fs",
+        "cve": null,
+        "cvss": 2.5,
+        "confidence": 0.92,
+        "needs_verification": false,
+        "recommendation": "Recompile binary with -fstack-protector-strong, -fPIE -pie, -Wl,-z,relro,-z,now, and non-executable stack.",
+        "original_evidence": "NX=True, PIE=False, Canary=True, RELRO=full",
+        "updated_evidence": "NX=True, PIE=False, Canary=True, RELRO=full",
+        "comparison_note": null
+      },
+      {
+        "identity": "binary_hardening::missing_binary_hardening::/usr/sbin/odhcp6c::cwe-693",
+        "classification": "REMAINING",
+        "module": "binary_analyzer",
+        "type": "missing_binary_hardening",
+        "category": "binary_hardening",
+        "severity": "low",
+        "title": "Missing ELF hardening protections (PIE)",
+        "file": "/usr/sbin/odhcp6c",
+        "cve": null,
+        "cvss": 2.5,
+        "confidence": 0.92,
+        "needs_verification": false,
+        "recommendation": "Recompile binary with -fstack-protector-strong, -fPIE -pie, -Wl,-z,relro,-z,now, and non-executable stack.",
+        "original_evidence": "NX=True, PIE=False, Canary=True, RELRO=full",
+        "updated_evidence": "NX=True, PIE=False, Canary=True, RELRO=full",
+        "comparison_note": null
+      },
+      {
+        "identity": "binary_hardening::missing_binary_hardening::/usr/sbin/partx::cwe-693",
+        "classification": "REMAINING",
+        "module": "binary_analyzer",
+        "type": "missing_binary_hardening",
+        "category": "binary_hardening",
+        "severity": "low",
+        "title": "Missing ELF hardening protections (PIE)",
+        "file": "/usr/sbin/partx",
+        "cve": null,
+        "cvss": 2.5,
+        "confidence": 0.92,
+        "needs_verification": false,
+        "recommendation": "Recompile binary with -fstack-protector-strong, -fPIE -pie, -Wl,-z,relro,-z,now, and non-executable stack.",
+        "original_evidence": "NX=True, PIE=False, Canary=True, RELRO=full",
+        "updated_evidence": "NX=True, PIE=False, Canary=True, RELRO=full",
+        "comparison_note": null
+      },
+      {
+        "identity": "binary_functions::unhardened_unsafe_string_ops::/sbin/logd::cwe-120",
+        "classification": "REMAINING",
+        "module": "binary_analyzer",
+        "type": "unhardened_unsafe_string_ops",
+        "category": "binary_functions",
+        "severity": "low",
+        "title": "Network binary uses unsafe string functions without full memory hardening",
+        "file": "/sbin/logd",
+        "cve": null,
+        "cvss": 3.7,
+        "confidence": 0.6,
+        "needs_verification": true,
+        "recommendation": "Enable stack canaries and NX, and migrate strcpy/strcat/sprintf calls to bounded alternatives (strlcpy/snprintf).",
+        "original_evidence": "Imports ['strcpy'] with NX=True, Canary=False (requires manual verification)",
+        "updated_evidence": "Imports ['strcpy'] with NX=True, Canary=False (requires manual verification)",
+        "comparison_note": null
+      }
+    ],
+    "unconfirmed": []
+  },
+  "component_changes": {
+    "added": [
+      {
+        "name": "ca-bundle",
+        "version": "20230311",
+        "type": "application",
+        "source_file": "/usr/lib/opkg/status"
+      },
+      {
+        "name": "firewall4",
+        "version": "2023",
+        "type": "application",
+        "source_file": "/usr/lib/opkg/status"
+      },
+      {
+        "name": "grub2",
+        "version": "2.06",
+        "type": "application",
+        "source_file": "/usr/lib/opkg/status"
+      },
+      {
+        "name": "grub2-bios-setup",
+        "version": "2.06",
+        "type": "application",
+        "source_file": "/usr/lib/opkg/status"
+      },
+      {
+        "name": "grub2-efi",
+        "version": "2.06",
+        "type": "application",
+        "source_file": "/usr/lib/opkg/status"
+      },
+      {
+        "name": "jansson4",
+        "version": "2.14",
+        "type": "application",
+        "source_file": "/usr/lib/opkg/status"
+      },
+      {
+        "name": "kmod-amazon-ena",
+        "version": "5.15.167",
+        "type": "application",
+        "source_file": "/usr/lib/opkg/status"
+      },
+      {
+        "name": "kmod-amd-xgbe",
+        "version": "5.15.167",
+        "type": "application",
+        "source_file": "/usr/lib/opkg/status"
+      },
+      {
+        "name": "kmod-crypto-acompress",
+        "version": "5.15.167",
+        "type": "application",
+        "source_file": "/usr/lib/opkg/status"
+      },
+      {
+        "name": "kmod-crypto-crc32c",
+        "version": "5.15.167",
+        "type": "application",
+        "source_file": "/usr/lib/opkg/status"
+      },
+      {
+        "name": "kmod-crypto-hash",
+        "version": "5.15.167",
+        "type": "application",
+        "source_file": "/usr/lib/opkg/status"
+      },
+      {
+        "name": "kmod-forcedeth",
+        "version": "5.15.167",
+        "type": "application",
+        "source_file": "/usr/lib/opkg/status"
+      },
+      {
+        "name": "kmod-fs-vfat",
+        "version": "5.15.167",
+        "type": "application",
+        "source_file": "/usr/lib/opkg/status"
+      },
+      {
+        "name": "kmod-igc",
+        "version": "5.15.167",
+        "type": "application",
+        "source_file": "/usr/lib/opkg/status"
+      },
+      {
+        "name": "kmod-ixgbe",
+        "version": "5.15.167",
+        "type": "application",
+        "source_file": "/usr/lib/opkg/status"
+      },
+      {
+        "name": "kmod-lib-crc32c",
+        "version": "5.15.167",
+        "type": "application",
+        "source_file": "/usr/lib/opkg/status"
+      },
+      {
+        "name": "kmod-lib-lzo",
+        "version": "5.15.167",
+        "type": "application",
+        "source_file": "/usr/lib/opkg/status"
+      },
+      {
+        "name": "kmod-libphy",
+        "version": "5.15.167",
+        "type": "application",
+        "source_file": "/usr/lib/opkg/status"
+      },
+      {
+        "name": "kmod-mdio",
+        "version": "5.15.167",
+        "type": "application",
+        "source_file": "/usr/lib/opkg/status"
+      },
+      {
+        "name": "kmod-mdio-devres",
+        "version": "5.15.167",
+        "type": "application",
+        "source_file": "/usr/lib/opkg/status"
+      },
+      {
+        "name": "kmod-nf-log",
+        "version": "5.15.167",
+        "type": "application",
+        "source_file": "/usr/lib/opkg/status"
+      },
+      {
+        "name": "kmod-nf-log6",
+        "version": "5.15.167",
+        "type": "application",
+        "source_file": "/usr/lib/opkg/status"
+      },
+      {
+        "name": "kmod-nfnetlink",
+        "version": "5.15.167",
+        "type": "application",
+        "source_file": "/usr/lib/opkg/status"
+      },
+      {
+        "name": "kmod-nft-core",
+        "version": "5.15.167",
+        "type": "application",
+        "source_file": "/usr/lib/opkg/status"
+      },
+      {
+        "name": "kmod-nft-fib",
+        "version": "5.15.167",
+        "type": "application",
+        "source_file": "/usr/lib/opkg/status"
+      },
+      {
+        "name": "kmod-nft-nat",
+        "version": "5.15.167",
+        "type": "application",
+        "source_file": "/usr/lib/opkg/status"
+      },
+      {
+        "name": "kmod-nft-offload",
+        "version": "5.15.167",
+        "type": "application",
+        "source_file": "/usr/lib/opkg/status"
+      },
+      {
+        "name": "kmod-nls-base",
+        "version": "5.15.167",
+        "type": "application",
+        "source_file": "/usr/lib/opkg/status"
+      },
+      {
+        "name": "kmod-nls-cp437",
+        "version": "5.15.167",
+        "type": "application",
+        "source_file": "/usr/lib/opkg/status"
+      },
+      {
+        "name": "kmod-nls-iso8859-1",
+        "version": "5.15.167",
+        "type": "application",
+        "source_file": "/usr/lib/opkg/status"
+      },
+      {
+        "name": "kmod-nls-utf8",
+        "version": "5.15.167",
+        "type": "application",
+        "source_file": "/usr/lib/opkg/status"
+      },
+      {
+        "name": "kmod-phy-realtek",
+        "version": "5.15.167",
+        "type": "application",
+        "source_file": "/usr/lib/opkg/status"
+      },
+      {
+        "name": "kmod-tg3",
+        "version": "5.15.167",
+        "type": "application",
+        "source_file": "/usr/lib/opkg/status"
+      },
+      {
+        "name": "libblobmsg-json20230523",
+        "version": "2023",
+        "type": "application",
+        "source_file": "/usr/lib/opkg/status"
+      },
+      {
+        "name": "libiwinfo-data",
+        "version": "2023",
+        "type": "application",
+        "source_file": "/usr/lib/opkg/status"
+      },
+      {
+        "name": "libiwinfo20230701",
+        "version": "2023",
+        "type": "application",
+        "source_file": "/usr/lib/opkg/status"
+      },
+      {
+        "name": "libjson-c5",
+        "version": "0.16",
+        "type": "application",
+        "source_file": "/usr/lib/opkg/status"
+      },
+      {
+        "name": "libjson-script20230523",
+        "version": "2023",
+        "type": "application",
+        "source_file": "/usr/lib/opkg/status"
+      },
+      {
+        "name": "liblucihttp-ucode",
+        "version": "2023",
+        "type": "application",
+        "source_file": "/usr/lib/opkg/status"
+      },
+      {
+        "name": "libmbedtls12",
+        "version": "2.28.9",
+        "type": "application",
+        "source_file": "/usr/lib/opkg/status"
+      },
+      {
+        "name": "libmnl0",
+        "version": "1.0.5",
+        "type": "application",
+        "source_file": "/usr/lib/opkg/status"
+      },
+      {
+        "name": "libnftnl11",
+        "version": "1.2.6",
+        "type": "application",
+        "source_file": "/usr/lib/opkg/status"
+      },
+      {
+        "name": "libnl-tiny1",
+        "version": "2023",
+        "type": "application",
+        "source_file": "/usr/lib/opkg/status"
+      },
+      {
+        "name": "libubox20230523",
+        "version": "2023",
+        "type": "application",
+        "source_file": "/usr/lib/opkg/status"
+      },
+      {
+        "name": "libubus20230605",
+        "version": "2023",
+        "type": "application",
+        "source_file": "/usr/lib/opkg/status"
+      },
+      {
+        "name": "libuclient20201210",
+        "version": "2023",
+        "type": "application",
+        "source_file": "/usr/lib/opkg/status"
+      },
+      {
+        "name": "libucode20230711",
+        "version": "2024",
+        "type": "application",
+        "source_file": "/usr/lib/opkg/status"
+      },
+      {
+        "name": "libustream-mbedtls20201210",
+        "version": "2023",
+        "type": "application",
+        "source_file": "/usr/lib/opkg/status"
+      },
+      {
+        "name": "luci-light",
+        "version": "git",
+        "type": "application",
+        "source_file": "/usr/lib/opkg/status"
+      },
+      {
+        "name": "luci-ssl",
+        "version": "git",
+        "type": "application",
+        "source_file": "/usr/lib/opkg/status"
+      },
+      {
+        "name": "nftables-json",
+        "version": "1.0.8",
+        "type": "application",
+        "source_file": "/usr/lib/opkg/status"
+      },
+      {
+        "name": "procd-seccomp",
+        "version": "2023",
+        "type": "application",
+        "source_file": "/usr/lib/opkg/status"
+      },
+      {
+        "name": "procd-ujail",
+        "version": "2023",
+        "type": "application",
+        "source_file": "/usr/lib/opkg/status"
+      },
+      {
+        "name": "px5g-mbedtls",
+        "version": "10",
+        "type": "application",
+        "source_file": "/usr/lib/opkg/status"
+      },
+      {
+        "name": "rpcd-mod-ucode",
+        "version": "2023",
+        "type": "application",
+        "source_file": "/usr/lib/opkg/status"
+      },
+      {
+        "name": "ucode",
+        "version": "2024",
+        "type": "application",
+        "source_file": "/usr/lib/opkg/status"
+      },
+      {
+        "name": "ucode-mod-fs",
+        "version": "2024",
+        "type": "application",
+        "source_file": "/usr/lib/opkg/status"
+      },
+      {
+        "name": "ucode-mod-html",
+        "version": "1",
+        "type": "application",
+        "source_file": "/usr/lib/opkg/status"
+      },
+      {
+        "name": "ucode-mod-math",
+        "version": "2024",
+        "type": "application",
+        "source_file": "/usr/lib/opkg/status"
+      },
+      {
+        "name": "ucode-mod-ubus",
+        "version": "2024",
+        "type": "application",
+        "source_file": "/usr/lib/opkg/status"
+      },
+      {
+        "name": "ucode-mod-uci",
+        "version": "2024",
+        "type": "application",
+        "source_file": "/usr/lib/opkg/status"
+      },
+      {
+        "name": "uhttpd-mod-ubus",
+        "version": "2023",
+        "type": "application",
+        "source_file": "/usr/lib/opkg/status"
+      }
+    ],
+    "removed": [
+      {
+        "name": "firewall",
+        "version": "2019",
+        "type": "application",
+        "source_file": "/usr/lib/opkg/status"
+      },
+      {
+        "name": "ip6tables",
+        "version": "1.8.3",
+        "type": "application",
+        "source_file": "/usr/lib/opkg/status"
+      },
+      {
+        "name": "iptables",
+        "version": "1.8.3",
+        "type": "application",
+        "source_file": "/usr/lib/opkg/status"
+      },
+      {
+        "name": "kmod-ip6tables",
+        "version": "4.14.275",
+        "type": "application",
+        "source_file": "/usr/lib/opkg/status"
+      },
+      {
+        "name": "kmod-ipt-conntrack",
+        "version": "4.14.275",
+        "type": "application",
+        "source_file": "/usr/lib/opkg/status"
+      },
+      {
+        "name": "kmod-ipt-core",
+        "version": "4.14.275",
+        "type": "application",
+        "source_file": "/usr/lib/opkg/status"
+      },
+      {
+        "name": "kmod-ipt-nat",
+        "version": "4.14.275",
+        "type": "application",
+        "source_file": "/usr/lib/opkg/status"
+      },
+      {
+        "name": "kmod-ipt-offload",
+        "version": "4.14.275",
+        "type": "application",
+        "source_file": "/usr/lib/opkg/status"
+      },
+      {
+        "name": "kmod-nf-ipt",
+        "version": "4.14.275",
+        "type": "application",
+        "source_file": "/usr/lib/opkg/status"
+      },
+      {
+        "name": "kmod-nf-ipt6",
+        "version": "4.14.275",
+        "type": "application",
+        "source_file": "/usr/lib/opkg/status"
+      },
+      {
+        "name": "libblobmsg-json",
+        "version": "2020",
+        "type": "application",
+        "source_file": "/usr/lib/opkg/status"
+      },
+      {
+        "name": "libip4tc2",
+        "version": "1.8.3",
+        "type": "application",
+        "source_file": "/usr/lib/opkg/status"
+      },
+      {
+        "name": "libip6tc2",
+        "version": "1.8.3",
+        "type": "application",
+        "source_file": "/usr/lib/opkg/status"
+      },
+      {
+        "name": "libiwinfo-lua",
+        "version": "2019",
+        "type": "application",
+        "source_file": "/usr/lib/opkg/status"
+      },
+      {
+        "name": "libiwinfo20181126",
+        "version": "2019",
+        "type": "application",
+        "source_file": "/usr/lib/opkg/status"
+      },
+      {
+        "name": "libjson-c2",
+        "version": "0.12.1",
+        "type": "application",
+        "source_file": "/usr/lib/opkg/status"
+      },
+      {
+        "name": "libjson-script",
+        "version": "2020",
+        "type": "application",
+        "source_file": "/usr/lib/opkg/status"
+      },
+      {
+        "name": "liblua5.1.5",
+        "version": "5.1.5",
+        "type": "application",
+        "source_file": "/usr/lib/opkg/status"
+      },
+      {
+        "name": "liblucihttp-lua",
+        "version": "2019",
+        "type": "application",
+        "source_file": "/usr/lib/opkg/status"
+      },
+      {
+        "name": "libnl-tiny",
+        "version": "0.1",
+        "type": "application",
+        "source_file": "/usr/lib/opkg/status"
+      },
+      {
+        "name": "libubox20191228",
+        "version": "2020",
+        "type": "application",
+        "source_file": "/usr/lib/opkg/status"
+      },
+      {
+        "name": "libubus-lua",
+        "version": "2022",
+        "type": "application",
+        "source_file": "/usr/lib/opkg/status"
+      },
+      {
+        "name": "libubus20210603",
+        "version": "2022",
+        "type": "application",
+        "source_file": "/usr/lib/opkg/status"
+      },
+      {
+        "name": "libuclient20160123",
+        "version": "2020",
+        "type": "application",
+        "source_file": "/usr/lib/opkg/status"
+      },
+      {
+        "name": "libxtables12",
+        "version": "1.8.3",
+        "type": "application",
+        "source_file": "/usr/lib/opkg/status"
+      },
+      {
+        "name": "lua",
+        "version": "5.1.5",
+        "type": "application",
+        "source_file": "/usr/lib/opkg/status"
+      },
+      {
+        "name": "luci-lib-ip",
+        "version": "git",
+        "type": "application",
+        "source_file": "/usr/lib/opkg/status"
+      },
+      {
+        "name": "luci-lib-jsonc",
+        "version": "git",
+        "type": "application",
+        "source_file": "/usr/lib/opkg/status"
+      },
+      {
+        "name": "luci-lib-nixio",
+        "version": "git",
+        "type": "application",
+        "source_file": "/usr/lib/opkg/status"
+      }
+    ],
+    "changed": [
+      {
+        "name": "base-files",
+        "original_version": "204.4",
+        "updated_version": "1562",
+        "type": "application"
+      },
+      {
+        "name": "bnx2-firmware",
+        "original_version": "20190416",
+        "updated_version": "20230804",
+        "type": "application"
+      },
+      {
+        "name": "busybox",
+        "original_version": "1.30.1",
+        "updated_version": "1.36.1",
+        "type": "application"
+      },
+      {
+        "name": "cgi-io",
+        "original_version": "2021",
+        "updated_version": "2022",
+        "type": "application"
+      },
+      {
+        "name": "dnsmasq",
+        "original_version": "2.80",
+        "updated_version": "2.90",
+        "type": "application"
+      },
+      {
+        "name": "dropbear",
+        "original_version": "2019.78",
+        "updated_version": "2022.82",
+        "type": "application"
+      },
+      {
+        "name": "e2fsprogs",
+        "original_version": "1.44.5",
+        "updated_version": "1.47.0",
+        "type": "application"
+      },
+      {
+        "name": "fstools",
+        "original_version": "2020",
+        "updated_version": "2023",
+        "type": "application"
+      },
+      {
+        "name": "fwtool",
+        "original_version": "2",
+        "updated_version": "2019",
+        "type": "application"
+      },
+      {
+        "name": "getrandom",
+        "original_version": "2019",
+        "updated_version": "2022",
+        "type": "application"
+      },
+      {
+        "name": "jshn",
+        "original_version": "2020",
+        "updated_version": "2023",
+        "type": "application"
+      },
+      {
+        "name": "jsonfilter",
+        "original_version": "2018",
+        "updated_version": "2024",
+        "type": "application"
+      },
+      {
+        "name": "kmod-bnx2",
+        "original_version": "4.14.275",
+        "updated_version": "5.15.167",
+        "type": "application"
+      },
+      {
+        "name": "kmod-button-hotplug",
+        "original_version": "4.14.275",
+        "updated_version": "5.15.167",
+        "type": "application"
+      },
+      {
+        "name": "kmod-e1000",
+        "original_version": "4.14.275",
+        "updated_version": "5.15.167",
+        "type": "application"
+      },
+      {
+        "name": "kmod-e1000e",
+        "original_version": "4.14.275",
+        "updated_version": "5.15.167",
+        "type": "application"
+      },
+      {
+        "name": "kmod-hwmon-core",
+        "original_version": "4.14.275",
+        "updated_version": "5.15.167",
+        "type": "application"
+      },
+      {
+        "name": "kmod-i2c-algo-bit",
+        "original_version": "4.14.275",
+        "updated_version": "5.15.167",
+        "type": "application"
+      },
+      {
+        "name": "kmod-i2c-core",
+        "original_version": "4.14.275",
+        "updated_version": "5.15.167",
+        "type": "application"
+      },
+      {
+        "name": "kmod-igb",
+        "original_version": "4.14.275",
+        "updated_version": "5.15.167",
+        "type": "application"
+      },
+      {
+        "name": "kmod-input-core",
+        "original_version": "4.14.275",
+        "updated_version": "5.15.167",
+        "type": "application"
+      },
+      {
+        "name": "kmod-lib-crc-ccitt",
+        "original_version": "4.14.275",
+        "updated_version": "5.15.167",
+        "type": "application"
+      },
+      {
+        "name": "kmod-mii",
+        "original_version": "4.14.275",
+        "updated_version": "5.15.167",
+        "type": "application"
+      },
+      {
+        "name": "kmod-nf-conntrack",
+        "original_version": "4.14.275",
+        "updated_version": "5.15.167",
+        "type": "application"
+      },
+      {
+        "name": "kmod-nf-conntrack6",
+        "original_version": "4.14.275",
+        "updated_version": "5.15.167",
+        "type": "application"
+      },
+      {
+        "name": "kmod-nf-flow",
+        "original_version": "4.14.275",
+        "updated_version": "5.15.167",
+        "type": "application"
+      },
+      {
+        "name": "kmod-nf-nat",
+        "original_version": "4.14.275",
+        "updated_version": "5.15.167",
+        "type": "application"
+      },
+      {
+        "name": "kmod-nf-reject",
+        "original_version": "4.14.275",
+        "updated_version": "5.15.167",
+        "type": "application"
+      },
+      {
+        "name": "kmod-nf-reject6",
+        "original_version": "4.14.275",
+        "updated_version": "5.15.167",
+        "type": "application"
+      },
+      {
+        "name": "kmod-ppp",
+        "original_version": "4.14.275",
+        "updated_version": "5.15.167",
+        "type": "application"
+      },
+      {
+        "name": "kmod-pppoe",
+        "original_version": "4.14.275",
+        "updated_version": "5.15.167",
+        "type": "application"
+      },
+      {
+        "name": "kmod-pppox",
+        "original_version": "4.14.275",
+        "updated_version": "5.15.167",
+        "type": "application"
+      },
+      {
+        "name": "kmod-pps",
+        "original_version": "4.14.275",
+        "updated_version": "5.15.167",
+        "type": "application"
+      },
+      {
+        "name": "kmod-ptp",
+        "original_version": "4.14.275",
+        "updated_version": "5.15.167",
+        "type": "application"
+      },
+      {
+        "name": "kmod-r8169",
+        "original_version": "4.14.275",
+        "updated_version": "5.15.167",
+        "type": "application"
+      },
+      {
+        "name": "kmod-slhc",
+        "original_version": "4.14.275",
+        "updated_version": "5.15.167",
+        "type": "application"
+      },
+      {
+        "name": "libblkid1",
+        "original_version": "2.34",
+        "updated_version": "2.39",
+        "type": "application"
+      },
+      {
+        "name": "libc",
+        "original_version": "1.1.24",
+        "updated_version": "1.2.4",
+        "type": "application"
+      },
+      {
+        "name": "libcomerr0",
+        "original_version": "1.44.5",
+        "updated_version": "1.47.0",
+        "type": "application"
+      },
+      {
+        "name": "libext2fs2",
+        "original_version": "1.44.5",
+        "updated_version": "1.47.0",
+        "type": "application"
+      },
+      {
+        "name": "libf2fs6",
+        "original_version": "1.12.0",
+        "updated_version": "1.16.0",
+        "type": "application"
+      },
+      {
+        "name": "libgcc1",
+        "original_version": "7.5.0",
+        "updated_version": "12.3.0",
+        "type": "application"
+      },
+      {
+        "name": "liblucihttp0",
+        "original_version": "2019",
+        "updated_version": "2023",
+        "type": "application"
+      },
+      {
+        "name": "libpthread",
+        "original_version": "1.1.24",
+        "updated_version": "1.2.4",
+        "type": "application"
+      },
+      {
+        "name": "librt",
+        "original_version": "1.1.24",
+        "updated_version": "1.2.4",
+        "type": "application"
+      },
+      {
+        "name": "libsmartcols1",
+        "original_version": "2.34",
+        "updated_version": "2.39",
+        "type": "application"
+      },
+      {
+        "name": "libss2",
+        "original_version": "1.44.5",
+        "updated_version": "1.47.0",
+        "type": "application"
+      },
+      {
+        "name": "libuci20130104",
+        "original_version": "2019",
+        "updated_version": "2023",
+        "type": "application"
+      },
+      {
+        "name": "libuuid1",
+        "original_version": "2.34",
+        "updated_version": "2.39",
+        "type": "application"
+      },
+      {
+        "name": "linux_kernel",
+        "original_version": "4.14.275",
+        "updated_version": "5.15.167",
+        "type": "operating-system"
+      },
+      {
+        "name": "logd",
+        "original_version": "2019",
+        "updated_version": "2022",
+        "type": "application"
+      },
+      {
+        "name": "mkf2fs",
+        "original_version": "1.12.0",
+        "updated_version": "1.16.0",
+        "type": "application"
+      },
+      {
+        "name": "mtd",
+        "original_version": "24",
+        "updated_version": "26",
+        "type": "application"
+      },
+      {
+        "name": "netifd",
+        "original_version": "2021",
+        "updated_version": "2024",
+        "type": "application"
+      },
+      {
+        "name": "odhcp6c",
+        "original_version": "2021",
+        "updated_version": "2023",
+        "type": "application"
+      },
+      {
+        "name": "odhcpd-ipv6only",
+        "original_version": "2020",
+        "updated_version": "2023",
+        "type": "application"
+      },
+      {
+        "name": "openwrt",
+        "original_version": "19.07.10",
+        "updated_version": "23.05.5",
+        "type": "operating-system"
+      },
+      {
+        "name": "openwrt-keyring",
+        "original_version": "2021",
+        "updated_version": "2022",
+        "type": "application"
+      },
+      {
+        "name": "opkg",
+        "original_version": "2021",
+        "updated_version": "2022",
+        "type": "application"
+      },
+      {
+        "name": "partx-utils",
+        "original_version": "2.34",
+        "updated_version": "2.39",
+        "type": "application"
+      },
+      {
+        "name": "ppp",
+        "original_version": "2.4.7.git",
+        "updated_version": "2.4.9.git",
+        "type": "application"
+      },
+      {
+        "name": "ppp-mod-pppoe",
+        "original_version": "2.4.7.git",
+        "updated_version": "2.4.9.git",
+        "type": "application"
+      },
+      {
+        "name": "procd",
+        "original_version": "2020",
+        "updated_version": "2023",
+        "type": "application"
+      },
+      {
+        "name": "r8169-firmware",
+        "original_version": "20190416",
+        "updated_version": "20230804",
+        "type": "application"
+      },
+      {
+        "name": "rpcd",
+        "original_version": "2020",
+        "updated_version": "2023",
+        "type": "application"
+      },
+      {
+        "name": "rpcd-mod-file",
+        "original_version": "2020",
+        "updated_version": "2023",
+        "type": "application"
+      },
+      {
+        "name": "rpcd-mod-iwinfo",
+        "original_version": "2020",
+        "updated_version": "2023",
+        "type": "application"
+      },
+      {
+        "name": "rpcd-mod-luci",
+        "original_version": "20201107",
+        "updated_version": "20240305",
+        "type": "application"
+      },
+      {
+        "name": "ubox",
+        "original_version": "2019",
+        "updated_version": "2022",
+        "type": "application"
+      },
+      {
+        "name": "ubus",
+        "original_version": "2022",
+        "updated_version": "2023",
+        "type": "application"
+      },
+      {
+        "name": "ubusd",
+        "original_version": "2022",
+        "updated_version": "2023",
+        "type": "application"
+      },
+      {
+        "name": "uci",
+        "original_version": "2019",
+        "updated_version": "2023",
+        "type": "application"
+      },
+      {
+        "name": "uclient-fetch",
+        "original_version": "2020",
+        "updated_version": "2023",
+        "type": "application"
+      },
+      {
+        "name": "uhttpd",
+        "original_version": "2020",
+        "updated_version": "2023",
+        "type": "application"
+      },
+      {
+        "name": "urandom-seed",
+        "original_version": "1.0",
+        "updated_version": "3",
+        "type": "application"
+      },
+      {
+        "name": "urngd",
+        "original_version": "2020",
+        "updated_version": "2023",
+        "type": "application"
+      }
+    ],
+    "unchanged_count": 14,
+    "original_total": 119,
+    "updated_total": 152
+  },
+  "recommendations": [
+    "Remediate 1 persistent Critical finding(s) that remain unresolved across both firmware versions.",
+    "26 finding(s) from the original were not detected in the updated firmware, and the risk score is 38 point(s) lower. Confirm important fixes against vendor release notes."
+  ],
+  "scanner_versions": {
+    "platform": "FirmScope / AICUXORA 2027 v2.0.0",
+    "cve_database_version": "2.0.0",
+    "yara_valid_groups": 10,
+    "original_modules": {
+      "extractor": "done",
+      "secret_scanner": "done",
+      "yara_scanner": "done",
+      "vuln_scanner": "done",
+      "binary_analyzer": "done",
+      "backdoor_detector": "done",
+      "ml_triage": "skipped",
+      "sbom_generator": "done",
+      "scoring": "done"
+    },
+    "updated_modules": {
+      "extractor": "done",
+      "secret_scanner": "done",
+      "yara_scanner": "done",
+      "vuln_scanner": "done",
+      "binary_analyzer": "done",
+      "backdoor_detector": "done",
+      "ml_triage": "skipped",
+      "sbom_generator": "done",
+      "scoring": "done"
+    }
+  }
+}

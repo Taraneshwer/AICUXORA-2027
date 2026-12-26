@@ -7,29 +7,36 @@
     color-scheme: light;
 
     /* Surfaces */
-    --color-paper: 243 240 231;
-    --color-sheet: 251 250 245;
-    --color-well: 233 229 217;
+    --color-paper: 244 247 247;
+    --color-sheet: 255 255 255;
+    --color-well: 230 237 237;
 
     /* Lines */
-    --color-rule: 211 205 189;
-    --color-edge: 135 130 111;
+    --color-rule: 205 215 215;
+    --color-edge: 112 128 129;
 
     /* Text */
-    --color-ink: 26 30 31;
-    --color-ink-2: 69 75 76;
-    --color-ink-3: 92 97 96;
+    --color-ink: 13 32 36;
+    --color-ink-2: 58 77 81;
+    --color-ink-3: 82 98 101;
 
     /* Accent */
-    --color-petrol: 14 75 84;
-    --color-petrol-deep: 10 51 57;
-    --color-petrol-soft: 217 228 225;
-    --color-petrol-pale: 185 208 206;
+    --color-petrol: 0 94 106;
+    --color-petrol-deep: 0 68 78;
+    --color-petrol-soft: 214 234 236;
+    --color-petrol-pale: 160 205 210;
 
     /* Top bar */
     --color-bar: 10 51 57;
-    --color-bar-ink: 243 240 231;
-    --color-bar-muted: 185 208 206;
+    --color-bar-ink: 244 247 247;
+    --color-bar-muted: 166 201 204;
+    --color-bar-raise: 17 67 75;
+    --color-bar-line: 44 97 105;
+
+    /* Severity on the dark band, the same in both themes */
+    --color-lit-crit: 255 138 128;
+    --color-lit-high: 247 160 84;
+    --color-lit-medium: 232 205 104;
 
     /* Severity & release decisions */
     --color-crit: 160 25 25;
@@ -44,18 +51,18 @@
     color-scheme: dark;
 
     /* Surfaces */
-    --color-paper: 19 22 22;
-    --color-sheet: 27 31 32;
-    --color-well: 34 39 40;
+    --color-paper: 13 20 22;
+    --color-sheet: 20 29 32;
+    --color-well: 28 40 43;
 
     /* Lines */
-    --color-rule: 49 55 56;
+    --color-rule: 43 58 62;
     --color-edge: 104 112 111;
 
     /* Text */
-    --color-ink: 237 234 224;
-    --color-ink-2: 182 180 170;
-    --color-ink-3: 142 144 139;
+    --color-ink: 230 238 239;
+    --color-ink-2: 172 187 190;
+    --color-ink-3: 138 154 157;
 
     /* Accent */
     --color-petrol: 77 181 191;
@@ -65,8 +72,10 @@
 
     /* Top bar */
     --color-bar: 11 34 38;
-    --color-bar-ink: 237 234 224;
-    --color-bar-muted: 150 190 185;
+    --color-bar-ink: 230 238 239;
+    --color-bar-muted: 150 190 193;
+    --color-bar-raise: 17 48 54;
+    --color-bar-line: 38 78 85;
 
     /* Severity & release decisions */
     --color-crit: 240 106 106;
@@ -80,6 +89,8 @@
   html {
     @apply bg-paper text-ink;
     font-size: 16px;
+    scroll-padding-top: 7rem;
+    -webkit-tap-highlight-color: transparent;
   }
 
   body {
@@ -134,12 +145,40 @@
     overflow-wrap: anywhere;
   }
 
+  /* Runs a section to both screen edges inside the centred column. */
+  .bleed {
+    margin-inline: calc(50% - 50vw);
+    padding-inline: calc(50vw - 50%);
+  }
+
+  .light-up {
+    animation: light-up 320ms ease-out backwards;
+  }
+
+  .page-in {
+    animation: page-in 180ms ease-out;
+  }
+
   .link {
     @apply text-petrol underline decoration-petrol-pale underline-offset-[3px] hover:decoration-petrol;
   }
 
   .field {
-    @apply h-8 rounded border border-edge bg-sheet px-2.5 text-sm text-ink placeholder:text-ink-3;
+    @apply h-10 rounded border border-edge bg-sheet px-3 text-base text-ink transition-colors placeholder:text-ink-3 hover:border-ink-2 sm:h-9;
+  }
+}
+
+@keyframes light-up {
+  from {
+    background-color: rgb(var(--color-bar-line));
+    transform: scale(0.7);
+  }
+}
+
+@keyframes page-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
   }
 }
 
@@ -147,6 +186,7 @@
   *,
   *::before,
   *::after {
+    animation-delay: 0ms !important;
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;

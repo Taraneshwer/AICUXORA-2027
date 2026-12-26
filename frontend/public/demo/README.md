@@ -9,7 +9,7 @@ Until an export is added, the demo says that it contains no saved scans.
 
 ## Create the files
 
-Run the scans locally, then, from `frontend/`:
+Run the scans locally with an API started with `FIRMSCOPE_REQUIRE_LOGIN=false` (the script does not sign in), then, from `frontend/`:
 
 ```bash
 npm run export-demo                                          # every finished scan

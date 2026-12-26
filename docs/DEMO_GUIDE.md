@@ -18,7 +18,7 @@ uvicorn api.main:app --host 127.0.0.1 --port 8000
 cd frontend && npm run dev
 ```
 
-Open **`http://localhost:5173`** in a browser.
+Open **`http://localhost:5173`** in a browser and create an account. Prepare the scans with the same account you will use in the demo: another account does not see them.
 
 ## 2. Walkthrough Flow (5 to 8 minutes)
 
@@ -29,6 +29,8 @@ Scan the images before the demo, so that the comparison and reports are ready. S
 3. **Scans, two versions of the same router firmware:** upload the OpenWrt 22.03.7 and then 23.05.5 Archer C7 v2 sysupgrade images.
 4. **Compare:** original = 22.03.7, updated = 23.05.5. Show score 83 to 53, 5 resolved, 0 new, 45 remaining, 0 unconfirmed. Say that resolved means no longer detected, not verified as fixed. The resolved CVE-2022-30065 (BusyBox) and CVE-2023-28450 (dnsmasq) were matched by package version and carry a "verify backport" note. Both stay on Hold release because stock OpenWrt has an empty root password until first setup.
 5. **Components and Reports:** show the component list, use **Download SBOM** and open an HTML report.
-6. **Unreadable input:** upload a file of random bytes. The scan ends as failed with no score, and the decision is **Cannot decide**.
+6. **Private accounts:** in a second browser, create another account and show that the first user's scans are not visible, not even through a direct link.
+7. **Wrong and locked files:** upload a PDF renamed to `.bin`, which is refused, then a password-protected ZIP of a firmware image, which asks for its password.
+8. **Unreadable input:** upload a file of random bytes. The scan ends as failed with no score, and the decision is **Cannot decide**.
 
 Only demonstrate with firmware you are allowed to analyse.

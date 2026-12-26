@@ -11,7 +11,7 @@ Automated IoT firmware vulnerability discovery and hidden backdoor analysis
 <img alt="Dashboard: React 18" src="https://img.shields.io/badge/Dashboard-React_18-0E4B54?style=flat-square&logo=react&logoColor=white">
 <img alt="Runs in: Docker" src="https://img.shields.io/badge/Runs_in-Docker-0E4B54?style=flat-square&logo=docker&logoColor=white">
 <img alt="SBOM: CycloneDX 1.5" src="https://img.shields.io/badge/SBOM-CycloneDX_1.5-0E4B54?style=flat-square">
-<img alt="Tests: 121 of 121" src="https://img.shields.io/badge/Tests-121_of_121-2E7D4F?style=flat-square">
+<a href="https://github.com/Taraneshwer/AICUXORA-2027/actions/workflows/tests.yml"><img alt="Automatic tests on GitHub" src="https://github.com/Taraneshwer/AICUXORA-2027/actions/workflows/tests.yml/badge.svg?branch=audit-fixes"></a>
 <img alt="Analysis: static only" src="https://img.shields.io/badge/Analysis-static_only-A01919?style=flat-square">
 
 **[Open the live scanner](https://firmscope-lac.vercel.app)** · [Try it in 2 minutes](#try-it-in-2-minutes) · [Architecture](#architecture) · [Install](#install) · [Results](#measured-results) · [Limits](#limitations)
@@ -20,7 +20,7 @@ AicuXora 2027 · Cybersecurity · Problem statement 6 · Team Aerofiesta, Chenna
 
 </div>
 
-![FirmScope overview: release decision, risk score, what to fix first and the scanned firmware](docs/images/overview.png)
+![FirmScope overview: 23 findings that IoTGoat adds to a clean OpenWrt build, one square per finding](docs/images/overview.png)
 
 Routers, cameras and controllers often ship with hardcoded passwords, old open-source components, exposed keys and undisclosed debug access. Checking an image by hand is slow and needs specialist skills.
 
@@ -31,9 +31,13 @@ FirmScope takes the firmware file, unpacks it, inspects it **without running it*
 
 ## Try it in 2 minutes
 
-1. Open **https://firmscope-lac.vercel.app** and choose **Scans**.
-2. Download both files of a pair below. The same links are on that page under **Sample firmware to try**.
-3. Scan the first file, then the second. Open **Compare** and press **Compare**.
+Open **https://firmscope-lac.vercel.app**. The first page already shows a finished comparison: a clean OpenWrt release against IoTGoat, which OWASP made vulnerable on purpose. Every square is one finding; point at one to read it. No account or download is needed.
+
+To scan for yourself:
+
+1. Download both files of a pair below. The same links are on the **Scans** page under **Sample firmware to try**.
+2. Scan the first file, then the second.
+3. Open **Compare** and press **Compare**.
 
 | Pair | Original | Updated | What you should see |
 |---|---|---|---|
@@ -41,7 +45,7 @@ FirmScope takes the firmware file, unpacks it, inspects it **without running it*
 | **Check a router update** | [Archer C7 v2, OpenWrt 19.07.10](https://downloads.openwrt.org/releases/19.07.10/targets/ath79/generic/openwrt-19.07.10-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin) | [Archer C7 v2, OpenWrt 23.05.5](https://downloads.openwrt.org/releases/23.05.5/targets/ath79/generic/openwrt-23.05.5-ath79-generic-tplink_archer-c7-v2-squashfs-sysupgrade.bin) | Score 91 to 53. 26 resolved, 5 new, 40 remaining |
 | **Check a PC gateway update** | [OpenWrt 19.07.10, x86-64](https://downloads.openwrt.org/releases/19.07.10/targets/x86/64/openwrt-19.07.10-x86-64-combined-squashfs.img.gz) | [OpenWrt 23.05.5, x86-64](https://downloads.openwrt.org/releases/23.05.5/targets/x86/64/openwrt-23.05.5-x86-64-generic-squashfs-combined.img.gz) | Score 91 to 53. 26 resolved, 7 new, 42 remaining |
 
-The online version takes files up to 64 MB, runs one scan at a time and allows 270 seconds for each, including the upload. The uploaded file is deleted from the server when the scan ends, and results stay only in your browser. Do not upload confidential firmware there: [install FirmScope locally](#install) instead, and the file never leaves your computer.
+The online version takes files up to 64 MB, runs one scan at a time and allows 270 seconds for each, including the upload. The uploaded file is deleted from the server when the scan ends, and results stay only in your browser, or in your account if you sign in. Do not upload confidential firmware there: [install FirmScope locally](#install) instead, and the file never leaves your computer.
 
 ## What it finds
 
@@ -68,6 +72,19 @@ You get a risk score from 0 to 100, a release decision, a **Fix first** list, HT
 </tr>
 </table>
 
+## What you can do with it
+
+| Feature | What it does |
+|---|---|
+| **Release decision** | Hold, release with fixes, ready, or cannot decide, always with the reasons |
+| **Version comparison** | Resolved, new, remaining and unconfirmed findings between two images |
+| **OWASP IoT Top 10** | Labels each finding with its category where one honestly fits, and lets you filter by it |
+| **Private accounts** | Each user sees only their own scans, comparisons and reports. Online an account is optional |
+| **Upload checks** | Refuses files that are not firmware by name and by content, so a PDF renamed to `.bin` does not get through |
+| **Locked archives** | Unpacks password-protected ZIP and 7z files with their password, which is never stored |
+| **Reports** | HTML ready to print or save as PDF, JSON, and a CycloneDX SBOM |
+| **Light and dark mode** | Follows the system setting and remembers your choice; works on phones and with a keyboard |
+
 **Who it is for:** router and camera makers before a release, internet providers before a fleet update, enterprise and government buyers before a purchase, and test labs and researchers for a first pass.
 
 ## Architecture
@@ -80,15 +97,17 @@ flowchart TB
     subgraph ON["Online"]
         direction TB
         H["Scan container<br/>api/hosted.py"]
-        IDB[("Results in the<br/>visitor's browser")]
+        IDB[("Visitor results<br/>stay in the browser")]
+        ACC[("Accounts and their results<br/>Turso, SQLite-compatible")]
     end
     subgraph LOC["Local, with Docker"]
         direction TB
         API["FastAPI backend<br/>api/main.py"]
-        DB[("SQLite<br/>scan history")]
+        DB[("SQLite<br/>accounts and scans")]
     end
     UI <-->|"WebSocket"| H
-    UI -->|"saves"| IDB
+    UI -->|"without account"| IDB
+    H <-->|"signed in"| ACC
     UI <-->|"REST"| API
     API <--> DB
     H --> ENG
@@ -103,7 +122,7 @@ flowchart TB
     classDef hold fill:#A01919,stroke:#E08080,stroke-width:1.5px,color:#FFFFFF
     classDef ext fill:#F3F0E7,stroke:#87826F,stroke-width:1.5px,color:#1A1E1F
     class H,API,ENG main
-    class IDB,DB,KB data
+    class IDB,ACC,DB,KB data
     class UI,OUT ext
     style ON fill:transparent,stroke:#5FA3AB,stroke-width:1.5px,stroke-dasharray:5 4
     style LOC fill:transparent,stroke:#5FA3AB,stroke-width:1.5px,stroke-dasharray:5 4
@@ -115,7 +134,7 @@ flowchart TB
 flowchart TB
     subgraph S1["1. Prepare"]
         direction LR
-        U(["Upload"]) --> C["Check name and size,<br/>record SHA-256"] --> X["Unpack safely"]
+        U(["Upload"]) --> C["Check type, size<br/>and SHA-256"] --> X["Unpack safely"]
     end
     subgraph S2["2. Inspect, in parallel"]
         direction TB
@@ -169,7 +188,12 @@ sequenceDiagram
     participant S as Online scanner
     participant P as Analysis engine
     rect rgb(243, 240, 231)
-    B->>S: scan request (file name, size)
+    opt signed in
+        B->>S: ask for a one-time ticket
+        S-->>B: ticket, valid for 60 seconds
+    end
+    B->>S: scan request (file name, size, ticket)
+    Note over S: Check origin, ticket and rate limit
     S-->>B: ready
     loop until the file is sent
         B->>S: firmware data
@@ -187,7 +211,11 @@ sequenceDiagram
     S-->>B: result
     S-->>B: scan, SBOM and report (compressed)
     S-->>B: done
-    B->>B: save in IndexedDB
+    alt signed in
+        S->>S: result saved in the account
+    else visitor
+        B->>B: result saved in this browser only
+    end
     Note over S: Upload and working files deleted
     end
 ```
@@ -243,11 +271,18 @@ flowchart TB
 
 ### Security by design
 
-Firmware is treated as hostile input at every step.
+Firmware is treated as hostile input at every step, and so is every request.
 
 ```mermaid
 flowchart TB
-    FW(["Untrusted firmware"]) --> EX
+    FW(["Untrusted firmware"]) --> GATE
+    subgraph GATE["Accept or refuse"]
+        direction LR
+        G1["File type checked<br/>by content"]
+        G2["Rate limits"]
+        G3["Session and origin<br/>checked"]
+    end
+    GATE --> EX
     subgraph EX["Unpack safely"]
         direction TB
         T["Path traversal<br/>blocked"]
@@ -278,14 +313,19 @@ flowchart TB
     classDef hold fill:#A01919,stroke:#E08080,stroke-width:1.5px,color:#FFFFFF
     classDef ext fill:#F3F0E7,stroke:#87826F,stroke-width:1.5px,color:#1A1E1F
     class FW hold
-    class T,K,Z warn
+    class T,K,Z,G1,G2,G3 warn
     class A,MS main
     class H1,H2,O1,O2 data
+    style GATE fill:transparent,stroke:#5FA3AB,stroke-width:1.5px,stroke-dasharray:5 4
     style EX fill:transparent,stroke:#5FA3AB,stroke-width:1.5px,stroke-dasharray:5 4
     style AN fill:transparent,stroke:#5FA3AB,stroke-width:1.5px,stroke-dasharray:5 4
     style LOC fill:transparent,stroke:#5FA3AB,stroke-width:1.5px,stroke-dasharray:5 4
     style ON fill:transparent,stroke:#5FA3AB,stroke-width:1.5px,stroke-dasharray:5 4
 ```
+
+- **Passwords** are hashed with scrypt; sessions are random tokens in an HttpOnly cookie, stored only as a hash.
+- **Every scan belongs to one account**, and the database query itself filters by owner. Someone else's scan answers exactly like one that does not exist.
+- **Attack by attack**, with the test that covers it: [docs/SECURITY.md](docs/SECURITY.md).
 
 Design details: [ARCHITECTURE.md](ARCHITECTURE.md).
 
@@ -304,10 +344,10 @@ docker compose up --build
 | Dashboard | http://localhost:5173 |
 | API documentation | http://localhost:8000/docs |
 
-Both are published on `127.0.0.1` only, so they open only on the computer that runs them. Local uploads can be up to 200 MB by default.
+Create an account on the first visit. Both are published on `127.0.0.1` only, so they open only on the computer that runs them. Local uploads can be up to 200 MB by default.
 
 > [!NOTE]
-> The newest code is on the [`audit-fixes`](https://github.com/Taraneshwer/AICUXORA-2027/tree/audit-fixes) branch, which is the version on the live site. It adds light and dark mode, the sample firmware list and the fix for the reports' Print button on the website. To use it, run `git switch audit-fixes` before `docker compose up --build`.
+> The newest code is on the [`audit-fixes`](https://github.com/Taraneshwer/AICUXORA-2027/tree/audit-fixes) branch, which is the version on the live site. It adds accounts, OWASP IoT labels, upload checks, locked archives, rate limits, the new design and a fix for images that unpack into several folders. To use it, run `git switch audit-fixes` before `docker compose up --build`.
 
 <details>
 <summary><b>Saved data: where it is, backup and reset</b></summary>
@@ -360,7 +400,8 @@ Without Docker, data is kept in `./workspace` and the database at `data/scans.db
 | Method and path | Purpose |
 |---|---|
 | `GET /api/health`, `GET /api/system/info` | Status, installed tools, limits |
-| `POST /api/scans` | Upload firmware (form field `file`); returns `202` |
+| `GET /api/auth/me`, `POST /api/auth/register`, `/login`, `/logout`, `/password`, `DELETE /api/auth/account` | Accounts; every route except `/api/health` needs a session |
+| `POST /api/scans` | Upload firmware (form field `file`, optional `password` for a locked archive); returns `202`. `415` not firmware, `422` password missing or wrong, `429` too many requests |
 | `GET /api/scans`, `GET /api/scans/{id}` | List scans; scan detail (`?severity=`, `?module=`) |
 | `GET /api/scans/{id}/progress`, `/metadata`, `/modules`, `/findings` | Progress and details |
 | `POST /api/scans/{id}/cancel`, `DELETE /api/scans/{id}` | Cancel or delete a scan |
@@ -370,9 +411,12 @@ Without Docker, data is kept in `./workspace` and the database at `data/scans.db
 | `GET /api/stats`, `GET /api/validation/runs` | Totals and validation runs |
 
 ```bash
-curl -s -X POST http://localhost:8000/api/scans -F "file=@samples/firmware.bin"
-curl -s http://localhost:8000/api/scans/<scan_id>/progress
-curl -s "http://localhost:8000/api/scans/<scan_id>/report?format=html" -o report.html
+# Sign in once; the session is kept in cookies.txt. Every change needs the X-FirmScope header.
+curl -s -c cookies.txt -H "X-FirmScope: 1" -H "Content-Type: application/json" \
+  -d '{"username": "<name>", "password": "<password>"}' http://localhost:8000/api/auth/login
+curl -s -b cookies.txt -H "X-FirmScope: 1" http://localhost:8000/api/scans -F "file=@samples/firmware.bin"
+curl -s -b cookies.txt http://localhost:8000/api/scans/<scan_id>/progress
+curl -s -b cookies.txt "http://localhost:8000/api/scans/<scan_id>/report?format=html" -o report.html
 ```
 
 Command line, inside the backend container:
@@ -381,6 +425,8 @@ Command line, inside the backend container:
 docker compose exec backend python -m engine.cli tests/fixtures/mock_rootfs --module all
 docker compose exec backend python -m pytest -q -p no:cacheprovider
 ```
+
+Each account sees only its own scans, comparisons and reports. Scans from before accounts existed go to **the first account that registers**. There is no password recovery. For scripts on your own machine, `FIRMSCOPE_REQUIRE_LOGIN=false` turns accounts off; everyone who can reach the API then sees every scan. Behind an HTTPS proxy, set `FIRMSCOPE_COOKIE_SECURE=true`.
 
 An optional API key can be set with the `AICUXORA_API_KEY` environment variable (for Docker, add it under the backend's `environment` in `docker-compose.yml`); clients then send `X-API-Key`. It is off by default, so enable it before any shared deployment. It is meant for API clients: the dashboard does not send a key, so it stops loading data when a key is set.
 
@@ -402,13 +448,17 @@ Docker on WSL2, container limit 2 CPUs and 2 GB, 24 December 2026.
 | OpenWrt 22.03.7, Archer C7 v2 | MIPS | 1,046 | 83 | 1 / 2 / 23 / 24 / 1 | 18.2 s |
 | OpenWrt 23.05.5, Archer C7 v2 | MIPS | 1,051 | 53 | 1 / 0 / 21 / 23 / 1 | 17.5 s |
 
+These seven images, and OpenWrt 18.06.2 for x86, were scanned again on 26 December 2026 after the security changes: every finding was identical.
+
 Scan time was about 14 to 30 seconds in our tests.
 
 - **Same router, two versions** (Archer C7 v2, OpenWrt 22.03.7 to 23.05.5): score 83 to 53; 5 resolved, 0 new, 45 remaining, 0 unconfirmed. The resolved items include CVE-2022-30065 (BusyBox) and CVE-2023-28450 (dnsmasq), both matched by package version with a "verify backport" note. Both versions stay on Hold release because stock OpenWrt has an empty root password until first setup.
 - **Backdoor indicator:** rule `YARA-BD-003` flags `/usr/bin/shellback` in both IoTGoat images. It is a suspicious indicator that needs manual checking.
 - **Unreadable input:** a file of random bytes ended as failed and a truncated image as inconclusive, both with no score.
 - **Ground truth** ([results](docs/validation_results.json)): 10 of 10 expected issues found in 4 samples (8 of them in one synthetic sample) and 0 of 3 forbidden findings triggered. This set is too small for an accuracy percentage or a false-positive rate.
-- **Tests in Docker:** 121 of 121 pass on `audit-fixes` and 120 of 120 on `main`.
+- **What was planted** (clean OpenWrt 18.06.2 to IoTGoat, x86): score 91 to 100; 23 new, 9 resolved, 76 remaining.
+- **Locked archives:** DVRF gives the same score of 58 plain, as a ZipCrypto or AES ZIP, and as an encrypted 7z.
+- **Tests in Docker:** 356 passed, 1 skipped (it needs Node.js) on `audit-fixes`, 26 December 2026.
 
 ## Technology
 
@@ -416,8 +466,8 @@ Scan time was about 14 to 30 seconds in our tests.
 |---|---|
 | Analysis engine | Python 3.11, YARA, LIEF, pyelftools, cryptography |
 | Unpacking | Binwalk, SquashFS tools, Sasquatch, Jefferson, UBI Reader, 7-Zip, e2fsprogs |
-| API and storage | FastAPI, Pydantic, Uvicorn, Jinja2, SQLite |
-| Dashboard | React 18, Vite 5, Tailwind CSS 3, Radix UI, TanStack Table |
+| API and storage | FastAPI, Pydantic, Uvicorn, Jinja2, SQLite; Turso for online accounts |
+| Dashboard | React 18, Vite 6, Tailwind CSS 3, Radix UI, TanStack Table |
 | Running it | Docker Compose locally; Vercel for the website and the online scanner |
 
 Scans use only local data: `data/cve_db.json`, `data/yara_rules/` and `data/rules.yaml`. An optional updater, started by hand, can fetch more records from NVD (`engine/cve_updater.py`).
@@ -425,7 +475,8 @@ Scans use only local data: `data/cve_db.json`, `data/yara_rules/` and `data/rule
 ## Limitations
 
 - Static analysis cannot see runtime behaviour. A low score is not proof that firmware is secure.
-- Encrypted firmware cannot be unpacked, so the scan gets no score.
+- Firmware encrypted by its maker cannot be read without the maker's key, so the scan gets no score. Archives locked with a password can be scanned.
+- There is no email, so a forgotten account password cannot be reset.
 - The CVE database is small, and version-based matches cannot always see backported fixes.
 - Machine-learning triage has code but no trained model, so it is inactive.
 
@@ -437,11 +488,11 @@ The full list is in [docs/LIMITATIONS.md](docs/LIMITATIONS.md).
 |---|---|
 | **Next** | Larger CVE database; more clean and vendor images in the validation set; a camera (CCTV) check profile |
 | **Later** | Train and test the ML triage model; binary taint analysis; build-server integration; re-checking saved component lists against new CVEs |
-| **Long term** | Testing in an isolated emulator; team accounts and access control |
+| **Long term** | Testing in an isolated emulator; shared team workspaces |
 
 ## Documentation
 
-[Architecture](ARCHITECTURE.md) · [User guide](docs/USER_GUIDE.md) · [Testing](docs/TESTING.md) · [Demonstration guide](docs/DEMO_GUIDE.md) · [Limitations](docs/LIMITATIONS.md) · [Firmware benchmarks](docs/REAL_FIRMWARE_BENCHMARKING.md)
+[Architecture](ARCHITECTURE.md) · [User guide](docs/USER_GUIDE.md) · [Testing](docs/TESTING.md) · [Demonstration guide](docs/DEMO_GUIDE.md) · [Security](docs/SECURITY.md) · [Operations](docs/OPERATIONS.md) · [Limitations](docs/LIMITATIONS.md) · [Firmware benchmarks](docs/REAL_FIRMWARE_BENCHMARKING.md)
 
 ## Team Aerofiesta
 

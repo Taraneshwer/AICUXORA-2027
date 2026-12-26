@@ -69,7 +69,7 @@ _PERSISTENCE_PATTERNS: list[tuple[str, re.Pattern[str], Severity, str, str]] = [
     ),
     (
         "reverse_shell_persistence",
-        re.compile(r"(/dev/tcp/\d|mkfifo\s+/tmp/|python[23]?\s+-c[^\n]*socket|bash\s+-i\s+>&)", re.IGNORECASE),
+        re.compile(r"(/dev/tcp/\d|mkfifo\s+/tmp/|python[23]?\s+-c(?:(?!python[23]?\s+-c)[^\n])*socket|bash\s+-i\s+>&)", re.IGNORECASE),
         Severity.CRITICAL,
         "Potential reverse shell command found in persistence script",
         "Audit startup/cron scripts immediately and remove unauthorized remote shell persistence.",

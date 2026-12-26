@@ -1,6 +1,9 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
+import * as auth from "./api/auth.js";
+import { setAccount } from "./api/hosted.js";
+import LoginPage from "./components/LoginPage.jsx";
 import * as Tooltip from "@radix-ui/react-tooltip";
-import { Moon, Sun } from "lucide-react";
+import { Moon, Sun, CircleUserRound } from "lucide-react";
 import {
   CAN_SCAN,
   DEMO_MODE,
@@ -16,16 +19,18 @@ import {
   fetchSystemInfo,
   uploadFirmware,
 } from "./api/client.js";
+import AccountPage from "./components/AccountPage.jsx";
 import CompareView from "./components/CompareView.jsx";
 import HistoryPage from "./components/HistoryPage.jsx";
 import OverviewPage from "./components/OverviewPage.jsx";
+import PrivacyPage from "./components/PrivacyPage.jsx";
 import ReportsPage from "./components/ReportsPage.jsx";
 import SbomPage from "./components/SbomPage.jsx";
 import ScansPage from "./components/ScansPage.jsx";
 import SystemHealthPage from "./components/SystemHealthPage.jsx";
 import Button from "./components/ui/Button.jsx";
 import ConfirmDialog from "./components/ui/ConfirmDialog.jsx";
-import { Notice } from "./components/ui/layout.jsx";
+import { Notice, PageHeader } from "./components/ui/layout.jsx";
 import { href, navigate, useHashRoute } from "./hooks/useHashRoute.js";
 import { useTheme } from "./hooks/useTheme.js";
 import { ACTIVE_STATUSES } from "./utils/labels.js";
@@ -43,6 +48,8 @@ const SECTIONS = [
   { id: "system", label: "System" },
 ];
 
+const TITLES = { privacy: "Privacy and terms", account: "Account", missing: "Page not found" };
+
 function ThemeToggle({ theme, onToggle }) {
   const isDark = theme === "dark";
   const label = isDark ? "Switch to light mode" : "Switch to dark mode";
@@ -55,7 +62,7 @@ function ThemeToggle({ theme, onToggle }) {
           onClick={onToggle}
           aria-label={label}
           aria-pressed={isDark}
-          className="inline-flex h-8 items-center gap-1.5 rounded border border-bar-muted/35 px-2 text-sm text-bar-muted transition-colors hover:border-bar-ink/60 hover:text-bar-ink sm:px-2.5"
+          className="inline-flex h-10 items-center gap-1.5 rounded border border-bar-muted/35 px-2 text-sm text-bar-muted transition-colors hover:border-bar-ink/60 hover:text-bar-ink sm:h-9 sm:px-2.5"
         >
           <Icon className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
           <span className="hidden sm:inline">{isDark ? "Light" : "Dark"}</span>
@@ -74,18 +81,19 @@ function ThemeToggle({ theme, onToggle }) {
   );
 }
 
-function Header({ section, health, theme, onToggleTheme }) {
+function Header({ section, health, theme, onToggleTheme, user, canSignIn, onSignOut }) {
   const navRef = useRef(null);
   useEffect(() => {
     // Not scrollIntoView: in Chrome that also moves the keyboard starting point past the skip link.
     const nav = navRef.current;
     const current = nav.querySelector("[aria-current]");
+    if (!current) return;
     nav.scrollLeft += current.getBoundingClientRect().left - nav.getBoundingClientRect().left - nav.clientWidth / 3;
   }, [section]);
 
   const api = DEMO_MODE ? (CAN_SCAN ? "Online scanner" : "Demo data") : !health ? "Connecting" : health.status === "ok" ? "API online" : "API offline";
   return (
-    <header className="on-dark bg-bar text-bar-ink dark:border-b dark:border-rule">
+    <header className="on-dark sticky top-0 z-40 border-b border-bar-line bg-bar text-bar-ink">
       <div className="mx-auto flex max-w-[1440px] flex-wrap items-center gap-x-8 px-4 sm:px-6">
         <a href={href("overview")} className="flex items-center gap-2 py-3 text-lg font-semibold tracking-tight">
           <svg viewBox="3 3 10 10" className="h-4 w-4" aria-hidden="true">
@@ -99,6 +107,25 @@ function Header({ section, health, theme, onToggleTheme }) {
             {api}
           </span>
           <ThemeToggle theme={theme} onToggle={onToggleTheme} />
+          {!user && canSignIn && (
+            <a
+              href={href("login")}
+              className="inline-flex h-10 items-center rounded bg-bar-ink px-3 text-sm font-medium text-bar transition-colors hover:bg-bar-muted sm:h-9"
+            >
+              Sign in
+            </a>
+          )}
+          {user && (
+            <a
+              href={href("account")}
+              aria-current={section === "account" ? "page" : undefined}
+              aria-label={`Account of ${user.username}`}
+              className="inline-flex h-10 items-center gap-1.5 rounded border border-bar-muted/35 px-2 text-sm text-bar-muted transition-colors hover:border-bar-ink/60 hover:text-bar-ink sm:h-9 sm:px-2.5"
+            >
+              <CircleUserRound className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+              <span className="hidden max-w-[10rem] truncate sm:inline">{user.username}</span>
+            </a>
+          )}
         </div>
         <nav ref={navRef} aria-label="Main" className="-mx-4 w-[calc(100%+2rem)] overflow-x-auto px-3 sm:mx-0 sm:w-auto sm:px-0">
           <ul className="flex">
@@ -107,7 +134,7 @@ function Header({ section, health, theme, onToggleTheme }) {
                 <a
                   href={href(s.id)}
                   aria-current={section === s.id ? "page" : undefined}
-                  className={`block border-b-[3px] px-2.5 pb-2 pt-2.5 -outline-offset-2 sm:py-3 ${
+                  className={`block border-b-[3px] px-2.5 pb-2 pt-2.5 -outline-offset-2 transition-colors sm:py-3.5 ${
                     section === s.id
                       ? "border-bar-ink font-medium text-bar-ink"
                       : "border-transparent text-bar-muted hover:text-bar-ink"
@@ -124,10 +151,47 @@ function Header({ section, health, theme, onToggleTheme }) {
   );
 }
 
+/** A local install asks for a sign-in first. On the hosted site an account is optional. */
 export default function App() {
+  const [session, setSession] = useState(DEMO_MODE ? { user: null } : null);
+  const { section } = useHashRoute();
+
+  useEffect(() => {
+    if (DEMO_MODE && !CAN_SCAN) return undefined;
+    const check = () =>
+      auth
+        .me()
+        .then((s) => {
+          if (DEMO_MODE) setAccount(s.user);
+          setSession({ user: s.user, accounts: Boolean(s.accounts), mustSignIn: s.login_required && !s.user });
+        })
+        .catch(() => setSession((s) => s || { user: null })); // the dashboard itself reports an unreachable API
+    check();
+    window.addEventListener(auth.SIGNED_OUT, check);
+    return () => window.removeEventListener(auth.SIGNED_OUT, check);
+  }, []);
+
+  if (!session) return null;
+  const signedIn = (user) => {
+    if (DEMO_MODE) setAccount(user);
+    setSession({ user, accounts: true });
+    if (section === "login") navigate("scans");
+  };
+  if (session.mustSignIn) return <LoginPage onSignedIn={signedIn} />;
+  if (section === "login" && session.accounts && !session.user) return <LoginPage optional onSignedIn={signedIn} />;
+  const signOut = async () => {
+    await auth.logout().catch(() => {});
+    window.location.assign("#/overview");
+    window.location.reload(); // drops everything of this user from memory
+  };
+  return <Dashboard key={session.user?.id || "guest"} user={session.user} canSignIn={Boolean(session.accounts)} onSignOut={signOut} />;
+}
+
+function Dashboard({ user, canSignIn, onSignOut }) {
   const route = useHashRoute();
   const { theme, toggleTheme } = useTheme();
-  const section = SECTIONS.some((s) => s.id === route.section) ? route.section : "overview";
+  const known = SECTIONS.some((s) => s.id === route.section) || route.section === "privacy" || (route.section === "account" && user);
+  const section = known ? route.section : ["", "login", "account"].includes(route.section) ? "overview" : "missing";
   const openScanId = section === "scans" ? route.id : "";
 
   const [health, setHealth] = useState(null);
@@ -240,7 +304,7 @@ export default function App() {
   const pageKey = `${section}/${route.id}`;
   const shownPage = useRef(pageKey);
   useEffect(() => {
-    document.title = `${SECTIONS.find((s) => s.id === section).label} | FirmScope`;
+    document.title = `${TITLES[section] || SECTIONS.find((s) => s.id === section).label} | FirmScope`;
     setActionError("");
     if (shownPage.current === pageKey) return;
     shownPage.current = pageKey;
@@ -248,17 +312,19 @@ export default function App() {
     mainRef.current?.focus({ preventScroll: true });
   }, [section, pageKey]);
 
-  const handleUpload = async (file) => {
+  /** Resolves with the error, if any, so that the upload box can show it next to the file. */
+  const handleUpload = async (file, password) => {
     setIsUploading(true);
     setUploadProgress(0);
     setActionError("");
     try {
-      const created = await uploadFirmware(file, setUploadProgress);
+      const created = await uploadFirmware(file, setUploadProgress, password);
       setScan(created);
       navigate("scans", created.id);
       await refreshLists();
+      return null;
     } catch (err) {
-      setActionError(err.message);
+      return err;
     } finally {
       setIsUploading(false);
     }
@@ -323,14 +389,14 @@ export default function App() {
       >
         Skip to content
       </a>
-      <Header section={section} health={health} theme={theme} onToggleTheme={toggleTheme} />
-      {DEMO_MODE && (
-        <div role="note" className="border-b border-ink bg-petrol-soft">
+      <Header section={section} health={health} theme={theme} onToggleTheme={toggleTheme} user={user} canSignIn={canSignIn} onSignOut={onSignOut} />
+      {DEMO_MODE && !["overview", "privacy", "account", "missing"].includes(section) && (
+        <div role="note" className="border-b border-rule bg-petrol-soft">
           <p className="mx-auto max-w-[1440px] px-4 py-2 text-sm sm:px-6">
             {CAN_SCAN ? (
               <>
-                <strong className="font-semibold">Scan your own firmware here,</strong> or open the saved sample scans.
-                Your results stay in this browser.
+                <strong className="font-semibold">Scan your own firmware here,</strong> or open the saved sample scans.{" "}
+                {user ? "Your results are saved in your account, visible only to you." : "Your results stay in this browser."}
               </>
             ) : (
               <>
@@ -341,7 +407,8 @@ export default function App() {
           </p>
         </div>
       )}
-      <main ref={mainRef} id="main" tabIndex={-1} className="mx-auto max-w-[1440px] px-4 pb-16 pt-7 sm:px-6">
+      <div className="overflow-x-clip">
+      <main ref={mainRef} id="main" tabIndex={-1} className="mx-auto max-w-[1440px] px-4 pb-20 pt-8 sm:px-6">
         {(loadError || offline || actionError) && (
           <div className="mb-6 space-y-3">
             {(loadError || offline) && (
@@ -361,7 +428,19 @@ export default function App() {
           </div>
         )}
 
-        {section === "system" ? (
+        <div key={pageKey} className="page-in">
+        {section === "missing" ? (
+          <PageHeader title="Page not found">
+            <p className="mb-5">There is no page at this address. The link may be old or incomplete.</p>
+            <Button href={href("overview")} variant="primary">
+              Go to the overview
+            </Button>
+          </PageHeader>
+        ) : section === "privacy" ? (
+          <PrivacyPage user={user} />
+        ) : section === "account" ? (
+          <AccountPage user={user} onSignOut={onSignOut} onDeleted={onSignOut} />
+        ) : section === "system" ? (
           <SystemHealthPage health={health} systemInfo={systemInfo} onRefresh={refreshSystem} />
         ) : unreachable ? null : section === "scans" ? (
           <ScansPage
@@ -369,10 +448,12 @@ export default function App() {
             scan={scan}
             scanError={scanError}
             scans={scans}
+            comparisons={comparisons}
             upload={{
               onUpload: handleUpload,
               isUploading,
               uploadProgress,
+              user,
               maxUploadMb: DEMO_MODE ? HOSTED_MAX_UPLOAD_MB : (systemInfo?.limits?.max_upload_mb ?? 200),
             }}
             onCancel={handleCancel}
@@ -401,7 +482,20 @@ export default function App() {
             onDeleteComparison={askDeleteComparison}
           />
         )}
+        </div>
       </main>
+      </div>
+      <footer className="border-t border-rule">
+        <div className="mx-auto flex max-w-[1440px] flex-wrap gap-x-6 gap-y-2 px-4 py-6 text-sm text-ink-2 sm:px-6">
+          <span>FirmScope by team aerofiesta. Static analysis: a clean scan is not proof of safety.</span>
+          <a href={href("privacy")} className="link sm:ml-auto">
+            Privacy and terms
+          </a>
+          <a href="https://github.com/Taraneshwer/AICUXORA-2027" target="_blank" rel="noreferrer" className="link">
+            Source code
+          </a>
+        </div>
+      </footer>
       <ConfirmDialog request={confirm} onClose={() => setConfirm(null)} />
     </Tooltip.Provider>
   );

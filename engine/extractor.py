@@ -21,10 +21,11 @@ import struct
 import tarfile
 import time
 import zipfile
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Optional
 
+from engine import intake
 from engine.models import (
     ExtractionResult,
     ExtractionStatus,
@@ -75,6 +76,7 @@ class _ExtractionBudget:
     warnings: list[str] = None  # type: ignore[assignment]
     file_permissions: dict[str, int] = None  # type: ignore[assignment]
     start_time: float = 0.0
+    password: Optional[str] = field(default=None, repr=False)  # memory only
 
     def __post_init__(self) -> None:
         if self.warnings is None:
@@ -432,7 +434,8 @@ def _safe_extract_zip(archive_path: Path, out_dir: Path, budget: _ExtractionBudg
                     budget.warnings.append(f"Blocked unsafe zip path: {name!r}")
                     continue
 
-                if info.flag_bits & 0x1:
+                locked = bool(info.flag_bits & 0x1)
+                if locked and not budget.password:
                     budget.incomplete = "ZIP archive contains password-protected entries that could not be read"
                     budget.warnings.append(f"Skipped password-protected zip entry: {name!r}")
                     continue
@@ -465,18 +468,28 @@ def _safe_extract_zip(archive_path: Path, out_dir: Path, budget: _ExtractionBudg
 
                 dest.parent.mkdir(parents=True, exist_ok=True)
                 written = 0
-                with zf.open(info, "r") as src, open(dest, "wb") as dst:
-                    while True:
-                        chunk = src.read(65536)
-                        if not chunk:
-                            break
-                        written += len(chunk)
-                        if written > budget.limits.max_file_size_bytes or (
-                            budget.extracted_bytes + written > budget.limits.max_extracted_bytes
-                        ):
-                            budget.limit_hit = "Archive bomb or max extracted size exceeded during zip extraction"
-                            break
-                        dst.write(chunk)
+                try:
+                    seconds_left = int(budget.limits.timeout - (time.monotonic() - budget.start_time))
+                    source = intake.open_zip_entry(zf, info, archive_path, budget.password, seconds_left)
+                    with source as src, open(dest, "wb") as dst:
+                        while True:
+                            chunk = src.read(65536)
+                            if not chunk:
+                                break
+                            written += len(chunk)
+                            if written > budget.limits.max_file_size_bytes or (
+                                budget.extracted_bytes + written > budget.limits.max_extracted_bytes
+                            ):
+                                budget.limit_hit = "Archive bomb or max extracted size exceeded during zip extraction"
+                                break
+                            dst.write(chunk)
+                except (RuntimeError, zipfile.BadZipFile, NotImplementedError, *zlib_or_bz2_errors()):
+                    if not locked:
+                        raise
+                    dest.unlink(missing_ok=True)
+                    budget.incomplete = "a password-protected ZIP entry could not be decrypted"
+                    budget.warnings.append(f"Could not decrypt zip entry: {name!r}")
+                    continue
                 if budget.limit_hit:
                     try:
                         dest.unlink(missing_ok=True)
@@ -491,6 +504,29 @@ def _safe_extract_zip(archive_path: Path, out_dir: Path, budget: _ExtractionBudg
         return True
     except (zipfile.BadZipFile, OSError, RuntimeError, ValueError):
         return False
+
+
+def _safe_extract_locked_7z(archive_path: Path, out_dir: Path, budget: _ExtractionBudget) -> bool:
+    """Unpack a password-protected 7z after checking its listing against the usual guards."""
+    limits = budget.limits
+    rc, entries, _ = intake.list_7z(archive_path, budget.password, limits.timeout)
+    if rc != 0:
+        return False
+    sizes = [int(e.get("Size") or 0) for e in entries]
+    if len(entries) > limits.max_file_count or sum(sizes) > limits.max_extracted_bytes or (
+        max(sizes, default=0) > limits.max_file_size_bytes
+    ):
+        budget.limit_hit = "Archive bomb or max extracted size exceeded in a 7z listing"
+        return False
+    for entry in entries:
+        is_link = any(part.startswith("l") and len(part) == 10 for part in entry.get("Attributes", "").split())
+        if is_link or not _is_safe_member_name(entry["Path"]):
+            budget.warnings.append(f"Blocked unsafe 7z entry: {entry['Path']!r}")
+            return False
+    out_dir.mkdir(parents=True, exist_ok=True)
+    rc, _, _ = intake.run_7z(["x", "-y", f"-o{out_dir}", str(archive_path)], budget.password, limits.timeout)
+    _sanitize_extracted_tree(out_dir, budget)
+    return rc == 0
 
 
 def _safe_extract_cpio(archive_path: Path, out_dir: Path, budget: _ExtractionBudget) -> bool:
@@ -862,20 +898,42 @@ def _score_rootfs_candidate(directory: Path) -> int:
     return score
 
 
+def _has_populated_layout(directory: Path) -> bool:
+    """True if `etc` and at least one of `bin`/`usr`/`sbin` hold something.
+
+    Some unpack tools flatten an image (e.g. binwalk's `7z e`), leaving every file in one
+    folder next to empty `etc`, `bin` and so on. Those names alone score like a real rootfs.
+    """
+    def populated(name: str) -> bool:
+        path = directory / name
+        try:
+            return not path.is_symlink() and path.is_dir() and any(path.iterdir())
+        except OSError:
+            return False
+
+    return populated("etc") and any(populated(name) for name in ("bin", "usr", "sbin"))
+
+
 def find_rootfs(search_root: Path) -> Optional[Path]:
-    """Locate the most probable root filesystem directory inside an extraction tree."""
+    """Locate the most probable root filesystem directory inside an extraction tree.
+
+    A candidate with a populated layout beats an empty shell; then the higher marker score
+    wins, and a tie keeps the first one found.
+    """
     best_dir: Optional[Path] = None
-    best_score = _score_rootfs_candidate(search_root)
-    if best_score > 0:
-        best_dir = search_root
+    best_rank = (False, 0)
+    score = _score_rootfs_candidate(search_root)
+    if score > 0:
+        best_dir, best_rank = search_root, (_has_populated_layout(search_root), score)
 
     for dirpath, dirnames, _ in os.walk(search_root, followlinks=False):
         dirnames[:] = [d for d in dirnames if not (Path(dirpath) / d).is_symlink()]
         candidate = Path(dirpath)
         score = _score_rootfs_candidate(candidate)
-        if score > best_score:
-            best_score = score
-            best_dir = candidate
+        if score > 0:
+            rank = (_has_populated_layout(candidate), score)
+            if rank > best_rank:
+                best_dir, best_rank = candidate, rank
     return best_dir
 
 
@@ -1066,7 +1124,16 @@ def _extract_recursive(
         return "none", False
 
     # 1. Pure-Python safe handlers for standard archives, CPIO, MBR disk images, & Broadcom TRX
-    if fmt == "zip" or zipfile.is_zipfile(target_path):
+    with open(target_path, "rb") as handle:
+        is_7z = handle.read(6) == intake.SEVENZIP_MAGIC
+    if is_7z and intake.is_locked_7z(target_path):
+        # Never fall through to the general tools: they would stop to ask for a password.
+        if budget.password and _safe_extract_locked_7z(target_path, out_dir / "7z-locked", budget):
+            tool_used, extracted = "7z_password", True
+        else:
+            budget.incomplete = "the password-protected 7z archive could not be opened"
+            return "none", False
+    elif fmt == "zip" or zipfile.is_zipfile(target_path):
         if _safe_extract_zip(target_path, out_dir, budget):
             tool_used, extracted = "zipfile", True
         elif fmt == "zip":
@@ -1287,7 +1354,7 @@ def _extract_recursive(
 
     # 4. Bounded embedded-offset carving when a vendor header wraps an embedded filesystem/archive.
     # Never carve raw bytes inside an archive (ZIP/TAR/CPIO) that was already unpacked.
-    unpacked_archive = extracted and tool_used in ("zipfile", "tarfile", "cpio_py")
+    unpacked_archive = extracted and tool_used in ("zipfile", "tarfile", "cpio_py", "7z_password")
     if (
         not unpacked_archive
         and find_rootfs(out_dir) is None
@@ -1405,6 +1472,8 @@ def extract(
     output_dir: str,
     timeout: int = 120,
     limits: Optional[ExtractionLimits] = None,
+    *,
+    password: Optional[str] = None,
 ) -> ExtractionResult:
     """Extract a firmware image (or inspect an already-extracted rootfs directory).
 
@@ -1494,7 +1563,7 @@ def extract(
     is_high_entropy = avg_entropy >= HIGH_ENTROPY_THRESHOLD or fw_format == "dlink_shrs_encrypted"
 
     # 2. Safe layered extraction
-    budget = _ExtractionBudget(limits=eff_limits)
+    budget = _ExtractionBudget(limits=eff_limits, password=password)
     extraction_tool, extracted_ok = _extract_recursive(fw_path, out_dir, budget, depth=0, signatures=signatures)
 
     # Emit security warnings for blocked traversal/links vs informational tool diagnostics
@@ -1668,10 +1737,11 @@ def extract(
     # Failed case: nothing usable extracted
     if budget.limit_hit or budget.incomplete:
         reason = budget.limit_hit or budget.incomplete
-    elif fw_format == "dlink_shrs_encrypted":
+    elif fw_format == "dlink_shrs_encrypted" or (is_high_entropy and fw_format.startswith("raw_")):
+        wrapper = "D-Link SHRS header, " if fw_format == "dlink_shrs_encrypted" else ""
         reason = (
-            f"D-Link SHRS encrypted firmware detected (entropy={avg_entropy:.3f}/8.0); "
-            "decryption is required before static filesystem extraction."
+            f"This firmware looks encrypted ({wrapper}entropy={avg_entropy:.3f}/8.0) and nothing could be unpacked. "
+            "It cannot be read without the maker's key. This is not a safe result."
         )
     elif is_high_entropy:
         reason = (

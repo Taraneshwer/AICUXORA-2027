@@ -49,12 +49,17 @@ export default {
         pale: token("petrol-pale"),
       },
 
-      // Top navigation bar (dark petrol in both themes)
+      // Top navigation bar and the opening band (dark petrol in both themes)
       bar: {
         DEFAULT: token("bar"),
         ink: token("bar-ink"),
         muted: token("bar-muted"),
+        raise: token("bar-raise"),
+        line: token("bar-line"),
       },
+
+      // Severity on the dark band
+      lit: { crit: token("lit-crit"), high: token("lit-high"), medium: token("lit-medium") },
 
       // Severity and release decisions only
       crit: token("crit"),
@@ -62,7 +67,7 @@ export default {
       medium: token("medium"),
       amber: token("amber"),
     },
-    borderRadius: { none: "0", DEFAULT: "2px", full: "9999px" },
+    borderRadius: { none: "0", DEFAULT: "4px", full: "9999px" },
     boxShadow: {
       none: "none",
       overlay: "var(--shadow-overlay)",
@@ -73,12 +78,12 @@ export default {
     },
     fontSize: {
       xs: ["0.75rem", "1.125rem"],
-      sm: ["0.8125rem", "1.25rem"],
-      base: ["0.875rem", "1.375rem"],
-      lg: ["1rem", "1.5rem"],
+      sm: ["0.875rem", "1.3125rem"],
+      base: ["0.9375rem", "1.5rem"],
+      lg: ["1.0625rem", "1.5rem"],
       xl: ["1.25rem", "1.625rem"],
-      "2xl": ["1.625rem", "2rem"],
-      "3xl": ["2.125rem", "2.375rem"],
+      "2xl": ["1.875rem", "2.25rem"],
+      "3xl": ["2.375rem", "2.625rem"],
     },
     extend: {},
   },

@@ -1,0 +1,23 @@
+name: Uptime
+
+# A failed run is the alert: GitHub emails the owner. Schedules run only from the default branch,
+# and GitHub pauses them in a public repository after 60 days without activity.
+on:
+  schedule:
+    - cron: "*/30 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    name: Read-only smoke test of the live site
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Smoke test
+        run: python3 scripts/smoke_test.py --site https://firmscope-lac.vercel.app --api https://firmscope-scanner.vercel.app

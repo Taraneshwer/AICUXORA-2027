@@ -21,7 +21,7 @@ export default function IconButton({ label, icon: Icon, unavailable, onClick, cl
           aria-label={label}
           aria-disabled={unavailable ? true : undefined}
           onClick={unavailable ? explain : onClick}
-          className={`inline-flex h-7 w-7 items-center justify-center rounded text-ink-2 ${
+          className={`inline-flex h-9 w-9 items-center justify-center rounded text-ink-2 transition-colors ${
             unavailable ? "cursor-not-allowed opacity-60" : "hover:bg-well hover:text-ink"
           } ${className}`}
         >

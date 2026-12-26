@@ -77,7 +77,7 @@ export function SearchField({ value, onChange, label, className = "" }) {
   return (
     <div className={`relative ${className}`}>
       <Search
-        className="pointer-events-none absolute left-2.5 top-2 h-4 w-4 text-ink-3"
+        className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-3"
         strokeWidth={1.75}
         aria-hidden="true"
       />
@@ -87,7 +87,7 @@ export function SearchField({ value, onChange, label, className = "" }) {
         placeholder={label}
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className="field w-full pl-8"
+        className="field w-full pl-9"
       />
     </div>
   );

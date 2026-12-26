@@ -350,7 +350,7 @@ def test_release_decision_precedence_rules() -> None:
     )["decision"] == "CANNOT DECIDE"
 
 
-def test_comparison_api_persistence_and_report_export(tmp_path: Path, monkeypatch) -> None:
+def test_comparison_api_persistence_and_report_export(tmp_path: Path, monkeypatch, sign_in) -> None:
     db = ScanDatabase(tmp_path / "comp.db")
     monkeypatch.setattr(api_main, "db", db)
 
@@ -444,7 +444,7 @@ def test_comparison_api_persistence_and_report_export(tmp_path: Path, monkeypatc
     db.create_scan("scanFail", "corrupt.bin", "c" * 64, 128)
     db.update_scan("scanFail", status=ScanStatus.FAILED, extraction_status="failed", error_message="Encrypted")
 
-    client = TestClient(api_main.app)
+    client = sign_in(TestClient(api_main.app))
 
     # Failed scan rejected with HTTP 400
     bad = client.post("/api/comparisons", json={"original_scan_id": "scanA", "updated_scan_id": "scanFail"})

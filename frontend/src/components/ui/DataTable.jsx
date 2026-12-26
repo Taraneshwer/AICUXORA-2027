@@ -71,7 +71,7 @@ export default function DataTable({
             {table.getHeaderGroups().map((group) => (
               <tr key={group.id} className="border-b border-ink">
                 {renderDetail && (
-                  <th scope="col" className="w-7">
+                  <th scope="col" className="w-8">
                     <span className="sr-only">Details</span>
                   </th>
                 )}
@@ -114,7 +114,7 @@ export default function DataTable({
               return (
                 <React.Fragment key={row.id}>
                   <tr
-                    className={`border-b border-rule ${isOpen ? "border-transparent bg-well" : "hover:bg-sheet"} ${
+                    className={`border-b border-rule transition-colors ${isOpen ? "border-transparent bg-well" : "hover:bg-sheet"} ${
                       renderDetail ? "cursor-pointer" : ""
                     }`}
                     onClick={
@@ -127,13 +127,13 @@ export default function DataTable({
                     }
                   >
                     {renderDetail && (
-                      <td className="w-7 py-1 align-top">
+                      <td className="w-8 py-2 align-top">
                         <button
                           type="button"
                           aria-expanded={isOpen}
                           aria-label={`Details: ${rowLabel(row.original)}`}
                           onClick={() => toggle(row.id)}
-                          className="inline-flex h-6 w-6 items-center justify-center rounded text-ink-2 hover:bg-petrol-soft"
+                          className="inline-flex h-7 w-7 items-center justify-center rounded text-ink-2 hover:bg-petrol-soft"
                         >
                           <ChevronRight
                             className={`h-4 w-4 transition-transform ${isOpen ? "rotate-90" : ""}`}
@@ -144,7 +144,7 @@ export default function DataTable({
                       </td>
                     )}
                     {row.getVisibleCells().map((c) => (
-                      <td key={c.id} className={cell(c.column, "py-1.5 align-top")}>
+                      <td key={c.id} className={cell(c.column, "py-2.5 align-top")}>
                         {flexRender(c.column.columnDef.cell, c.getContext())}
                       </td>
                     ))}

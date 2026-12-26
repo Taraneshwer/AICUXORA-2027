@@ -36,14 +36,16 @@ _KEYSTORE_EXTENSIONS = {".p12", ".pfx", ".jks", ".keystore", ".bks"}
 _SKIP_PATHS = {"/etc/shadow", "/etc/shadow-", "/etc/passwd", "/etc/passwd-"}
 
 _PEM_KEY_BLOCK_RE = re.compile(
-    r"-----BEGIN ((?:RSA |EC |DSA |OPENSSH |ENCRYPTED )?PRIVATE KEY)-----\s*"
-    r"([A-Za-z0-9+/=\r\n\s:-]{24,})"
+    r"-----BEGIN ((?:RSA |EC |DSA |OPENSSH |ENCRYPTED )?PRIVATE KEY)-----"
+    r"((?:[A-Za-z0-9+/=\s:]|-(?!----)){24,})"
     r"-----END \1-----",
     re.MULTILINE,
 )
 
 _ENTROPY_ASSIGNMENT_RE = re.compile(
-    r"(?i)^\s*([A-Za-z0-9_.-]*(?:secret|token|api[_-]?key|access[_-]?key|private[_-]?key|client[_-]?secret|signing[_-]?key)[A-Za-z0-9_.-]*)"
+    # The lookahead keeps the search linear; a class on both sides of the words was quadratic.
+    r"(?i)^[^\S\n]*(?=[A-Za-z0-9_.-]*?(?:secret|token|api[_-]?key|access[_-]?key|private[_-]?key|client[_-]?secret|signing[_-]?key))"
+    r"([A-Za-z0-9_.-]+)"
     r"\s*[:=]\s*[\"']?([A-Za-z0-9+/=_\-]{20,128})[\"']?",
     re.MULTILINE,
 )
@@ -158,14 +160,14 @@ def _is_unquoted_js_assignment(abs_path: Path, raw_match: str) -> bool:
 _WEAK_CRYPTO_CONFIG_PATTERNS: list[tuple[str, re.Pattern[str], Severity, str, str]] = [
     (
         "weak_tls_protocol",
-        re.compile(r"(?i)(ssl_protocols|ssl\.use-sslv[23]|SSLProtocol|TLSProtocol)[^\n]*(SSLv2|SSLv3|TLSv1(?:\.0)?\b|enable\s*=\s*\"?enable\"?)"),
+        re.compile(r"(?i)(ssl_protocols|ssl\.use-sslv[23]|SSLProtocol|TLSProtocol)(?:(?!(?:ssl_protocols|ssl\.use-sslv[23]|SSLProtocol|TLSProtocol))[^\n])*(SSLv2|SSLv3|TLSv1(?:\.0)?\b|enable\s*=\s*\"?enable\"?)"),
         Severity.MEDIUM,
         "Deprecated SSL/TLS protocol enabled in service configuration",
         "Disable SSLv2, SSLv3, and TLS 1.0/1.1; require TLS 1.2 or TLS 1.3.",
     ),
     (
         "weak_cipher_suite",
-        re.compile(r"(?i)(ssl_ciphers|ssl\.cipher-list|SSLCipherSuite|Ciphers)\s*[:=\s]+[^\n]*(RC4|DES-CBC|3DES|EXPORT|NULL|MD5|arcfour)"),
+        re.compile(r"(?i)(ssl_ciphers|ssl\.cipher-list|SSLCipherSuite|Ciphers)(?=([:=\s]+))\2(?:(?!(?:ssl_ciphers|ssl\.cipher-list|SSLCipherSuite|Ciphers)[:=\s])[^\n])*(RC4|DES-CBC|3DES|EXPORT|NULL|MD5|arcfour)"),
         Severity.MEDIUM,
         "Weak or deprecated cipher suite configured",
         "Remove RC4, DES, 3DES, MD5, NULL, and EXPORT ciphers; prefer AES-GCM and ChaCha20-Poly1305.",

@@ -10,6 +10,7 @@ import { Facts, Notice, PageHeader, Section } from "./ui/layout.jsx";
 import { ScoreScale, SeverityCount, Status, Verdict, countsUnknown, severityLabel } from "./marks.jsx";
 import { deleteBlocked, getReportUrl, getSbomUrl } from "../api/client.js";
 import { href } from "../hooks/useHashRoute.js";
+import { OWASP_IOT, owaspIot } from "../utils/owasp.js";
 import { ACTIVE_STATUSES, COMPARABLE_STATUSES, SEVERITIES, moduleLabel } from "../utils/labels.js";
 import { formatBytes, formatDate, formatDuration, formatNumber, humanize, plural } from "../utils/format.js";
 
@@ -163,7 +164,7 @@ function ScoreBreakdown({ summary }) {
               <tr key={key}>
                 <th scope="row" className="w-36 py-1 pr-3 text-left font-normal">{moduleLabel(key)}</th>
                 <td className="py-1">
-                  <div className="h-3 bg-petrol" style={{ width: `${(value / max) * 100}%` }} />
+                  <div className="h-3 rounded bg-petrol" style={{ width: `${(value / max) * 100}%` }} />
                 </td>
                 <td className="w-14 py-1 pl-3 text-right tabular-nums">{value.toFixed(1)}</td>
               </tr>
@@ -180,6 +181,43 @@ function ScoreBreakdown({ summary }) {
           ))}
         </ul>
       </div>
+    </div>
+  );
+}
+
+/** Findings per OWASP IoT Top 10 category; findings that fit none are counted, not forced into one. */
+function OwaspBreakdown({ findings }) {
+  const counts = {};
+  for (const f of findings) {
+    const id = owaspIot(f)?.id || "none";
+    counts[id] = (counts[id] || 0) + 1;
+  }
+  const rows = Object.entries(OWASP_IOT).filter(([id]) => counts[id]);
+  const max = Math.max(...rows.map(([id]) => counts[id]), 1);
+  return (
+    <div className="max-w-4xl">
+      <h3 className="mb-2">Findings by OWASP IoT Top 10 category</h3>
+      <table className="w-full text-sm">
+        <caption className="sr-only">Number of findings in each OWASP IoT Top 10 category</caption>
+        <tbody>
+          {rows.map(([id, name]) => (
+            <tr key={id}>
+              <th scope="row" className="w-1/2 py-1 pr-3 text-left font-normal">
+                <span className="mr-2 inline-block w-7 font-semibold">{id}</span>
+                {name}
+              </th>
+              <td className="py-1">
+                <div className="h-3 rounded bg-petrol" style={{ width: `${(counts[id] / max) * 100}%` }} />
+              </td>
+              <td className="w-12 py-1 pl-3 text-right tabular-nums">{counts[id]}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p className="mt-2 text-sm text-ink-2">
+        OWASP IoT Top 10, 2018 edition.
+        {counts.none ? ` ${plural(counts.none, "finding")} fit no category.` : ""} A category without findings was not proven safe.
+      </p>
     </div>
   );
 }
@@ -258,7 +296,7 @@ function FirmwareDetails({ scan }) {
   );
 }
 
-const TAB = "border-b-2 border-transparent px-1 pb-1.5 text-ink-2 hover:text-ink data-[state=active]:border-petrol data-[state=active]:font-medium data-[state=active]:text-ink";
+const TAB = "border-b-2 border-transparent px-1 pb-2.5 pt-1 text-ink-2 transition-colors whitespace-nowrap hover:text-ink data-[state=active]:border-petrol data-[state=active]:font-medium data-[state=active]:text-ink";
 
 export default function ScanResult({ scan, onCancel, onDelete }) {
   const [tab, setTab] = useState("findings");
@@ -345,6 +383,9 @@ export default function ScanResult({ scan, onCancel, onDelete }) {
           <Tabs.Trigger value="score" className={TAB}>
             Score
           </Tabs.Trigger>
+          <Tabs.Trigger value="owasp" className={TAB}>
+            OWASP IoT
+          </Tabs.Trigger>
           <Tabs.Trigger value="firmware" className={TAB}>
             Firmware
           </Tabs.Trigger>
@@ -372,6 +413,9 @@ export default function ScanResult({ scan, onCancel, onDelete }) {
         </Tabs.Content>
         <Tabs.Content value="score">
           <ScoreBreakdown summary={scan.risk_summary} />
+        </Tabs.Content>
+        <Tabs.Content value="owasp">
+          <OwaspBreakdown findings={findings} />
         </Tabs.Content>
         <Tabs.Content value="firmware">
           <FirmwareDetails scan={scan} />

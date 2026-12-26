@@ -28,7 +28,7 @@ export async function stats() {
   for (const s of mine) {
     for (const [sev, n] of Object.entries(s.risk_summary?.severity_counts || {})) bySeverity[sev] = (bySeverity[sev] || 0) + n;
   }
-  const components = (await Promise.all(mine.map((s) => hosted.detail(s.id)))).map((d) => d?.components?.length || 0);
+  const components = mine.map((s) => s.component_count || 0);
   return {
     ...saved,
     total_scans: saved.total_scans + mine.length,

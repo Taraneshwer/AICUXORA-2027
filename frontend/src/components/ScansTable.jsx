@@ -104,7 +104,7 @@ export default function ScansTable({ scans, caption, empty, onDelete, full = fal
         header: () => <span className="sr-only">Actions</span>,
         enableSorting: false,
         cell: ({ row: { original: s } }) => (
-          <span className="-my-1 flex justify-end">
+          <span className="-my-2 flex justify-end">
             {COMPARABLE_STATUSES.has(s.status) && (
               <IconButton
                 label={`Compare ${s.filename} with another version`}

@@ -5,6 +5,7 @@ import Button from "./ui/Button.jsx";
 import { Facts, SearchField } from "./ui/layout.jsx";
 import { Severity, severityLabel } from "./marks.jsx";
 import { BASIS_LABELS, SEVERITIES, SEVERITY_RANK, moduleLabel } from "../utils/labels.js";
+import { OWASP_IOT, owaspIot } from "../utils/owasp.js";
 import { formatPercent, humanize } from "../utils/format.js";
 
 /** A YARA match is only ever an indicator, whether or not the API flags it. */
@@ -56,6 +57,16 @@ const COLUMNS = [
     meta: { className: "hidden md:table-cell" },
   },
   {
+    id: "owasp",
+    header: "OWASP IoT",
+    accessorFn: (f) => owaspIot(f)?.id || "",
+    cell: ({ row }) => {
+      const o = owaspIot(row.original);
+      return o ? <span title={o.name}>{o.id}</span> : "–";
+    },
+    meta: { className: "hidden xl:table-cell" },
+  },
+  {
     accessorKey: "cvss",
     header: "CVSS",
     sortDescFirst: true,
@@ -91,6 +102,7 @@ function Evidence({ label, value, missing }) {
 function FindingDetail({ finding: f }) {
   const meta = f.metadata || {};
   const compared = "original_evidence" in f;
+  const owasp = owaspIot(f);
   return (
     <div className="grid gap-x-8 gap-y-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
       <div className="space-y-4">
@@ -122,6 +134,7 @@ function FindingDetail({ finding: f }) {
           ["Confidence", formatPercent(f.confidence)],
           ["CVE", f.cve && <code>{f.cve}</code>],
           ["CWE", f.cwe && <code>{f.cwe}</code>],
+          ["OWASP IoT", owasp && `${owasp.id}: ${owasp.name}`],
           ["CVSS", f.cvss != null ? f.cvss.toFixed(1) : null],
           ["Component", meta.component && `${meta.component} ${meta.detected_version || ""}`],
           ["Module", moduleLabel(f.module)],
@@ -146,6 +159,7 @@ export default function FindingsTable({ findings, caption, empty, initialQuery =
   const [severities, setSeverities] = useState(() => new Set());
   const [module, setModule] = useState("all");
   const [category, setCategory] = useState("all");
+  const [owasp, setOwasp] = useState("all");
   const [query, setQuery] = useState(initialQuery);
 
   // Everything except severity, so the severity buttons can show how many rows each would give.
@@ -155,6 +169,7 @@ export default function FindingsTable({ findings, caption, empty, initialQuery =
       (f) =>
         (module === "all" || f.module === module) &&
         (category === "all" || f.category === category) &&
+        (owasp === "all" || owaspIot(f)?.id === owasp) &&
         (!q ||
           [f.title, f.file, f.evidence, f.original_evidence, f.updated_evidence, f.cve, f.cwe, f.type, f.metadata?.rule_id]
             .filter(Boolean)
@@ -162,18 +177,19 @@ export default function FindingsTable({ findings, caption, empty, initialQuery =
             .toLowerCase()
             .includes(q))
     );
-  }, [findings, module, category, query]);
+  }, [findings, module, category, owasp, query]);
 
   const rows = useMemo(
     () => (severities.size ? matching.filter((f) => severities.has(f.severity)) : matching),
     [matching, severities]
   );
 
-  const filtered = severities.size > 0 || module !== "all" || category !== "all" || query !== "";
+  const filtered = severities.size > 0 || module !== "all" || category !== "all" || owasp !== "all" || query !== "";
   const reset = () => {
     setSeverities(new Set());
     setModule("all");
     setCategory("all");
+    setOwasp("all");
     setQuery("");
   };
   const toggleSeverity = (s) =>
@@ -198,7 +214,7 @@ export default function FindingsTable({ findings, caption, empty, initialQuery =
                 type="button"
                 aria-pressed={on}
                 onClick={() => toggleSeverity(s)}
-                className={`relative -ml-px h-8 border px-1.5 text-sm sm:px-2.5 first:ml-0 first:rounded-l last:rounded-r focus-visible:z-10 ${
+                className={`relative -ml-px h-10 border px-1.5 transition-colors sm:h-9 text-sm sm:px-2.5 first:ml-0 first:rounded-l last:rounded-r focus-visible:z-10 ${
                   on ? "z-[1] border-ink bg-ink text-sheet" : "border-edge bg-sheet hover:bg-well"
                 }`}
               >
@@ -218,6 +234,16 @@ export default function FindingsTable({ findings, caption, empty, initialQuery =
           value={category}
           onChange={setCategory}
           options={options(distinct(findings, "category"), "All categories", humanize)}
+        />
+        <Select
+          label="OWASP IoT category"
+          value={owasp}
+          onChange={setOwasp}
+          options={options(
+            Object.keys(OWASP_IOT).filter((id) => findings.some((f) => owaspIot(f)?.id === id)),
+            "All OWASP IoT",
+            (id) => `${id} ${OWASP_IOT[id]}`
+          )}
         />
         <SearchField
           label="Search title, file, CVE, evidence"

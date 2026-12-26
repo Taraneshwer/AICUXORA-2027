@@ -1,17 +1,60 @@
 import React from "react";
 import { GitCompare, Upload } from "lucide-react";
 import Button from "./ui/Button.jsx";
+import FindingMap from "./FindingMap.jsx";
 import FixFirst from "./FixFirst.jsx";
 import ScansTable from "./ScansTable.jsx";
 import ComparisonsTable from "./ComparisonsTable.jsx";
 import { Facts, Loading, Notice, PageHeader, Section } from "./ui/layout.jsx";
 import { ScoreScale, Verdict } from "./marks.jsx";
-import { CAN_SCAN } from "../api/client.js";
+import { CAN_SCAN, DEMO_MODE } from "../api/client.js";
 import { href } from "../hooks/useHashRoute.js";
 import { ACTIVE_STATUSES, RESULT_STATUSES, STATUS_LABELS } from "../utils/labels.js";
 import { formatDate, formatNumber, plural } from "../utils/format.js";
 
 const LIST_LIMIT = 10;
+
+const isPlanted = (c) => /^openwrt-18\.06\.2-x86/.test(c.original_filename) && /^IoTGoat-x86/.test(c.updated_filename);
+
+function Opening({ comparison, stats }) {
+  const planted = isPlanted(comparison);
+  const added = comparison.counts?.new ?? 0;
+  return (
+    <section className="on-dark bleed -mt-8 bg-bar pb-10 pt-9 text-bar-ink">
+      <div className="mb-7 flex flex-wrap items-end justify-between gap-x-8 gap-y-5">
+        <div className="max-w-3xl">
+          <h1 className="text-3xl tracking-tight">
+            {planted ? `IoTGoat adds ${plural(added, "security finding")} to a clean OpenWrt build` : `The latest update introduced ${plural(added, "new finding")}`}
+          </h1>
+          <p className="mt-3 text-bar-muted">
+            {planted ? (
+              "OWASP took OpenWrt 18.06.2 and made it vulnerable on purpose. FirmScope scanned both images and compared them. Each square is one finding."
+            ) : (
+              <span className="wrap-any">
+                {comparison.original_filename} compared with {comparison.updated_filename}. Each square is one finding.
+              </span>
+            )}
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          {CAN_SCAN && (
+            <Button href={href("scans")} variant="onBar" icon={Upload}>
+              Scan your firmware
+            </Button>
+          )}
+          <Button href={href("compare")} variant="onBarQuiet" icon={GitCompare}>
+            Compare versions
+          </Button>
+        </div>
+      </div>
+      <FindingMap comparison={comparison} />
+      <p className="mt-6 text-sm text-bar-muted">
+        <Totals stats={stats} />
+        {DEMO_MODE && CAN_SCAN && " Your own results are visible only to you."}
+      </p>
+    </section>
+  );
+}
 
 function Totals({ stats }) {
   if (!stats?.total_scans) return "Upload a firmware image to find out whether it can ship.";
@@ -82,11 +125,12 @@ function EngineFacts({ systemInfo }) {
 
 export default function OverviewPage({ loading, scans, comparisons, stats, systemInfo, onDeleteScan, onDeleteComparison }) {
   const latest = scans.find((s) => RESULT_STATUSES.has(s.status));
+  const opening = comparisons.find(isPlanted) || comparisons.find((c) => c.comparable);
   const running = scans.filter((s) => ACTIVE_STATUSES.has(s.status));
 
   return (
-    <div className="space-y-9">
-      <PageHeader
+    <div className="space-y-10">
+      {opening ? <Opening comparison={opening} stats={stats} /> : <PageHeader
         title="Release status"
         actions={
           <>
@@ -102,7 +146,7 @@ export default function OverviewPage({ loading, scans, comparisons, stats, syste
         }
       >
         {!loading && <Totals stats={stats} />}
-      </PageHeader>
+      </PageHeader>}
 
       {running.map((s) => (
         <Notice

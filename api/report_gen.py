@@ -9,6 +9,7 @@ from jinja2 import Environment, FileSystemLoader, select_autoescape
 
 from api.config import TEMPLATES_DIR
 from engine.compare import compute_release_decision
+from engine.standards import owasp_iot
 
 _jinja_env = Environment(
     loader=FileSystemLoader(str(TEMPLATES_DIR)),
@@ -62,11 +63,19 @@ def render_html_report(scan: dict[str, Any]) -> str:
         "extractor": [f for f in findings if f.get("module") == "extractor"],
     }
     release_decision = compute_release_decision(scan)
+    owasp_counts: dict[tuple[str, str], int] = {}
+    for finding in findings:
+        label = owasp_iot(finding)
+        if label:
+            key = (label["id"], label["name"])
+            owasp_counts[key] = owasp_counts.get(key, 0) + 1
     return template.render(
         scan=scan,
         summary=summary,
         release_decision=release_decision,
         findings=findings,
+        owasp_iot=owasp_iot,
+        owasp_summary=sorted(owasp_counts.items(), key=lambda item: int(item[0][0][1:])),
         grouped_findings=grouped_findings,
         components=scan.get("components") or [],
         binary_analysis=scan.get("binary_analysis") or {},
@@ -78,7 +87,7 @@ def render_html_report(scan: dict[str, Any]) -> str:
 def render_comparison_html_report(comparison: dict[str, Any]) -> str:
     """Render a standalone, print-to-PDF-ready HTML firmware comparison report."""
     template = _jinja_env.get_template("comparison_report.html")
-    return template.render(comp=comparison)
+    return template.render(comp=comparison, owasp_iot=owasp_iot)
 
 
 def render_json_report(scan: dict[str, Any]) -> str:

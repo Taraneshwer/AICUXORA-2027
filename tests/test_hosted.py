@@ -62,7 +62,7 @@ def _request(client: TestClient, header: dict, body: bytes) -> tuple[list[dict],
 
 def _scan(client: TestClient, body: bytes) -> dict:
     messages, result = _request(client, {"op": "scan", "filename": "../../fw.zip"}, body)
-    assert messages[-1] == {"type": "done"}, messages[-1]
+    assert messages[-1] == {"type": "done", "saved": False}, messages[-1]
     assert any(m["type"] == "scan" for m in messages)
     return result
 
@@ -75,7 +75,7 @@ def test_scan_and_compare_leave_nothing_behind(client, tmp_path: Path) -> None:
 
     pair = gzip.compress(json.dumps({"original": old["scan"], "updated": new["scan"]}).encode())
     messages, result = _request(client, {"op": "compare"}, pair)
-    assert messages[-1] == {"type": "done"}
+    assert messages[-1] == {"type": "done", "saved": False}
     assert result["comparison"]["counts"]["resolved"] >= 1
     assert result["summary"]["id"] == result["comparison"]["id"]
     assert _left_behind(tmp_path) == []

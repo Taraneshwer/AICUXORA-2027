@@ -215,6 +215,8 @@
           <td><span class="badge sev-{{ f.severity }}">{{ f.severity }}</span></td>
           <td>
             <strong>{{ f.title }}</strong>{% if f.cve %} <code>{{ f.cve }}</code>{% endif %}
+            {% set owasp = owasp_iot(f) %}
+            {% if owasp %}<div class="meta">OWASP IoT {{ owasp.id }}: {{ owasp.name }}</div>{% endif %}
             {% if f.original_evidence %}<div class="meta"><strong>Original:</strong> <code>{{ f.original_evidence }}</code></div>{% endif %}
             {% if f.updated_evidence %}<div class="meta"><strong>Updated:</strong> <code>{{ f.updated_evidence }}</code></div>{% endif %}
             {% if f.comparison_note %}<div class="meta">{{ f.comparison_note }}</div>{% endif %}

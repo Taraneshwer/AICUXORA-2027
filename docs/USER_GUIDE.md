@@ -71,9 +71,19 @@ cd frontend && npm install && npm run dev
 
    ![System page](images/system.png)
 
+### Accepted files
+
+- **Formats:** `.bin .img .image .fw .rom .trx .chk .seama .squashfs .sqsh .sqfs .jffs2 .ubi .ubifs .cramfs .cpio .tar .tgz .tbz2 .txz .gz .bz2 .xz .lzma .zst .zip .7z .dav .pak .upd`. A file without an extension needs a recognised firmware or archive signature.
+- **Refused before scanning** (by content, whatever the name): documents, pictures, audio and video, APK/JAR, Windows programs, and HTML or text files.
+- **Password-protected ZIP or 7z:** send the password with the upload (form field `password`). It is kept in memory only. Refusals return HTTP 415 (`unsupported_format`) or 422 (`password_required`, `wrong_password`). AES ZIP and 7z need `7z`, which the Docker image has.
+
+### Request limits
+
+Per client address: 10 uploads, 30 comparisons and 300 other API requests a minute (online scanner: 20 scans and 40 comparisons per 10 minutes, 8 open connections). Over the limit the answer is `rate_limited` with the seconds to wait. Change with `RATE_LIMIT_SCAN_PER_MIN`, `RATE_LIMIT_COMPARE_PER_MIN`, `RATE_LIMIT_API_PER_MIN`, `HOSTED_RATE_LIMIT_SCAN`, `HOSTED_RATE_LIMIT_COMPARE` and `HOSTED_RATE_LIMIT_SOCKETS` (0 turns a limit off). `HOSTED_TRUST_FORWARDED_FOR=true` makes the online scanner take the visitor address from Vercel's `x-vercel-forwarded-for` (on by default when `VERCEL` is set). IPv6 visitors are counted per /64.
+
 ## 3. Release Decision Criteria
 
-A scan is partial, and the decision is **Cannot decide**, when any of these happens: a ZIP entry is password-protected; a SquashFS file system is damaged; a ZIP, TAR, CPIO or GZIP is truncated or damaged; unpacking reaches the zip-bomb, size or file-count limit; program analysis runs out of time or reaches its cap; or an analysis module crashes (including missing or unloadable detection rules). Files stored without read permission are made readable and scanned. Every YARA result is marked as needing manual verification, in the dashboard and in the reports.
+A scan is partial, and the decision is **Cannot decide**, when any of these happens: a ZIP entry could not be decrypted; a SquashFS file system is damaged; a ZIP, TAR, CPIO or GZIP is truncated or damaged; unpacking reaches the zip-bomb, size or file-count limit; program analysis runs out of time or reaches its cap; or an analysis module crashes (including missing or unloadable detection rules). Files stored without read permission are made readable and scanned. Every YARA result is marked as needing manual verification, in the dashboard and in the reports.
 
 | Decision | Condition |
 |---|---|

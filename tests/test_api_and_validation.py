@@ -26,14 +26,14 @@ def _zip_mock_rootfs() -> bytes:
     return buf.getvalue()
 
 
-def test_extended_api_endpoints_and_sbom_export(tmp_path: Path, monkeypatch) -> None:
+def test_extended_api_endpoints_and_sbom_export(tmp_path: Path, monkeypatch, sign_in) -> None:
     test_db = ScanDatabase(tmp_path / "full_api.db")
     monkeypatch.setattr(api_main, "db", test_db)
     monkeypatch.setattr(api_main, "UPLOADS_DIR", tmp_path / "uploads")
     monkeypatch.setattr(api_main, "EXTRACTS_DIR", tmp_path / "extracts")
     monkeypatch.setattr(orchestrator, "EXTRACTS_DIR", tmp_path / "extracts")
 
-    client = TestClient(api_main.app)
+    client = sign_in(TestClient(api_main.app))
 
     # System info & stats
     sys_resp = client.get("/api/system/info")
@@ -111,18 +111,18 @@ def test_extended_api_endpoints_and_sbom_export(tmp_path: Path, monkeypatch) -> 
     assert not (tmp_path / "extracts" / scan_id).exists()
 
 
-def test_api_key_guard_when_configured(tmp_path: Path, monkeypatch) -> None:
+def test_api_key_guard_when_configured(tmp_path: Path, monkeypatch, sign_in) -> None:
     test_db = ScanDatabase(tmp_path / "auth.db")
     monkeypatch.setattr(api_main, "db", test_db)
+    client = sign_in(TestClient(api_main.app))
     monkeypatch.setattr(api_main, "API_KEY", "test-secret-api-key")
 
-    client = TestClient(api_main.app)
     assert client.get("/api/scans").status_code == 401
     assert client.get("/api/scans", headers={"X-API-Key": "wrong"}).status_code == 401
     assert client.get("/api/scans", headers={"X-API-Key": "test-secret-api-key"}).status_code == 200
 
 
-def test_ground_truth_validation_runner_and_persistence(tmp_path: Path, monkeypatch) -> None:
+def test_ground_truth_validation_runner_and_persistence(tmp_path: Path, monkeypatch, sign_in) -> None:
     import shutil
 
     test_db = ScanDatabase(tmp_path / "val.db")
@@ -143,7 +143,7 @@ def test_ground_truth_validation_runner_and_persistence(tmp_path: Path, monkeypa
     assert summary["f1_score"] == 1.0
     assert summary["extraction_success_rate"] == 1.0
 
-    client = TestClient(api_main.app)
+    client = sign_in(TestClient(api_main.app))
     resp = client.get("/api/validation/runs")
     assert resp.status_code == 200
     assert len(resp.json()["runs"]) == 1

@@ -336,7 +336,7 @@ def redact_secret(value: str, visible_prefix: int = 6, visible_suffix: int = 4) 
 
 _CRYPT_HASH_RE = re.compile(r"(\$(?:1|2[abxy]?|5|6|y|apr1)\$)[^\s:'\"]+")
 _USER_PASSWORD_OPT_RE = re.compile(
-    r"""(?<![\w-])(-u|--user)([ \t=]*)(?:(["'])([^:"'\n]*):(?!/)[^"'\n]*\3|([^\s:"'-][^\s:"']*):(?!/)[^\s;&|]+)"""
+    r"""(?<![\w-])(-u|--user)([ \t=]*)(?![ \t=])(?:(["'])([^:"'\n]*):(?!/)[^"'\n]*\3|([^\s:"'-](?:(?!=(?:-u|--user))[^\s:"'])*):(?!/)[^\s;&|]+)"""
 )
 _URL_PASSWORD_RE = re.compile(r"(://[^/\s:@'\"]+):[^/\s@'\"]+@")
 _PASSWORD_OPT_RE = re.compile(

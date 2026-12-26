@@ -250,14 +250,14 @@ def test_invalid_yara_rule_isolated_from_valid_rules(tmp_path: Path) -> None:
     assert len(hits) == 1 and "Valid Marker" in hits[0].title
 
 
-def test_api_upload_size_and_empty_validation(tmp_path: Path, monkeypatch) -> None:
+def test_api_upload_size_and_empty_validation(tmp_path: Path, monkeypatch, sign_in) -> None:
     test_db = ScanDatabase(tmp_path / "sec_api.db")
     monkeypatch.setattr(api_main, "db", test_db)
     monkeypatch.setattr(api_main, "UPLOADS_DIR", tmp_path / "uploads")
     monkeypatch.setattr(api_main, "EXTRACTS_DIR", tmp_path / "extracts")
     monkeypatch.setattr(api_main, "MAX_UPLOAD_BYTES", 1024)
 
-    client = TestClient(api_main.app)
+    client = sign_in(TestClient(api_main.app))
 
     # Empty upload -> 400
     empty_resp = client.post("/api/scans", files={"file": ("empty.bin", b"", "application/octet-stream")})

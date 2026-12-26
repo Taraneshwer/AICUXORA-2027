@@ -216,6 +216,8 @@
           <td>
             <strong>Account &#39;root&#39; has an empty password in /etc/shadow</strong>
             
+            <div class="meta">OWASP IoT I1: Weak, Guessable, or Hardcoded Passwords</div>
+            
             <div class="meta"><strong>Updated:</strong> <code>root:: (empty password hash)</code></div>
             <div class="meta">Newly introduced or newly detected in updated firmware.</div>
           </td>
@@ -227,6 +229,8 @@
           <td><span class="badge sev-medium">medium</span></td>
           <td>
             <strong>Hardcoded external IP address found in binary</strong>
+            
+            
             
             <div class="meta"><strong>Updated:</strong> <code>Hardcoded IP(s): 101.3.4.1, 61.1.1.1 (requires manual context review)</code></div>
             <div class="meta">Newly introduced or newly detected in updated firmware.</div>
@@ -240,6 +244,8 @@
           <td>
             <strong>Missing ELF hardening protections (Canary)</strong>
             
+            
+            
             <div class="meta"><strong>Updated:</strong> <code>NX=True, PIE=True, Canary=False, RELRO=full</code></div>
             <div class="meta">Newly introduced or newly detected in updated firmware.</div>
           </td>
@@ -251,6 +257,8 @@
           <td><span class="badge sev-medium">medium</span></td>
           <td>
             <strong>Missing ELF hardening protections (Canary)</strong>
+            
+            
             
             <div class="meta"><strong>Updated:</strong> <code>NX=True, PIE=True, Canary=False, RELRO=full</code></div>
             <div class="meta">Newly introduced or newly detected in updated firmware.</div>
@@ -264,6 +272,8 @@
           <td>
             <strong>Missing ELF hardening protections (PIE, Canary)</strong>
             
+            
+            
             <div class="meta"><strong>Updated:</strong> <code>NX=True, PIE=False, Canary=False, RELRO=full</code></div>
             <div class="meta">Newly introduced or newly detected in updated firmware.</div>
           </td>
@@ -275,6 +285,8 @@
           <td><span class="badge sev-medium">medium</span></td>
           <td>
             <strong>Missing ELF hardening protections (PIE, Canary)</strong>
+            
+            
             
             <div class="meta"><strong>Updated:</strong> <code>NX=True, PIE=False, Canary=False, RELRO=full</code></div>
             <div class="meta">Newly introduced or newly detected in updated firmware.</div>
@@ -288,6 +300,8 @@
           <td>
             <strong>Network-capable binary imports shell/command execution functions</strong>
             
+            
+            
             <div class="meta"><strong>Updated:</strong> <code>Command exec imports=[&#39;execv&#39;]; network imports=[&#39;bind&#39;, &#39;connect&#39;, &#39;recv&#39;, &#39;recvmsg&#39;]. Requires manual dataflow review for command injection.</code></div>
             <div class="meta">Newly introduced or newly detected in updated firmware.</div>
           </td>
@@ -299,6 +313,8 @@
           <td><span class="badge sev-medium">medium</span></td>
           <td>
             <strong>Network-capable binary imports shell/command execution functions</strong>
+            
+            
             
             <div class="meta"><strong>Updated:</strong> <code>Command exec imports=[&#39;execv&#39;]; network imports=[&#39;bind&#39;, &#39;connect&#39;, &#39;recvmsg&#39;, &#39;socket&#39;]. Requires manual dataflow review for command injection.</code></div>
             <div class="meta">Newly introduced or newly detected in updated firmware.</div>
@@ -312,6 +328,8 @@
           <td>
             <strong>Missing ELF hardening protections (PIE)</strong>
             
+            
+            
             <div class="meta"><strong>Updated:</strong> <code>NX=True, PIE=False, Canary=True, RELRO=full</code></div>
             <div class="meta">Newly introduced or newly detected in updated firmware.</div>
           </td>
@@ -323,6 +341,8 @@
           <td><span class="badge sev-low">low</span></td>
           <td>
             <strong>Missing ELF hardening protections (PIE)</strong>
+            
+            
             
             <div class="meta"><strong>Updated:</strong> <code>NX=True, PIE=False, Canary=True, RELRO=full</code></div>
             <div class="meta">Newly introduced or newly detected in updated firmware.</div>
@@ -336,6 +356,8 @@
           <td>
             <strong>Missing ELF hardening protections (PIE)</strong>
             
+            
+            
             <div class="meta"><strong>Updated:</strong> <code>NX=True, PIE=False, Canary=True, RELRO=full</code></div>
             <div class="meta">Newly introduced or newly detected in updated firmware.</div>
           </td>
@@ -347,6 +369,8 @@
           <td><span class="badge sev-low">low</span></td>
           <td>
             <strong>Missing ELF hardening protections (PIE)</strong>
+            
+            
             
             <div class="meta"><strong>Updated:</strong> <code>NX=True, PIE=False, Canary=True, RELRO=full</code></div>
             <div class="meta">Newly introduced or newly detected in updated firmware.</div>
@@ -360,6 +384,8 @@
           <td>
             <strong>Missing ELF hardening protections (PIE)</strong>
             
+            
+            
             <div class="meta"><strong>Updated:</strong> <code>NX=True, PIE=False, Canary=True, RELRO=full</code></div>
             <div class="meta">Newly introduced or newly detected in updated firmware.</div>
           </td>
@@ -372,6 +398,8 @@
           <td>
             <strong>Missing ELF hardening protections (PIE)</strong>
             
+            
+            
             <div class="meta"><strong>Updated:</strong> <code>NX=True, PIE=False, Canary=True, RELRO=full</code></div>
             <div class="meta">Newly introduced or newly detected in updated firmware.</div>
           </td>
@@ -383,6 +411,8 @@
           <td><span class="badge sev-low">low</span></td>
           <td>
             <strong>Network binary uses unsafe string functions without full memory hardening</strong>
+            
+            
             
             <div class="meta"><strong>Updated:</strong> <code>Imports [&#39;strcpy&#39;] with NX=True, Canary=False (requires manual verification)</code></div>
             <div class="meta">Newly introduced or newly detected in updated firmware.</div>
@@ -419,6 +449,8 @@
           <td><span class="badge sev-medium">medium</span></td>
           <td>
             <strong>Binary imports inherently unsafe C function(s): mktemp</strong>
+            
+            
             <div class="meta"><strong>Original:</strong> <code>Imported unsafe symbol(s): mktemp (unbounded buffer/temp race risk)</code></div>
             <div class="meta"><strong>Updated:</strong> <code>Imported unsafe symbol(s): mktemp (unbounded buffer/temp race risk)</code></div>
             
@@ -431,6 +463,8 @@
           <td><span class="badge sev-medium">medium</span></td>
           <td>
             <strong>Missing ELF hardening protections (Canary)</strong>
+            
+            
             <div class="meta"><strong>Original:</strong> <code>NX=True, PIE=False, Canary=False, RELRO=partial</code></div>
             <div class="meta"><strong>Updated:</strong> <code>NX=True, PIE=True, Canary=False, RELRO=full</code></div>
             
@@ -443,6 +477,8 @@
           <td><span class="badge sev-medium">medium</span></td>
           <td>
             <strong>Missing ELF hardening protections (Canary)</strong>
+            
+            
             <div class="meta"><strong>Original:</strong> <code>NX=True, PIE=False, Canary=False, RELRO=partial</code></div>
             <div class="meta"><strong>Updated:</strong> <code>NX=True, PIE=True, Canary=False, RELRO=full</code></div>
             
@@ -455,6 +491,8 @@
           <td><span class="badge sev-medium">medium</span></td>
           <td>
             <strong>Missing ELF hardening protections (Canary)</strong>
+            
+            
             <div class="meta"><strong>Original:</strong> <code>NX=True, PIE=False, Canary=False, RELRO=partial</code></div>
             <div class="meta"><strong>Updated:</strong> <code>NX=True, PIE=True, Canary=False, RELRO=full</code></div>
             
@@ -467,6 +505,8 @@
           <td><span class="badge sev-medium">medium</span></td>
           <td>
             <strong>Missing ELF hardening protections (PIE, Canary)</strong>
+            
+            
             <div class="meta"><strong>Original:</strong> <code>NX=True, PIE=False, Canary=False, RELRO=partial</code></div>
             <div class="meta"><strong>Updated:</strong> <code>NX=True, PIE=False, Canary=False, RELRO=full</code></div>
             
@@ -479,6 +519,8 @@
           <td><span class="badge sev-medium">medium</span></td>
           <td>
             <strong>Missing ELF hardening protections (PIE, Canary)</strong>
+            
+            
             <div class="meta"><strong>Original:</strong> <code>NX=True, PIE=False, Canary=False, RELRO=partial</code></div>
             <div class="meta"><strong>Updated:</strong> <code>NX=True, PIE=False, Canary=False, RELRO=full</code></div>
             
@@ -491,6 +533,8 @@
           <td><span class="badge sev-medium">medium</span></td>
           <td>
             <strong>Missing ELF hardening protections (PIE, Canary)</strong>
+            
+            
             <div class="meta"><strong>Original:</strong> <code>NX=True, PIE=False, Canary=False, RELRO=partial</code></div>
             <div class="meta"><strong>Updated:</strong> <code>NX=True, PIE=False, Canary=False, RELRO=full</code></div>
             
@@ -503,6 +547,8 @@
           <td><span class="badge sev-medium">medium</span></td>
           <td>
             <strong>Missing ELF hardening protections (PIE, Canary)</strong>
+            
+            
             <div class="meta"><strong>Original:</strong> <code>NX=True, PIE=False, Canary=False, RELRO=partial</code></div>
             <div class="meta"><strong>Updated:</strong> <code>NX=True, PIE=False, Canary=False, RELRO=full</code></div>
             
@@ -515,6 +561,8 @@
           <td><span class="badge sev-medium">medium</span></td>
           <td>
             <strong>Missing ELF hardening protections (PIE, Canary)</strong>
+            
+            
             <div class="meta"><strong>Original:</strong> <code>NX=True, PIE=False, Canary=False, RELRO=partial</code></div>
             <div class="meta"><strong>Updated:</strong> <code>NX=True, PIE=False, Canary=False, RELRO=full</code></div>
             
@@ -527,6 +575,8 @@
           <td><span class="badge sev-medium">medium</span></td>
           <td>
             <strong>Network-capable binary imports shell/command execution functions</strong>
+            
+            
             <div class="meta"><strong>Original:</strong> <code>Command exec imports=[&#39;execl&#39;, &#39;execlp&#39;, &#39;execv&#39;, &#39;execve&#39;]; network imports=[&#39;accept&#39;, &#39;bind&#39;, &#39;connect&#39;, &#39;listen&#39;]. Requires manual dataflow review for command injection.</code></div>
             <div class="meta"><strong>Updated:</strong> <code>Command exec imports=[&#39;execl&#39;, &#39;execlp&#39;, &#39;execv&#39;, &#39;execve&#39;]; network imports=[&#39;bind&#39;, &#39;connect&#39;, &#39;recv&#39;, &#39;recvfrom&#39;]. Requires manual dataflow review for command injection.</code></div>
             
@@ -539,6 +589,8 @@
           <td><span class="badge sev-medium">medium</span></td>
           <td>
             <strong>Network-capable binary imports shell/command execution functions</strong>
+            
+            
             <div class="meta"><strong>Original:</strong> <code>Command exec imports=[&#39;execvp&#39;, &#39;popen&#39;]; network imports=[&#39;socket&#39;]. Requires manual dataflow review for command injection.</code></div>
             <div class="meta"><strong>Updated:</strong> <code>Command exec imports=[&#39;execvp&#39;, &#39;popen&#39;]; network imports=[&#39;socket&#39;]. Requires manual dataflow review for command injection.</code></div>
             
@@ -551,6 +603,8 @@
           <td><span class="badge sev-medium">medium</span></td>
           <td>
             <strong>Network-capable binary imports shell/command execution functions</strong>
+            
+            
             <div class="meta"><strong>Original:</strong> <code>Command exec imports=[&#39;execlp&#39;, &#39;execvp&#39;]; network imports=[&#39;bind&#39;, &#39;recv&#39;, &#39;socket&#39;]. Requires manual dataflow review for command injection.</code></div>
             <div class="meta"><strong>Updated:</strong> <code>Command exec imports=[&#39;execl&#39;, &#39;execlp&#39;, &#39;execve&#39;, &#39;execvp&#39;]; network imports=[&#39;bind&#39;, &#39;recv&#39;, &#39;socket&#39;]. Requires manual dataflow review for command injection.</code></div>
             
@@ -563,6 +617,8 @@
           <td><span class="badge sev-medium">medium</span></td>
           <td>
             <strong>Network-capable binary imports shell/command execution functions</strong>
+            
+            
             <div class="meta"><strong>Original:</strong> <code>Command exec imports=[&#39;execl&#39;, &#39;popen&#39;]; network imports=[&#39;accept&#39;, &#39;bind&#39;, &#39;connect&#39;, &#39;listen&#39;]. Requires manual dataflow review for command injection.</code></div>
             <div class="meta"><strong>Updated:</strong> <code>Command exec imports=[&#39;execl&#39;, &#39;popen&#39;]; network imports=[&#39;accept&#39;, &#39;bind&#39;, &#39;connect&#39;, &#39;listen&#39;]. Requires manual dataflow review for command injection.</code></div>
             
@@ -575,6 +631,8 @@
           <td><span class="badge sev-medium">medium</span></td>
           <td>
             <strong>Network-capable binary imports shell/command execution functions</strong>
+            
+            
             <div class="meta"><strong>Original:</strong> <code>Command exec imports=[&#39;execv&#39;, &#39;execvp&#39;, &#39;popen&#39;]; network imports=[&#39;accept&#39;, &#39;bind&#39;, &#39;connect&#39;, &#39;listen&#39;]. Requires manual dataflow review for command injection.</code></div>
             <div class="meta"><strong>Updated:</strong> <code>Command exec imports=[&#39;execv&#39;, &#39;execvp&#39;]; network imports=[&#39;accept&#39;, &#39;bind&#39;, &#39;connect&#39;, &#39;listen&#39;]. Requires manual dataflow review for command injection.</code></div>
             
@@ -587,6 +645,8 @@
           <td><span class="badge sev-medium">medium</span></td>
           <td>
             <strong>Network-capable binary imports shell/command execution functions</strong>
+            
+            
             <div class="meta"><strong>Original:</strong> <code>Command exec imports=[&#39;execl&#39;, &#39;execve&#39;]; network imports=[&#39;connect&#39;, &#39;socket&#39;]. Requires manual dataflow review for command injection.</code></div>
             <div class="meta"><strong>Updated:</strong> <code>Command exec imports=[&#39;execl&#39;, &#39;execve&#39;]; network imports=[&#39;bind&#39;, &#39;connect&#39;, &#39;recvmsg&#39;, &#39;socket&#39;]. Requires manual dataflow review for command injection.</code></div>
             
@@ -599,6 +659,8 @@
           <td><span class="badge sev-medium">medium</span></td>
           <td>
             <strong>Network-capable binary imports shell/command execution functions</strong>
+            
+            
             <div class="meta"><strong>Original:</strong> <code>Command exec imports=[&#39;execl&#39;]; network imports=[&#39;accept&#39;, &#39;bind&#39;, &#39;listen&#39;, &#39;socket&#39;]. Requires manual dataflow review for command injection.</code></div>
             <div class="meta"><strong>Updated:</strong> <code>Command exec imports=[&#39;execl&#39;]; network imports=[&#39;accept&#39;, &#39;bind&#39;, &#39;listen&#39;, &#39;socket&#39;]. Requires manual dataflow review for command injection.</code></div>
             
@@ -611,6 +673,8 @@
           <td><span class="badge sev-low">low</span></td>
           <td>
             <strong>Missing ELF hardening protections (PIE)</strong>
+            
+            
             <div class="meta"><strong>Original:</strong> <code>NX=True, PIE=False, Canary=False, RELRO=partial</code></div>
             <div class="meta"><strong>Updated:</strong> <code>NX=True, PIE=False, Canary=True, RELRO=full</code></div>
             
@@ -623,6 +687,8 @@
           <td><span class="badge sev-low">low</span></td>
           <td>
             <strong>Missing ELF hardening protections (PIE)</strong>
+            
+            
             <div class="meta"><strong>Original:</strong> <code>NX=True, PIE=False, Canary=False, RELRO=partial</code></div>
             <div class="meta"><strong>Updated:</strong> <code>NX=True, PIE=False, Canary=True, RELRO=full</code></div>
             
@@ -635,6 +701,8 @@
           <td><span class="badge sev-low">low</span></td>
           <td>
             <strong>Missing ELF hardening protections (PIE)</strong>
+            
+            
             <div class="meta"><strong>Original:</strong> <code>NX=True, PIE=False, Canary=False, RELRO=partial</code></div>
             <div class="meta"><strong>Updated:</strong> <code>NX=True, PIE=False, Canary=True, RELRO=full</code></div>
             
@@ -647,6 +715,8 @@
           <td><span class="badge sev-low">low</span></td>
           <td>
             <strong>Missing ELF hardening protections (PIE)</strong>
+            
+            
             <div class="meta"><strong>Original:</strong> <code>NX=True, PIE=False, Canary=False, RELRO=partial</code></div>
             <div class="meta"><strong>Updated:</strong> <code>NX=True, PIE=False, Canary=True, RELRO=full</code></div>
             
@@ -659,6 +729,8 @@
           <td><span class="badge sev-low">low</span></td>
           <td>
             <strong>Missing ELF hardening protections (PIE)</strong>
+            
+            
             <div class="meta"><strong>Original:</strong> <code>NX=True, PIE=False, Canary=False, RELRO=partial</code></div>
             <div class="meta"><strong>Updated:</strong> <code>NX=True, PIE=False, Canary=True, RELRO=full</code></div>
             
@@ -671,6 +743,8 @@
           <td><span class="badge sev-low">low</span></td>
           <td>
             <strong>Missing ELF hardening protections (PIE)</strong>
+            
+            
             <div class="meta"><strong>Original:</strong> <code>NX=True, PIE=False, Canary=False, RELRO=partial</code></div>
             <div class="meta"><strong>Updated:</strong> <code>NX=True, PIE=False, Canary=True, RELRO=full</code></div>
             
@@ -683,6 +757,8 @@
           <td><span class="badge sev-low">low</span></td>
           <td>
             <strong>Missing ELF hardening protections (PIE)</strong>
+            
+            
             <div class="meta"><strong>Original:</strong> <code>NX=True, PIE=False, Canary=False, RELRO=partial</code></div>
             <div class="meta"><strong>Updated:</strong> <code>NX=True, PIE=False, Canary=True, RELRO=full</code></div>
             
@@ -695,6 +771,8 @@
           <td><span class="badge sev-low">low</span></td>
           <td>
             <strong>Missing ELF hardening protections (PIE)</strong>
+            
+            
             <div class="meta"><strong>Original:</strong> <code>NX=True, PIE=False, Canary=False, RELRO=partial</code></div>
             <div class="meta"><strong>Updated:</strong> <code>NX=True, PIE=False, Canary=True, RELRO=full</code></div>
             
@@ -707,6 +785,8 @@
           <td><span class="badge sev-low">low</span></td>
           <td>
             <strong>Missing ELF hardening protections (PIE)</strong>
+            
+            
             <div class="meta"><strong>Original:</strong> <code>NX=True, PIE=False, Canary=False, RELRO=partial</code></div>
             <div class="meta"><strong>Updated:</strong> <code>NX=True, PIE=False, Canary=True, RELRO=full</code></div>
             
@@ -719,6 +799,8 @@
           <td><span class="badge sev-low">low</span></td>
           <td>
             <strong>Missing ELF hardening protections (PIE)</strong>
+            
+            
             <div class="meta"><strong>Original:</strong> <code>NX=True, PIE=False, Canary=False, RELRO=partial</code></div>
             <div class="meta"><strong>Updated:</strong> <code>NX=True, PIE=False, Canary=True, RELRO=full</code></div>
             
@@ -731,6 +813,8 @@
           <td><span class="badge sev-low">low</span></td>
           <td>
             <strong>Missing ELF hardening protections (PIE)</strong>
+            
+            
             <div class="meta"><strong>Original:</strong> <code>NX=True, PIE=False, Canary=False, RELRO=partial</code></div>
             <div class="meta"><strong>Updated:</strong> <code>NX=True, PIE=False, Canary=True, RELRO=full</code></div>
             
@@ -743,6 +827,8 @@
           <td><span class="badge sev-low">low</span></td>
           <td>
             <strong>Missing ELF hardening protections (PIE)</strong>
+            
+            
             <div class="meta"><strong>Original:</strong> <code>NX=True, PIE=False, Canary=False, RELRO=partial</code></div>
             <div class="meta"><strong>Updated:</strong> <code>NX=True, PIE=False, Canary=True, RELRO=full</code></div>
             
@@ -755,6 +841,8 @@
           <td><span class="badge sev-low">low</span></td>
           <td>
             <strong>Missing ELF hardening protections (PIE)</strong>
+            
+            
             <div class="meta"><strong>Original:</strong> <code>NX=True, PIE=False, Canary=False, RELRO=partial</code></div>
             <div class="meta"><strong>Updated:</strong> <code>NX=True, PIE=False, Canary=True, RELRO=full</code></div>
             
@@ -767,6 +855,8 @@
           <td><span class="badge sev-low">low</span></td>
           <td>
             <strong>Missing ELF hardening protections (PIE)</strong>
+            
+            
             <div class="meta"><strong>Original:</strong> <code>NX=True, PIE=False, Canary=False, RELRO=partial</code></div>
             <div class="meta"><strong>Updated:</strong> <code>NX=True, PIE=False, Canary=True, RELRO=full</code></div>
             
@@ -779,6 +869,8 @@
           <td><span class="badge sev-low">low</span></td>
           <td>
             <strong>Missing ELF hardening protections (PIE)</strong>
+            
+            
             <div class="meta"><strong>Original:</strong> <code>NX=True, PIE=False, Canary=False, RELRO=partial</code></div>
             <div class="meta"><strong>Updated:</strong> <code>NX=True, PIE=False, Canary=True, RELRO=full</code></div>
             
@@ -791,6 +883,8 @@
           <td><span class="badge sev-low">low</span></td>
           <td>
             <strong>Missing ELF hardening protections (PIE)</strong>
+            
+            
             <div class="meta"><strong>Original:</strong> <code>NX=True, PIE=False, Canary=False, RELRO=partial</code></div>
             <div class="meta"><strong>Updated:</strong> <code>NX=True, PIE=False, Canary=True, RELRO=full</code></div>
             
@@ -803,6 +897,8 @@
           <td><span class="badge sev-low">low</span></td>
           <td>
             <strong>Missing ELF hardening protections (PIE)</strong>
+            
+            
             <div class="meta"><strong>Original:</strong> <code>NX=True, PIE=False, Canary=False, RELRO=partial</code></div>
             <div class="meta"><strong>Updated:</strong> <code>NX=True, PIE=False, Canary=True, RELRO=full</code></div>
             
@@ -815,6 +911,8 @@
           <td><span class="badge sev-low">low</span></td>
           <td>
             <strong>Missing ELF hardening protections (PIE)</strong>
+            
+            
             <div class="meta"><strong>Original:</strong> <code>NX=True, PIE=False, Canary=False, RELRO=partial</code></div>
             <div class="meta"><strong>Updated:</strong> <code>NX=True, PIE=False, Canary=True, RELRO=full</code></div>
             
@@ -845,6 +943,8 @@
           <td><span class="badge sev-critical">critical</span></td>
           <td>
             <strong>Account &#39;root&#39; uses weak/default password</strong>
+            
+            <div class="meta">OWASP IoT I1: Weak, Guessable, or Hardcoded Passwords</div>
             <div class="meta"><strong>Original:</strong> <code>root:$1$... (hash redacted) (matched default credential wordlist)</code></div>
             
             <div class="meta">No longer detected in completed updated firmware scan.</div>
@@ -857,6 +957,8 @@
           <td><span class="badge sev-critical">critical</span></td>
           <td>
             <strong>Telnet daemon enabled in startup configuration</strong>
+            
+            <div class="meta">OWASP IoT I2: Insecure Network Services</div>
             <div class="meta"><strong>Original:</strong> <code>telnetd -p 65534 &amp;</code></div>
             
             <div class="meta">No longer detected in completed updated firmware scan.</div>
@@ -869,6 +971,8 @@
           <td><span class="badge sev-critical">critical</span></td>
           <td>
             <strong>dnsmasq heap-based buffer overflow in DNS response handling (RCE) (dnsmasq 2.73)</strong> <code>CVE-2017-14491</code>
+            
+            <div class="meta">OWASP IoT I5: Use of Insecure or Outdated Components</div>
             <div class="meta"><strong>Original:</strong> <code>Detected dnsmasq 2.73 via binary_string (affected &lt;= 2.77 (fixed in 2.78)) [verify vendor backports]</code></div>
             
             <div class="meta">No longer detected in completed updated firmware scan.</div>
@@ -881,6 +985,8 @@
           <td><span class="badge sev-high">high</span></td>
           <td>
             <strong>Account &#39;iotgoatuser&#39; uses weak MD5 ($1$) password hash</strong>
+            
+            <div class="meta">OWASP IoT I1: Weak, Guessable, or Hardcoded Passwords</div>
             <div class="meta"><strong>Original:</strong> <code>iotgoatuser:$1$... (hash redacted)</code></div>
             
             <div class="meta">No longer detected in completed updated firmware scan.</div>
@@ -893,6 +999,8 @@
           <td><span class="badge sev-high">high</span></td>
           <td>
             <strong>BusyBox udhcpc out-of-bounds read in DHCP option parsing (busybox 1.28.4)</strong> <code>CVE-2018-20679</code>
+            
+            <div class="meta">OWASP IoT I5: Use of Insecure or Outdated Components</div>
             <div class="meta"><strong>Original:</strong> <code>Detected busybox 1.28.4 via package_manifest (affected &lt;= 1.29.3 (fixed in 1.30.0)) [vendor release &#39;1.28.4-2&#39; detected — verify whether patch was backported]</code></div>
             
             <div class="meta">No longer detected in completed updated firmware scan.</div>
@@ -905,6 +1013,8 @@
           <td><span class="badge sev-high">high</span></td>
           <td>
             <strong>BusyBox use-after-free in awk applet (busybox 1.28.4)</strong> <code>CVE-2021-42380</code>
+            
+            <div class="meta">OWASP IoT I5: Use of Insecure or Outdated Components</div>
             <div class="meta"><strong>Original:</strong> <code>Detected busybox 1.28.4 via package_manifest (affected &lt;= 1.33.1 (fixed in 1.34.0)) [vendor release &#39;1.28.4-2&#39; detected — verify whether patch was backported]</code></div>
             
             <div class="meta">No longer detected in completed updated firmware scan.</div>
@@ -917,6 +1027,8 @@
           <td><span class="badge sev-high">high</span></td>
           <td>
             <strong>BusyBox use-after-free in awk applet processing crafted input (busybox 1.28.4)</strong> <code>CVE-2022-30065</code>
+            
+            <div class="meta">OWASP IoT I5: Use of Insecure or Outdated Components</div>
             <div class="meta"><strong>Original:</strong> <code>Detected busybox 1.28.4 via package_manifest (affected &lt;= 1.35.0 (fixed in 1.35.1)) [vendor release &#39;1.28.4-2&#39; detected — verify whether patch was backported]</code></div>
             
             <div class="meta">No longer detected in completed updated firmware scan.</div>
@@ -929,6 +1041,8 @@
           <td><span class="badge sev-high">high</span></td>
           <td>
             <strong>DNSpooq: dnsmasq cache poisoning via insufficient DNS response validation (dnsmasq 2.73)</strong> <code>CVE-2020-25684</code>
+            
+            <div class="meta">OWASP IoT I5: Use of Insecure or Outdated Components</div>
             <div class="meta"><strong>Original:</strong> <code>Detected dnsmasq 2.73 via binary_string (affected &lt;= 2.82 (fixed in 2.83)) [verify vendor backports]</code></div>
             
             <div class="meta">No longer detected in completed updated firmware scan.</div>
@@ -941,6 +1055,8 @@
           <td><span class="badge sev-high">high</span></td>
           <td>
             <strong>DNSpooq: heap buffer overflow in dnsmasq DNSSEC sort_rrset() (dnsmasq 2.73)</strong> <code>CVE-2020-25681</code>
+            
+            <div class="meta">OWASP IoT I5: Use of Insecure or Outdated Components</div>
             <div class="meta"><strong>Original:</strong> <code>Detected dnsmasq 2.73 via binary_string (affected &lt;= 2.82 (fixed in 2.83)) [verify vendor backports]</code></div>
             
             <div class="meta">No longer detected in completed updated firmware scan.</div>
@@ -953,6 +1069,8 @@
           <td><span class="badge sev-high">high</span></td>
           <td>
             <strong>Linux kernel TCP SACK Panic remote denial of service (linux_kernel 4.14.95)</strong> <code>CVE-2019-11477</code>
+            
+            <div class="meta">OWASP IoT I5: Use of Insecure or Outdated Components</div>
             <div class="meta"><strong>Original:</strong> <code>Detected linux_kernel 4.14.95 via package_manifest (affected &lt;= 4.14.126 (fixed in 4.14.127)) [vendor release &#39;4.14.95-1-54ec8a9ccbf5a1a2c6108c26c1a025ce&#39; detected — verify whether patch was backported]</code></div>
             
             <div class="meta">No longer detected in completed updated firmware scan.</div>
@@ -965,6 +1083,8 @@
           <td><span class="badge sev-high">high</span></td>
           <td>
             <strong>MiniUPnPd use-after-free in upnp_event_prepare (miniupnpd 2.1)</strong> <code>CVE-2019-12107</code>
+            
+            <div class="meta">OWASP IoT I5: Use of Insecure or Outdated Components</div>
             <div class="meta"><strong>Original:</strong> <code>Detected miniupnpd 2.1 via package_manifest (affected &lt;= 2.1 (fixed in 2.1.20190630)) [vendor release &#39;2.1-1&#39; detected — verify whether patch was backported]</code></div>
             
             <div class="meta">No longer detected in completed updated firmware scan.</div>
@@ -977,6 +1097,8 @@
           <td><span class="badge sev-high">high</span></td>
           <td>
             <strong>OpenWrt uHTTPd integer signedness error leading to out-of-bounds access (uhttpd 2018)</strong> <code>CVE-2019-19945</code>
+            
+            <div class="meta">OWASP IoT I5: Use of Insecure or Outdated Components</div>
             <div class="meta"><strong>Original:</strong> <code>Detected uhttpd 2018 via package_manifest (affected &lt;= 2019.12 (fixed in 2020.01)) [vendor release &#39;2018-11-28-cdfc902a-2&#39; detected — verify whether patch was backported]</code></div>
             
             <div class="meta">No longer detected in completed updated firmware scan.</div>
@@ -989,6 +1111,8 @@
           <td><span class="badge sev-high">high</span></td>
           <td>
             <strong>YARA [YARA-BD-003]: Firmware Possible Hidden Backdoor Shell ELF</strong>
+            
+            <div class="meta">OWASP IoT I1: Weak, Guessable, or Hardcoded Passwords</div>
             <div class="meta"><strong>Original:</strong> <code>$sock=socket; $dup2=dup2; $bind=bind — Possible hidden backdoor: compact ELF binary combines TCP/IP network socket setup (htons/inet), dup2 stdio redirection, process execution, and an embedded shell path (requires manual verification).</code></div>
             
             <div class="meta">No longer detected in completed updated firmware scan.</div>
@@ -1001,6 +1125,8 @@
           <td><span class="badge sev-high">high</span></td>
           <td>
             <strong>dnsmasq default EDNS0 packet size allows DNS amplification/fragmentation attacks (dnsmasq 2.73)</strong> <code>CVE-2023-28450</code>
+            
+            <div class="meta">OWASP IoT I5: Use of Insecure or Outdated Components</div>
             <div class="meta"><strong>Original:</strong> <code>Detected dnsmasq 2.73 via binary_string (affected &lt;= 2.89 (fixed in 2.90)) [verify vendor backports]</code></div>
             
             <div class="meta">No longer detected in completed updated firmware scan.</div>
@@ -1013,6 +1139,8 @@
           <td><span class="badge sev-medium">medium</span></td>
           <td>
             <strong>Binary imports inherently unsafe C function(s): mktemp</strong>
+            
+            
             <div class="meta"><strong>Original:</strong> <code>Imported unsafe symbol(s): mktemp (unbounded buffer/temp race risk)</code></div>
             
             <div class="meta">No longer detected in completed updated firmware scan.</div>
@@ -1025,6 +1153,8 @@
           <td><span class="badge sev-medium">medium</span></td>
           <td>
             <strong>BusyBox out-of-bounds heap read in lzma decompression (busybox 1.28.4)</strong> <code>CVE-2021-42374</code>
+            
+            <div class="meta">OWASP IoT I5: Use of Insecure or Outdated Components</div>
             <div class="meta"><strong>Original:</strong> <code>Detected busybox 1.28.4 via package_manifest (affected &lt;= 1.33.1 (fixed in 1.34.0)) [vendor release &#39;1.28.4-2&#39; detected — verify whether patch was backported]</code></div>
             
             <div class="meta">No longer detected in completed updated firmware scan.</div>
@@ -1037,6 +1167,8 @@
           <td><span class="badge sev-medium">medium</span></td>
           <td>
             <strong>Dropbear SSH bypass of trivial-authentication restrictions (dropbear 2017.75)</strong> <code>CVE-2021-36369</code>
+            
+            <div class="meta">OWASP IoT I5: Use of Insecure or Outdated Components</div>
             <div class="meta"><strong>Original:</strong> <code>Detected dropbear 2017.75 via package_manifest (affected &lt;= 2020.81 (fixed in 2022.82)) [vendor release &#39;2017.75-7.1&#39; detected — verify whether patch was backported]</code></div>
             
             <div class="meta">No longer detected in completed updated firmware scan.</div>
@@ -1049,6 +1181,8 @@
           <td><span class="badge sev-medium">medium</span></td>
           <td>
             <strong>Dropbear SSH username enumeration via timing/packet discrepancy (dropbear 2017.75)</strong> <code>CVE-2018-15599</code>
+            
+            <div class="meta">OWASP IoT I5: Use of Insecure or Outdated Components</div>
             <div class="meta"><strong>Original:</strong> <code>Detected dropbear 2017.75 via package_manifest (affected &lt;= 2018.76 (fixed in 2019.78)) [vendor release &#39;2017.75-7.1&#39; detected — verify whether patch was backported]</code></div>
             
             <div class="meta">No longer detected in completed updated firmware scan.</div>
@@ -1061,6 +1195,8 @@
           <td><span class="badge sev-medium">medium</span></td>
           <td>
             <strong>Missing ELF hardening protections (NX, PIE, Canary)</strong>
+            
+            
             <div class="meta"><strong>Original:</strong> <code>NX=False, PIE=False, Canary=False, RELRO=partial</code></div>
             
             <div class="meta">No longer detected in completed updated firmware scan.</div>
@@ -1073,6 +1209,8 @@
           <td><span class="badge sev-medium">medium</span></td>
           <td>
             <strong>Missing ELF hardening protections (PIE, Canary)</strong>
+            
+            
             <div class="meta"><strong>Original:</strong> <code>NX=True, PIE=False, Canary=False, RELRO=partial</code></div>
             
             <div class="meta">No longer detected in completed updated firmware scan.</div>
@@ -1085,6 +1223,8 @@
           <td><span class="badge sev-medium">medium</span></td>
           <td>
             <strong>Missing ELF hardening protections (PIE, Canary)</strong>
+            
+            
             <div class="meta"><strong>Original:</strong> <code>NX=True, PIE=False, Canary=False, RELRO=partial</code></div>
             
             <div class="meta">No longer detected in completed updated firmware scan.</div>
@@ -1097,6 +1237,8 @@
           <td><span class="badge sev-medium">medium</span></td>
           <td>
             <strong>Missing ELF hardening protections (PIE, Canary)</strong>
+            
+            
             <div class="meta"><strong>Original:</strong> <code>NX=True, PIE=False, Canary=False, RELRO=partial</code></div>
             
             <div class="meta">No longer detected in completed updated firmware scan.</div>
@@ -1109,6 +1251,8 @@
           <td><span class="badge sev-medium">medium</span></td>
           <td>
             <strong>Missing ELF hardening protections (PIE, Canary)</strong>
+            
+            
             <div class="meta"><strong>Original:</strong> <code>NX=True, PIE=False, Canary=False, RELRO=partial</code></div>
             
             <div class="meta">No longer detected in completed updated firmware scan.</div>
@@ -1121,6 +1265,8 @@
           <td><span class="badge sev-medium">medium</span></td>
           <td>
             <strong>Missing ELF hardening protections (PIE, Canary)</strong>
+            
+            
             <div class="meta"><strong>Original:</strong> <code>NX=True, PIE=False, Canary=False, RELRO=partial</code></div>
             
             <div class="meta">No longer detected in completed updated firmware scan.</div>
@@ -1133,6 +1279,8 @@
           <td><span class="badge sev-medium">medium</span></td>
           <td>
             <strong>Missing ELF hardening protections (PIE, Canary)</strong>
+            
+            
             <div class="meta"><strong>Original:</strong> <code>NX=True, PIE=False, Canary=False, RELRO=partial</code></div>
             
             <div class="meta">No longer detected in completed updated firmware scan.</div>
@@ -1145,6 +1293,8 @@
           <td><span class="badge sev-medium">medium</span></td>
           <td>
             <strong>Missing ELF hardening protections (PIE, Canary)</strong>
+            
+            
             <div class="meta"><strong>Original:</strong> <code>NX=True, PIE=False, Canary=False, RELRO=partial</code></div>
             
             <div class="meta">No longer detected in completed updated firmware scan.</div>
@@ -1157,6 +1307,8 @@
           <td><span class="badge sev-medium">medium</span></td>
           <td>
             <strong>Missing ELF hardening protections (PIE, Canary)</strong>
+            
+            
             <div class="meta"><strong>Original:</strong> <code>NX=True, PIE=False, Canary=False, RELRO=partial</code></div>
             
             <div class="meta">No longer detected in completed updated firmware scan.</div>
@@ -1169,6 +1321,8 @@
           <td><span class="badge sev-medium">medium</span></td>
           <td>
             <strong>Missing ELF hardening protections (PIE, Canary)</strong>
+            
+            
             <div class="meta"><strong>Original:</strong> <code>NX=True, PIE=False, Canary=False, RELRO=partial</code></div>
             
             <div class="meta">No longer detected in completed updated firmware scan.</div>
@@ -1181,6 +1335,8 @@
           <td><span class="badge sev-medium">medium</span></td>
           <td>
             <strong>Missing ELF hardening protections (PIE, Canary)</strong>
+            
+            
             <div class="meta"><strong>Original:</strong> <code>NX=True, PIE=False, Canary=False, RELRO=partial</code></div>
             
             <div class="meta">No longer detected in completed updated firmware scan.</div>
@@ -1193,6 +1349,8 @@
           <td><span class="badge sev-medium">medium</span></td>
           <td>
             <strong>Missing ELF hardening protections (PIE, Canary)</strong>
+            
+            
             <div class="meta"><strong>Original:</strong> <code>NX=True, PIE=False, Canary=False, RELRO=partial</code></div>
             
             <div class="meta">No longer detected in completed updated firmware scan.</div>
@@ -1205,6 +1363,8 @@
           <td><span class="badge sev-medium">medium</span></td>
           <td>
             <strong>Missing ELF hardening protections (PIE, Canary)</strong>
+            
+            
             <div class="meta"><strong>Original:</strong> <code>NX=True, PIE=False, Canary=False, RELRO=partial</code></div>
             
             <div class="meta">No longer detected in completed updated firmware scan.</div>
@@ -1217,6 +1377,8 @@
           <td><span class="badge sev-medium">medium</span></td>
           <td>
             <strong>Missing ELF hardening protections (PIE, Canary)</strong>
+            
+            
             <div class="meta"><strong>Original:</strong> <code>NX=True, PIE=False, Canary=False, RELRO=partial</code></div>
             
             <div class="meta">No longer detected in completed updated firmware scan.</div>
@@ -1229,6 +1391,8 @@
           <td><span class="badge sev-medium">medium</span></td>
           <td>
             <strong>Missing ELF hardening protections (PIE, Canary)</strong>
+            
+            
             <div class="meta"><strong>Original:</strong> <code>NX=True, PIE=False, Canary=False, RELRO=partial</code></div>
             
             <div class="meta">No longer detected in completed updated firmware scan.</div>
@@ -1241,6 +1405,8 @@
           <td><span class="badge sev-medium">medium</span></td>
           <td>
             <strong>Missing ELF hardening protections (PIE, Canary)</strong>
+            
+            
             <div class="meta"><strong>Original:</strong> <code>NX=True, PIE=False, Canary=False, RELRO=partial</code></div>
             
             <div class="meta">No longer detected in completed updated firmware scan.</div>
@@ -1253,6 +1419,8 @@
           <td><span class="badge sev-medium">medium</span></td>
           <td>
             <strong>Network-capable binary imports shell/command execution functions</strong>
+            
+            
             <div class="meta"><strong>Original:</strong> <code>Command exec imports=[&#39;execl&#39;, &#39;execv&#39;, &#39;system&#39;]; network imports=[&#39;socket&#39;]. Requires manual dataflow review for command injection.</code></div>
             
             <div class="meta">No longer detected in completed updated firmware scan.</div>
@@ -1265,6 +1433,8 @@
           <td><span class="badge sev-medium">medium</span></td>
           <td>
             <strong>Network-capable binary imports shell/command execution functions</strong>
+            
+            
             <div class="meta"><strong>Original:</strong> <code>Command exec imports=[&#39;execve&#39;]; network imports=[&#39;accept&#39;, &#39;bind&#39;, &#39;listen&#39;, &#39;socket&#39;]. Requires manual dataflow review for command injection.</code></div>
             
             <div class="meta">No longer detected in completed updated firmware scan.</div>
@@ -1277,6 +1447,8 @@
           <td><span class="badge sev-medium">medium</span></td>
           <td>
             <strong>Network-capable binary imports shell/command execution functions</strong>
+            
+            
             <div class="meta"><strong>Original:</strong> <code>Command exec imports=[&#39;execl&#39;, &#39;execv&#39;, &#39;execvp&#39;]; network imports=[&#39;connect&#39;, &#39;socket&#39;]. Requires manual dataflow review for command injection.</code></div>
             
             <div class="meta">No longer detected in completed updated firmware scan.</div>
@@ -1289,6 +1461,8 @@
           <td><span class="badge sev-medium">medium</span></td>
           <td>
             <strong>Network-capable binary imports shell/command execution functions</strong>
+            
+            
             <div class="meta"><strong>Original:</strong> <code>Command exec imports=[&#39;execl&#39;, &#39;execvp&#39;]; network imports=[&#39;connect&#39;, &#39;socket&#39;]. Requires manual dataflow review for command injection.</code></div>
             
             <div class="meta">No longer detected in completed updated firmware scan.</div>
@@ -1301,6 +1475,8 @@
           <td><span class="badge sev-medium">medium</span></td>
           <td>
             <strong>Network-capable binary imports shell/command execution functions</strong>
+            
+            
             <div class="meta"><strong>Original:</strong> <code>Command exec imports=[&#39;execv&#39;, &#39;execve&#39;, &#39;execvp&#39;]; network imports=[&#39;accept&#39;, &#39;bind&#39;, &#39;connect&#39;, &#39;listen&#39;]. Requires manual dataflow review for command injection.</code></div>
             
             <div class="meta">No longer detected in completed updated firmware scan.</div>
@@ -1313,6 +1489,8 @@
           <td><span class="badge sev-medium">medium</span></td>
           <td>
             <strong>YARA [YARA-CMD-002]: Firmware Dynamic Eval Command Injection</strong>
+            
+            
             <div class="meta"><strong>Original:</strong> <code>$q3=luci.http.formvalue; $e3=io.popen( — Detects CGI/Lua/Shell scripts passing untrusted query/HTTP variables directly to shell eval or os.execute.</code></div>
             
             <div class="meta">No longer detected in completed updated firmware scan.</div>
@@ -1325,6 +1503,8 @@
           <td><span class="badge sev-medium">medium</span></td>
           <td>
             <strong>YARA [YARA-CMD-002]: Firmware Dynamic Eval Command Injection</strong>
+            
+            
             <div class="meta"><strong>Original:</strong> <code>$q3=luci.http.formvalue; $e3=io.popen( — Detects CGI/Lua/Shell scripts passing untrusted query/HTTP variables directly to shell eval or os.execute.</code></div>
             
             <div class="meta">No longer detected in completed updated firmware scan.</div>
@@ -1337,6 +1517,8 @@
           <td><span class="badge sev-medium">medium</span></td>
           <td>
             <strong>YARA [YARA-CMD-002]: Firmware Dynamic Eval Command Injection</strong>
+            
+            
             <div class="meta"><strong>Original:</strong> <code>$q3=luci.http.formvalue; $e1=os.execute( — Detects CGI/Lua/Shell scripts passing untrusted query/HTTP variables directly to shell eval or os.execute.</code></div>
             
             <div class="meta">No longer detected in completed updated firmware scan.</div>
@@ -1349,6 +1531,8 @@
           <td><span class="badge sev-medium">medium</span></td>
           <td>
             <strong>YARA [YARA-CMD-002]: Firmware Dynamic Eval Command Injection</strong>
+            
+            
             <div class="meta"><strong>Original:</strong> <code>$q3=luci.http.formvalue; $e3=io.popen( — Detects CGI/Lua/Shell scripts passing untrusted query/HTTP variables directly to shell eval or os.execute.</code></div>
             
             <div class="meta">No longer detected in completed updated firmware scan.</div>
@@ -1361,6 +1545,8 @@
           <td><span class="badge sev-low">low</span></td>
           <td>
             <strong>Network binary uses unsafe string functions without full memory hardening</strong>
+            
+            
             <div class="meta"><strong>Original:</strong> <code>Imports [&#39;sprintf&#39;, &#39;sscanf&#39;, &#39;strcat&#39;, &#39;strcpy&#39;, &#39;vsprintf&#39;] with NX=True, Canary=False (requires manual verification)</code></div>
             
             <div class="meta">No longer detected in completed updated firmware scan.</div>
@@ -1373,6 +1559,8 @@
           <td><span class="badge sev-low">low</span></td>
           <td>
             <strong>Network binary uses unsafe string functions without full memory hardening</strong>
+            
+            
             <div class="meta"><strong>Original:</strong> <code>Imports [&#39;strcpy&#39;, &#39;vsprintf&#39;] with NX=True, Canary=False (requires manual verification)</code></div>
             
             <div class="meta">No longer detected in completed updated firmware scan.</div>
@@ -1385,6 +1573,8 @@
           <td><span class="badge sev-low">low</span></td>
           <td>
             <strong>Network binary uses unsafe string functions without full memory hardening</strong>
+            
+            
             <div class="meta"><strong>Original:</strong> <code>Imports [&#39;sprintf&#39;] with NX=True, Canary=False (requires manual verification)</code></div>
             
             <div class="meta">No longer detected in completed updated firmware scan.</div>
@@ -1397,6 +1587,8 @@
           <td><span class="badge sev-low">low</span></td>
           <td>
             <strong>Network binary uses unsafe string functions without full memory hardening</strong>
+            
+            
             <div class="meta"><strong>Original:</strong> <code>Imports [&#39;sprintf&#39;, &#39;sscanf&#39;, &#39;strcpy&#39;] with NX=True, Canary=False (requires manual verification)</code></div>
             
             <div class="meta">No longer detected in completed updated firmware scan.</div>
@@ -1409,6 +1601,8 @@
           <td><span class="badge sev-low">low</span></td>
           <td>
             <strong>Network binary uses unsafe string functions without full memory hardening</strong>
+            
+            
             <div class="meta"><strong>Original:</strong> <code>Imports [&#39;sprintf&#39;, &#39;strcpy&#39;] with NX=True, Canary=False (requires manual verification)</code></div>
             
             <div class="meta">No longer detected in completed updated firmware scan.</div>
@@ -1421,6 +1615,8 @@
           <td><span class="badge sev-low">low</span></td>
           <td>
             <strong>Network binary uses unsafe string functions without full memory hardening</strong>
+            
+            
             <div class="meta"><strong>Original:</strong> <code>Imports [&#39;sprintf&#39;, &#39;sscanf&#39;, &#39;strcpy&#39;] with NX=True, Canary=False (requires manual verification)</code></div>
             
             <div class="meta">No longer detected in completed updated firmware scan.</div>
@@ -1433,6 +1629,8 @@
           <td><span class="badge sev-low">low</span></td>
           <td>
             <strong>Network binary uses unsafe string functions without full memory hardening</strong>
+            
+            
             <div class="meta"><strong>Original:</strong> <code>Imports [&#39;sprintf&#39;, &#39;strcpy&#39;] with NX=True, Canary=False (requires manual verification)</code></div>
             
             <div class="meta">No longer detected in completed updated firmware scan.</div>
@@ -1445,6 +1643,8 @@
           <td><span class="badge sev-low">low</span></td>
           <td>
             <strong>Network binary uses unsafe string functions without full memory hardening</strong>
+            
+            
             <div class="meta"><strong>Original:</strong> <code>Imports [&#39;sprintf&#39;, &#39;sscanf&#39;, &#39;strcpy&#39;] with NX=True, Canary=False (requires manual verification)</code></div>
             
             <div class="meta">No longer detected in completed updated firmware scan.</div>
@@ -1457,6 +1657,8 @@
           <td><span class="badge sev-low">low</span></td>
           <td>
             <strong>Network binary uses unsafe string functions without full memory hardening</strong>
+            
+            
             <div class="meta"><strong>Original:</strong> <code>Imports [&#39;strcpy&#39;] with NX=True, Canary=False (requires manual verification)</code></div>
             
             <div class="meta">No longer detected in completed updated firmware scan.</div>
@@ -1469,6 +1671,8 @@
           <td><span class="badge sev-low">low</span></td>
           <td>
             <strong>Network binary uses unsafe string functions without full memory hardening</strong>
+            
+            
             <div class="meta"><strong>Original:</strong> <code>Imports [&#39;strcpy&#39;] with NX=True, Canary=False (requires manual verification)</code></div>
             
             <div class="meta">No longer detected in completed updated firmware scan.</div>
@@ -1481,6 +1685,8 @@
           <td><span class="badge sev-low">low</span></td>
           <td>
             <strong>Network binary uses unsafe string functions without full memory hardening</strong>
+            
+            
             <div class="meta"><strong>Original:</strong> <code>Imports [&#39;sprintf&#39;, &#39;sscanf&#39;, &#39;strcpy&#39;] with NX=True, Canary=False (requires manual verification)</code></div>
             
             <div class="meta">No longer detected in completed updated firmware scan.</div>
@@ -1493,6 +1699,8 @@
           <td><span class="badge sev-low">low</span></td>
           <td>
             <strong>Network binary uses unsafe string functions without full memory hardening</strong>
+            
+            
             <div class="meta"><strong>Original:</strong> <code>Imports [&#39;sprintf&#39;, &#39;sscanf&#39;, &#39;strcpy&#39;] with NX=True, Canary=False (requires manual verification)</code></div>
             
             <div class="meta">No longer detected in completed updated firmware scan.</div>
@@ -1505,6 +1713,8 @@
           <td><span class="badge sev-low">low</span></td>
           <td>
             <strong>Network binary uses unsafe string functions without full memory hardening</strong>
+            
+            
             <div class="meta"><strong>Original:</strong> <code>Imports [&#39;sprintf&#39;] with NX=True, Canary=False (requires manual verification)</code></div>
             
             <div class="meta">No longer detected in completed updated firmware scan.</div>
@@ -1517,6 +1727,8 @@
           <td><span class="badge sev-low">low</span></td>
           <td>
             <strong>Network binary uses unsafe string functions without full memory hardening</strong>
+            
+            
             <div class="meta"><strong>Original:</strong> <code>Imports [&#39;sprintf&#39;, &#39;sscanf&#39;, &#39;strcat&#39;, &#39;strcpy&#39;] with NX=True, Canary=False (requires manual verification)</code></div>
             
             <div class="meta">No longer detected in completed updated firmware scan.</div>
@@ -1529,6 +1741,8 @@
           <td><span class="badge sev-low">low</span></td>
           <td>
             <strong>Network binary uses unsafe string functions without full memory hardening</strong>
+            
+            
             <div class="meta"><strong>Original:</strong> <code>Imports [&#39;sprintf&#39;, &#39;sscanf&#39;, &#39;strcpy&#39;] with NX=False, Canary=False (requires manual verification)</code></div>
             
             <div class="meta">No longer detected in completed updated firmware scan.</div>
@@ -1541,6 +1755,8 @@
           <td><span class="badge sev-low">low</span></td>
           <td>
             <strong>Network binary uses unsafe string functions without full memory hardening</strong>
+            
+            
             <div class="meta"><strong>Original:</strong> <code>Imports [&#39;strcpy&#39;] with NX=True, Canary=False (requires manual verification)</code></div>
             
             <div class="meta">No longer detected in completed updated firmware scan.</div>
@@ -1553,6 +1769,8 @@
           <td><span class="badge sev-low">low</span></td>
           <td>
             <strong>Network binary uses unsafe string functions without full memory hardening</strong>
+            
+            
             <div class="meta"><strong>Original:</strong> <code>Imports [&#39;sprintf&#39;, &#39;strcat&#39;, &#39;strcpy&#39;] with NX=True, Canary=False (requires manual verification)</code></div>
             
             <div class="meta">No longer detected in completed updated firmware scan.</div>
@@ -1565,6 +1783,8 @@
           <td><span class="badge sev-low">low</span></td>
           <td>
             <strong>Network binary uses unsafe string functions without full memory hardening</strong>
+            
+            
             <div class="meta"><strong>Original:</strong> <code>Imports [&#39;sscanf&#39;, &#39;strcat&#39;, &#39;strcpy&#39;] with NX=True, Canary=False (requires manual verification)</code></div>
             
             <div class="meta">No longer detected in completed updated firmware scan.</div>
@@ -1577,6 +1797,8 @@
           <td><span class="badge sev-low">low</span></td>
           <td>
             <strong>Network binary uses unsafe string functions without full memory hardening</strong>
+            
+            
             <div class="meta"><strong>Original:</strong> <code>Imports [&#39;sscanf&#39;, &#39;strcpy&#39;] with NX=True, Canary=False (requires manual verification)</code></div>
             
             <div class="meta">No longer detected in completed updated firmware scan.</div>
@@ -1589,6 +1811,8 @@
           <td><span class="badge sev-low">low</span></td>
           <td>
             <strong>Network binary uses unsafe string functions without full memory hardening</strong>
+            
+            
             <div class="meta"><strong>Original:</strong> <code>Imports [&#39;sprintf&#39;, &#39;sscanf&#39;, &#39;strcpy&#39;] with NX=False, Canary=False (requires manual verification)</code></div>
             
             <div class="meta">No longer detected in completed updated firmware scan.</div>
@@ -1601,6 +1825,8 @@
           <td><span class="badge sev-low">low</span></td>
           <td>
             <strong>Network binary uses unsafe string functions without full memory hardening</strong>
+            
+            
             <div class="meta"><strong>Original:</strong> <code>Imports [&#39;sprintf&#39;, &#39;strcat&#39;, &#39;strcpy&#39;] with NX=True, Canary=False (requires manual verification)</code></div>
             
             <div class="meta">No longer detected in completed updated firmware scan.</div>
@@ -1613,6 +1839,8 @@
           <td><span class="badge sev-low">low</span></td>
           <td>
             <strong>Network binary uses unsafe string functions without full memory hardening</strong>
+            
+            
             <div class="meta"><strong>Original:</strong> <code>Imports [&#39;sscanf&#39;, &#39;strcpy&#39;] with NX=True, Canary=False (requires manual verification)</code></div>
             
             <div class="meta">No longer detected in completed updated firmware scan.</div>

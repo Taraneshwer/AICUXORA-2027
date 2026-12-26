@@ -76,14 +76,14 @@ def test_orchestrator_fault_isolation(tmp_path: Path, monkeypatch) -> None:
     assert any(f["module"] == "vuln_scanner" for f in result["findings"])
 
 
-def test_fastapi_upload_poll_report_delete(tmp_path: Path, monkeypatch) -> None:
+def test_fastapi_upload_poll_report_delete(tmp_path: Path, monkeypatch, sign_in) -> None:
     test_db = ScanDatabase(tmp_path / "api_test.db")
     monkeypatch.setattr(api_main, "db", test_db)
     monkeypatch.setattr(api_main, "UPLOADS_DIR", tmp_path / "uploads")
     monkeypatch.setattr(api_main, "EXTRACTS_DIR", tmp_path / "extracts")
     monkeypatch.setattr(orchestrator, "EXTRACTS_DIR", tmp_path / "extracts")
 
-    client = TestClient(api_main.app)
+    client = sign_in(TestClient(api_main.app))
 
     # 1. Health check
     health_resp = client.get("/api/health")

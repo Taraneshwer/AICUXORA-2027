@@ -56,6 +56,8 @@ We used `DIR-868L_fw_revB_2-05b02_eu_multi_20161117.zip`, the copy published wit
 
 With the hardened Docker stack running (`docker compose up --build -d`):
 
+The `curl` commands below need an API without accounts: set `FIRMSCOPE_REQUIRE_LOGIN=false` for the backend. To use an account instead, sign in as shown in the README.
+
 1. **Upload via REST API:**
    ```bash
    curl -s -X POST http://localhost:8000/api/scans -F "file=@samples/<firmware_file>"

@@ -147,6 +147,8 @@ def run_scan_pipeline(
     db: ScanDatabase,
     extract_base_dir: Path | None = None,
     cleanup_extracts: Optional[bool] = None,
+    *,
+    password: Optional[str] = None,
 ) -> None:
     """Execute the full AICUXORA 2027 analysis pipeline for a scan job."""
     t_start = time.monotonic()
@@ -190,6 +192,7 @@ def run_scan_pipeline(
                 str(extract_dir),
                 timeout=EXTRACTION_TIMEOUT,
                 limits=ext_limits,
+                **({"password": password} if password else {}),
             )
             ext_ms = round((time.monotonic() - t_ext) * 1000.0, 2)
             ext_status_val = str(extraction.status)
