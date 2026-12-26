@@ -11,7 +11,7 @@ Automated IoT firmware vulnerability discovery and hidden backdoor analysis
 <img alt="Dashboard: React 18" src="https://img.shields.io/badge/Dashboard-React_18-0E4B54?style=flat-square&logo=react&logoColor=white">
 <img alt="Runs in: Docker" src="https://img.shields.io/badge/Runs_in-Docker-0E4B54?style=flat-square&logo=docker&logoColor=white">
 <img alt="SBOM: CycloneDX 1.5" src="https://img.shields.io/badge/SBOM-CycloneDX_1.5-0E4B54?style=flat-square">
-<a href="https://github.com/Taraneshwer/AICUXORA-2027/actions/workflows/tests.yml"><img alt="Automatic tests on GitHub" src="https://github.com/Taraneshwer/AICUXORA-2027/actions/workflows/tests.yml/badge.svg?branch=audit-fixes"></a>
+<a href="https://github.com/Taraneshwer/AICUXORA-2027/actions/workflows/tests.yml"><img alt="Automatic tests on GitHub" src="https://github.com/Taraneshwer/AICUXORA-2027/actions/workflows/tests.yml/badge.svg?branch=main"></a>
 <img alt="Analysis: static only" src="https://img.shields.io/badge/Analysis-static_only-A01919?style=flat-square">
 
 **[Open the live scanner](https://firmscope-lac.vercel.app)** · [Try it in 2 minutes](#try-it-in-2-minutes) · [Architecture](#architecture) · [Install](#install) · [Results](#measured-results) · [Limits](#limitations)
@@ -354,9 +354,6 @@ docker compose up --build
 
 Create an account on the first visit. Both are published on `127.0.0.1` only, so they open only on the computer that runs them. Local uploads can be up to 200 MB by default.
 
-> [!NOTE]
-> The newest code is on the [`audit-fixes`](https://github.com/Taraneshwer/AICUXORA-2027/tree/audit-fixes) branch, which is the version on the live site. It adds accounts, OWASP IoT labels, upload checks, locked archives, rate limits, the new design and a fix for images that unpack into several folders. To use it, run `git switch audit-fixes` before `docker compose up --build`.
-
 <details>
 <summary><b>Saved data: where it is, backup and reset</b></summary>
 
@@ -466,7 +463,7 @@ Scan time was about 14 to 30 seconds in our tests.
 - **Ground truth** ([results](docs/validation_results.json)): 10 of 10 expected issues found in 4 samples (8 of them in one synthetic sample) and 0 of 3 forbidden findings triggered. This set is too small for an accuracy percentage or a false-positive rate.
 - **What was planted** (clean OpenWrt 18.06.2 to IoTGoat, x86): score 91 to 100; 23 new, 9 resolved, 76 remaining.
 - **Locked archives:** DVRF gives the same score of 58 plain, as a ZipCrypto or AES ZIP, and as an encrypted 7z.
-- **Tests in Docker:** 367 passed, 1 skipped (it needs Node.js) on `audit-fixes`, 26 December 2026.
+- **Tests in Docker:** 367 passed, 1 skipped (it needs Node.js), 26 December 2026.
 
 ## Technology
 
