@@ -10,7 +10,7 @@ pytest -q
 docker compose exec backend python -m pytest -q -p no:cacheprovider
 ```
 
-On 26 December 2026, 356 tests passed inside the Docker container and 1 was skipped because it needs Node.js. On Windows 353 passed and 4 were skipped because they need Linux tools or file permissions.
+On 26 December 2026, 367 tests passed inside the Docker container and 1 was skipped because it needs Node.js. 
 
 GitHub runs the same suite and the dashboard build on every push to `main` and `audit-fixes` (`.github/workflows/tests.yml`).
 
@@ -24,6 +24,7 @@ Test modules under `tests/`:
 - `test_surveillance_fixes.py`: partial scans for encrypted ZIP entries, damaged SquashFS, crashed modules and missing rules; separate comparison of similar findings; masking of credentials in evidence.
 - `test_comparison.py` — Comparison classifications (`RESOLVED`/`NEW`/`REMAINING`/`UNCONFIRMED`), duplicate handling, incomplete/failed scan guards, component diff, release decision precedence, comparison API & SQLite persistence, and behavioral shellback YARA detection (`YARA-BD-003`).
 - `test_auth.py`, `test_hosted_accounts.py`: accounts, sessions and one user's data hidden from another, checked over every registered route.
+- `test_mfa.py`: two-step sign-in, replayed and guessed codes, recovery codes.
 - `test_intake.py`: refused file types, locked archives, passwords never stored or logged.
 - `test_rate_limit.py`, `test_hardening.py`: request limits and the attacks listed in `docs/SECURITY.md`.
 - `test_rootfs_selection.py`, `test_owasp_iot.py`, `test_report_print_button.py`, `test_backup.py`: root folder choice, OWASP labels, the Print button, backup and restore.

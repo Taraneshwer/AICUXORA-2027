@@ -1,6 +1,6 @@
-# CLAUDE.md — Firmware Analyser Team & AI Coding Contract
+# Contributing to FirmScope: team rules
 
-This file aligns every teammate (M1–M6) and AI coding assistant working on this repository. Read this before editing any module.
+This file aligns every teammate (M1–M6) working on this repository. Read it before editing any module.
 
 ## 1. Project Summary
 Lightweight, offline-first IoT/embedded firmware security analyser built in Python (FastAPI + modular analysis engine) and React + Vite + Tailwind (plain JSX). Target demo firmware: **OWASP IoTGoat**, **DVRF**, and a clean **OpenWrt** image as control.
@@ -48,7 +48,7 @@ Lightweight, offline-first IoT/embedded firmware security analyser built in Pyth
 | **M3** | `engine/backdoor.py`, `data/rules.yaml` (accounts/services/backdoor sections) |
 | **M4** | `engine/secrets.py`, `engine/scoring.py`, `data/rules.yaml` (secrets section) |
 | **M5** | `api/` (`main.py`, `config.py`, `database.py`, `orchestrator.py`, `report_gen.py`), `reports/templates/report.html`, `README.md` |
-| **M6** | `frontend/` (React + Vite + Tailwind JSX — no TypeScript required) |
+| **M6** | `frontend/` (React + Vite + Tailwind JSX, no TypeScript required) |
 | **All-Hands (Day 4)** | `docs/`, PPT, demo video, end-to-end QA |
 
 ## 5. Useful Commands

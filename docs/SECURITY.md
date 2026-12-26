@@ -20,8 +20,9 @@ Tested on local processes only, on 26 December 2026 (Windows, Python 3.12, uvico
 | Reading other users' data | Yes | SQLite has no row-level security, so each query names the owner. Another user's id answers exactly like an unknown one. New `/api` routes need a session by default. | `test_every_id_route_answers_as_if_a_foreign_id_did_not_exist`, `test_two_users_over_every_route` |
 | Padding oracle on cookies | No: a cookie holds only a random token, nothing encrypted or signed | An altered cookie is signed out, always with the same answer | `test_altered_cookies_are_simply_signed_out` |
 | Requests from another website (CSRF) | Login exists | `SameSite=Strict` cookie, `X-FirmScope` header and `Origin` check on every change | `test_changes_need_the_header_and_an_allowed_origin` |
-| SAML forging, Microsoft login spoofing | No: there is no SAML or Microsoft sign-in | None needed | `test_there_is_no_saml_2fa_graphql_or_jwt_endpoint` |
-| 2FA brute force with GraphQL aliases, 2FA replay | No: there is no 2FA or GraphQL | None needed | same |
+| SAML forging, Microsoft login spoofing | No: there is no SAML or Microsoft sign-in | None needed | `test_there_is_no_saml_graphql_or_jwt_endpoint` |
+| Guessing codes of two-step sign-in, also through GraphQL aliases | Optional MFA exists; there is no GraphQL | A code is checked only after the right password. Five wrong codes in five minutes per account, counted in the database before the check, from any address. | `tests/test_mfa.py`: `test_guessing_codes_is_limited_from_any_address` |
+| Replaying a code | Optional MFA exists | Each 30-second step is accepted once, in one database statement; recovery codes are deleted when used | `tests/test_mfa.py`: `test_a_code_works_once_also_in_parallel`, `test_a_recovery_code_works_once_and_only_for_its_account` |
 | JWT signed with the public key | No: no JWT is issued or accepted (JWTs inside firmware are only reported) | None needed | same |
 | Regex freeze (ReDoS) | Yes, it was open | Quadratic patterns rewritten | `test_hostile_text_does_not_freeze_a_regex`, `test_rewritten_regexes_still_detect` |
 | Request smuggling | Yes | uvicorn's parsers reject conflicting lengths; `api/security.py` also allows only `Transfer-Encoding: chunked` | `test_ambiguous_framing_is_refused_on_the_wire` |
@@ -41,6 +42,7 @@ Tested on local processes only, on 26 December 2026 (Windows, Python 3.12, uvico
 - Behind a proxy of your own, set `FORWARDED_ALLOW_IPS` to its address; otherwise every visitor through a local proxy shares one count.
 - With the `h11` parser (installs from `requirements.txt` use `httptools` instead), identical duplicate lengths, folded headers and bare line feeds are accepted.
 - YARA rules were not rewritten; each match call has a 5 second timeout.
-- Accounts have no password recovery, no email check and no second factor. Anyone who can reach the page can register, and registering shows whether a name is taken.
+- Accounts have no password recovery and no email check. Two-step sign-in is optional. Its key has to be readable by the server, so it is stored as it is; recovery codes are hashed. Someone who already knows the password can block codes for that account for five minutes at a time.
+- Anyone who can reach the page can register, and registering shows whether a name is taken.
 - The first account to register takes over scans from before accounts existed, so register it yourself before others can reach the server.
 - The website's own headers are set in `frontend/vercel.json`; the headers above are those of the API.

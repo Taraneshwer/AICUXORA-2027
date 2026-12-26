@@ -30,6 +30,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 from starlette.exceptions import HTTPException
 
+from api import mfa
 from api.config import (
     COOKIE_SECURE,
     CORS_ALLOW_ORIGINS,
@@ -202,8 +203,9 @@ class AuthSettings:
 
 # Failed logins (hits, seconds). A limit of 0 is off. Online, many visitors can share the address
 # of Vercel's proxy, so the limits that contain an address are wide or off there.
-LOCAL_LIMITS = {"address": (20, 300), "pair": (5, 300), "username": (30, 300), "device": (10, 300), "register": (20, 600)}
+LOCAL_LIMITS = {"code": (5, 300), "address": (20, 300), "pair": (5, 300), "username": (30, 300), "device": (10, 300), "register": (20, 600)}
 HOSTED_LIMITS = {
+    "code": (5, 300),
     "address": (HOSTED_LOGIN_LIMIT_ADDRESS, 300),
     "pair": (0, 300),
     "username": (30, 300),
@@ -261,6 +263,32 @@ async def _check_password(
         return None
     await run_in_threadpool(store.forget_attempts, counted, limits[0][0])
     return user
+
+
+async def _check_code(settings: AuthSettings, user: dict[str, str], code: str, status: int = 403) -> None:
+    """The second factor, only after the right password. Nothing happens for accounts without it.
+
+    Wrong codes are counted per account before they are checked, so neither parallel requests nor
+    many addresses get more guesses. Each code works once, a recovery code too.
+    """
+    store = settings.store()
+    secret, confirmed, _ = await run_in_threadpool(store.mfa_state, user["id"])
+    if not confirmed or secret is None:
+        return
+    code = code.strip()
+    if not code:
+        raise ApiError(status, "mfa_required", "Enter the code from your authenticator app.")
+    limits = _limits(settings, store, code=user["id"])
+    counted = await run_in_threadpool(_count, store, limits)
+    digits = code.replace(" ", "")
+    step = mfa.matching_step(secret, digits, time.time())
+    if step is not None:
+        accepted = await run_in_threadpool(store.use_mfa_step, user["id"], step)
+    else:
+        accepted = await run_in_threadpool(store.use_recovery_code, user["id"], mfa.recovery_hash(user["id"], code))
+    if not accepted:
+        raise ApiError(status, "bad_code", "This code is wrong or was already used. Wait for the next one.")
+    await run_in_threadpool(store.forget_attempts, counted, limits[0][0])
 
 
 # --- Sessions and the login gate ---------------------------------------------------------------
@@ -355,13 +383,25 @@ class Credentials(BaseModel):
     password: str
 
 
-class AccountDeletion(BaseModel):
+class Login(Credentials):
+    code: str = ""
+
+
+class PasswordCheck(BaseModel):
+    """For changes that need the password again, and the code if the account has a second factor."""
+
     password: str
+    code: str = ""
+
+
+class Code(BaseModel):
+    code: str
 
 
 class PasswordChange(BaseModel):
     current: str
     new: str
+    code: str = ""
 
 
 def _auth_router(settings: AuthSettings, dependencies: list[Any]) -> APIRouter:
@@ -434,10 +474,11 @@ def _auth_router(settings: AuthSettings, dependencies: list[Any]) -> APIRouter:
         return await signed_in(request, user, password_hash, 201)
 
     @router.post("/login", dependencies=guarded)
-    async def login(body: Credentials, request: Request) -> JSONResponse:
+    async def login(body: Login, request: Request) -> JSONResponse:
         user = await _check_password(settings, request, normalise_username(body.username) or "", body.password)
         if user is None:
             raise ApiError(401, "bad_credentials", "Wrong username or password.")
+        await _check_code(settings, user, body.code, 401)
         return await signed_in(request, user, user["password_hash"], 200)
 
     @router.post("/logout", dependencies=guarded)
@@ -458,6 +499,7 @@ def _auth_router(settings: AuthSettings, dependencies: list[Any]) -> APIRouter:
         user = await _check_password(settings, request, username, body.current)
         if user is None:
             raise wrong
+        await _check_code(settings, user, body.code)
         new_hash = await _in_hash_pool(hash_password, body.new)
         keep = _token_hash(request.cookies[COOKIE])
         if not await run_in_threadpool(
@@ -467,8 +509,10 @@ def _auth_router(settings: AuthSettings, dependencies: list[Any]) -> APIRouter:
         return {"ok": True}
 
     @router.delete("/account", dependencies=[*guarded, Depends(signed_in_user)])
-    async def delete_account(body: AccountDeletion, request: Request) -> JSONResponse:
+    async def delete_account(body: PasswordCheck, request: Request) -> JSONResponse:
         user = await _check_password(settings, request, request.state.user["username"], body.password)
+        if user is not None:
+            await _check_code(settings, user, body.code)
         delete = settings.delete_user or settings.store().delete_user
         if user is None or not await run_in_threadpool(delete, user["id"], user["password_hash"]):
             raise ApiError(401, "bad_credentials", "The password is wrong.")
@@ -477,6 +521,54 @@ def _auth_router(settings: AuthSettings, dependencies: list[Any]) -> APIRouter:
         for cookie in (COOKIE, DEVICE_COOKIE):
             response.delete_cookie(cookie, **cookie_flags(request))
         return response
+
+    async def confirmed_user(body: PasswordCheck, request: Request) -> dict[str, str]:
+        user = await _check_password(settings, request, request.state.user["username"], body.password)
+        if user is None:
+            raise ApiError(403, "bad_credentials", "The password is wrong.")
+        await _check_code(settings, user, body.code)
+        return user
+
+    @router.get("/mfa", dependencies=guarded)
+    async def mfa_status(user_id: Annotated[str, Depends(signed_in_user)]) -> dict[str, Any]:
+        _, enabled_now, left = await run_in_threadpool(settings.store().mfa_state, user_id)
+        return {"enabled": enabled_now, "recovery_codes_left": left}
+
+    @router.post("/mfa/setup", dependencies=[*guarded, Depends(signed_in_user)])
+    async def mfa_setup(body: PasswordCheck, request: Request) -> dict[str, str]:
+        """A new secret. It has no effect until a code from the app confirms it."""
+        user = await confirmed_user(body, request)
+        secret = mfa.new_secret()
+        if not await run_in_threadpool(settings.store().start_mfa, user["id"], secret):
+            raise ApiError(409, "mfa_enabled", "Two-step sign-in is already on.")
+        return {"secret": secret, "uri": mfa.setup_uri(secret, user["username"])}
+
+    @router.post("/mfa/enable", dependencies=guarded)
+    async def mfa_enable(body: Code, request: Request, user_id: Annotated[str, Depends(signed_in_user)]) -> dict[str, Any]:
+        store = settings.store()
+        secret, already, _ = await run_in_threadpool(store.mfa_state, user_id)
+        if already or secret is None:
+            raise ApiError(409, "mfa_not_started", "Start the setup again.")
+        limits = _limits(settings, store, code=user_id)
+        counted = await run_in_threadpool(_count, store, limits)
+        step = mfa.matching_step(secret, body.code.replace(" ", ""), time.time())
+        if step is None:
+            raise ApiError(403, "bad_code", "This code is wrong. Check the time on your phone and try the next one.")
+        codes = mfa.new_recovery_codes()
+        hashes = [mfa.recovery_hash(user_id, code) for code in codes]
+        keep = _token_hash(request.cookies[COOKIE])
+        if not await run_in_threadpool(store.confirm_mfa, user_id, secret, step, hashes, keep):
+            raise ApiError(409, "mfa_not_started", "Start the setup again.")
+        await run_in_threadpool(store.forget_attempts, counted, limits[0][0])
+        logger.info("Account %s turned on two-step sign-in", user_id)
+        return {"recovery_codes": codes}
+
+    @router.post("/mfa/disable", dependencies=[*guarded, Depends(signed_in_user)])
+    async def mfa_disable(body: PasswordCheck, request: Request) -> dict[str, bool]:
+        user = await confirmed_user(body, request)
+        await run_in_threadpool(settings.store().stop_mfa, user["id"])
+        logger.info("Account %s turned off two-step sign-in", user["id"])
+        return {"ok": True}
 
     if settings.hosted:
 

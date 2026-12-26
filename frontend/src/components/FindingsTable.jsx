@@ -2,6 +2,7 @@ import React, { useMemo, useState } from "react";
 import DataTable from "./ui/DataTable.jsx";
 import Select from "./ui/Select.jsx";
 import Button from "./ui/Button.jsx";
+import { Marked, SearchText } from "./ui/Marked.jsx";
 import { Facts, SearchField } from "./ui/layout.jsx";
 import { Severity, severityLabel } from "./marks.jsx";
 import { BASIS_LABELS, SEVERITIES, SEVERITY_RANK, moduleLabel } from "../utils/labels.js";
@@ -30,16 +31,20 @@ const COLUMNS = [
     header: "Finding",
     cell: ({ row: { original: f } }) => (
       <div className="min-w-[11rem]">
-        <span className="font-medium">{f.title}</span>
+        <span className="font-medium">
+          <Marked>{f.title}</Marked>
+        </span>
         {needsCheck(f) && <span className="text-ink-2"> (verify manually)</span>}
-        <div className="wrap-any font-mono text-xs text-ink-2 lg:hidden">{f.file}</div>
+        <div className="wrap-any font-mono text-xs text-ink-2 lg:hidden">
+          <Marked>{f.file}</Marked>
+        </div>
       </div>
     ),
   },
   {
     accessorKey: "file",
     header: "File",
-    cell: ({ getValue }) => <span className="wrap-any font-mono text-xs leading-5">{getValue()}</span>,
+    cell: ({ getValue }) => <span className="wrap-any font-mono text-xs leading-5"><Marked>{getValue()}</Marked></span>,
     meta: { className: "hidden lg:table-cell w-[26%]" },
   },
   {
@@ -260,6 +265,7 @@ export default function FindingsTable({ findings, caption, empty, initialQuery =
       <p role="status" className="mb-1 text-sm text-ink-2">
         {filtered ? `Showing ${rows.length} of ${findings.length} findings` : `${findings.length} findings`}
       </p>
+      <SearchText.Provider value={query}>
       <DataTable
         caption={caption}
         columns={COLUMNS}
@@ -270,6 +276,7 @@ export default function FindingsTable({ findings, caption, empty, initialQuery =
         renderDetail={(f) => <FindingDetail finding={f} />}
         empty="No findings match these filters."
       />
+      </SearchText.Provider>
     </div>
   );
 }

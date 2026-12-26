@@ -174,11 +174,11 @@ def test_api_key_wrong_long_and_non_ascii(monkeypatch) -> None:
     assert status(b"schlussel") == 401
 
 
-def test_there_is_no_saml_2fa_graphql_or_jwt_endpoint() -> None:
+def test_there_is_no_saml_graphql_or_jwt_endpoint() -> None:
     paths = " ".join(getattr(r, "path", "") for app in (api_main.app, hosted.app) for r in app.routes if not getattr(r, "path", "").startswith("/docs")).lower()
-    for word in ("saml", "sso", "otp", "2fa", "mfa", "graphql", "jwt", "oauth"):
+    for word in ("saml", "sso", "graphql", "jwt", "oauth"):
         assert word not in paths
-    for path in ("/saml/acs", "/graphql", "/api/token", "/api/2fa"):
+    for path in ("/saml/acs", "/graphql", "/api/token"):
         assert client.post(path).status_code in (401, 403, 404)  # nothing answers there
 
 

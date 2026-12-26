@@ -8,7 +8,7 @@ const HOSTED = [
   ["Firmware you upload", "Sent encrypted to the scan service on Vercel in Mumbai, read there, and deleted when the scan ends. It is never run, shared or used for anything else."],
   ["Results without an account", "Kept only in this browser. Clearing the browser's site data deletes them."],
   ["Results with an account", "Kept in a Turso database in Mumbai and shown only to you, until you delete them or your account."],
-  ["Account", "Your username and a scrypt hash of your password. No email address, name or phone number."],
+  ["Account", "Your username and a scrypt hash of your password. No email address, name or phone number. With two-step sign-in, also the key your app uses and hashes of your recovery codes."],
   ["Archive passwords", "Used once in memory to unpack the file. Never stored or logged."],
   ["Cookies", "Two, only after you sign in: one keeps you signed in, the other recognises your browser so that wrong guesses by others cannot lock you out. No advertising, tracking or analytics, so there is no cookie banner."],
   ["Hosting provider", "Vercel handles visitors' network addresses to deliver the site and stop abuse. FirmScope does not store them with your account."],
@@ -16,7 +16,7 @@ const HOSTED = [
 
 const LOCAL = [
   ["Everything you scan", "Stays on the computer that runs FirmScope: uploaded files, results and reports. Scans use no internet connection."],
-  ["Account", "Your username and a scrypt hash of your password, in the local database. Whoever administers this computer can read that database."],
+  ["Account", "Your username and a scrypt hash of your password, in the local database. With two-step sign-in, also the key your app uses and hashes of your recovery codes. Whoever administers this computer can read that database."],
   ["Archive passwords", "Used once in memory to unpack the file. Never stored or logged."],
   ["Cookies", "Two: one keeps you signed in, the other recognises your browser so that wrong guesses by others cannot lock you out."],
 ];

@@ -127,8 +127,8 @@ function Header({ section, health, theme, onToggleTheme, user, canSignIn, onSign
             </a>
           )}
         </div>
-        <nav ref={navRef} aria-label="Main" className="-mx-4 w-[calc(100%+2rem)] overflow-x-auto px-3 sm:mx-0 sm:w-auto sm:px-0">
-          <ul className="flex">
+        <nav ref={navRef} aria-label="Main" className="nav-fade -mx-4 w-[calc(100%+2rem)] overflow-x-auto px-3 sm:mx-0 sm:w-auto sm:px-0">
+          <ul className="flex w-max pr-10 sm:pr-0">
             {SECTIONS.map((s) => (
               <li key={s.id}>
                 <a

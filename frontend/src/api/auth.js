@@ -27,11 +27,21 @@ export async function me() {
   return res.json();
 }
 
-export const login = async (username, password) => (await send("login", { username, password })).user;
+export const login = async (username, password, code = "") => (await send("login", { username, password, code })).user;
 export const register = async (username, password) => (await send("register", { username, password })).user;
 export const logout = () => send("logout");
 /** Proves the session to the scan service, whose WebSocket is on another host. Works once. */
 export const ticket = async () => (await send("ticket")).ticket;
 /** Deletes the account with everything it holds. */
-export const deleteAccount = (password) => send("account", { password }, "DELETE");
-export const changePassword = (current, next) => send("password", { current, new: next });
+export const deleteAccount = (password, code = "") => send("account", { password, code }, "DELETE");
+export const changePassword = (current, next, code = "") => send("password", { current, new: next, code });
+
+/* ---- Two-step sign-in ---- */
+export async function mfaStatus() {
+  const res = await fetch(`${BASE}/mfa`);
+  if (!res.ok) throw new Error("The state of two-step sign-in could not be loaded.");
+  return res.json(); // { enabled, recovery_codes_left }
+}
+export const startMfa = (password) => send("mfa/setup", { password }); // { secret, uri }
+export const enableMfa = async (code) => (await send("mfa/enable", { code })).recovery_codes;
+export const disableMfa = (password, code) => send("mfa/disable", { password, code });

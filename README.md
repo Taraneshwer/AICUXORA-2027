@@ -80,9 +80,16 @@ You get a risk score from 0 to 100, a release decision, a **Fix first** list, HT
 | **Version comparison** | Resolved, new, remaining and unconfirmed findings between two images |
 | **OWASP IoT Top 10** | Labels each finding with its category where one honestly fits, and lets you filter by it |
 | **Private accounts** | Each user sees only their own scans, comparisons and reports. Online an account is optional |
+| **Two-step sign-in (MFA)** | Optional code from an authenticator app, set up with a QR code, plus 10 one-time recovery codes |
 | **Upload checks** | Refuses files that are not firmware by name and by content, so a PDF renamed to `.bin` does not get through |
 | **Locked archives** | Unpacks password-protected ZIP and 7z files with their password, which is never stored |
+| **Component list** | Open-source components with versions and how they were detected, exported as a CycloneDX SBOM |
 | **Reports** | HTML ready to print or save as PDF, JSON, and a CycloneDX SBOM |
+| **Search and filters** | By severity, module, category, OWASP label or text, with matches highlighted |
+| **System page** | Installed tools, CVE and YARA data, limits, and which parts are inactive |
+| **Request limits** | Too many scans, comparisons, sign-ins or wrong codes are refused for a while |
+| **Your data, your choice** | Delete single results or the whole account; a privacy page says what is kept where |
+| **Backup and checks** | Backup and restore script, smoke test, and automatic tests and dependency audit on GitHub |
 | **Light and dark mode** | Follows the system setting and remembers your choice; works on phones and with a keyboard |
 
 **Who it is for:** router and camera makers before a release, internet providers before a fleet update, enterprise and government buyers before a purchase, and test labs and researchers for a first pass.
@@ -324,6 +331,7 @@ flowchart TB
 ```
 
 - **Passwords** are hashed with scrypt; sessions are random tokens in an HttpOnly cookie, stored only as a hash.
+- **Two-step sign-in** accepts each code once and stops after five wrong codes in five minutes.
 - **Every scan belongs to one account**, and the database query itself filters by owner. Someone else's scan answers exactly like one that does not exist.
 - **Attack by attack**, with the test that covers it: [docs/SECURITY.md](docs/SECURITY.md).
 
@@ -400,7 +408,7 @@ Without Docker, data is kept in `./workspace` and the database at `data/scans.db
 | Method and path | Purpose |
 |---|---|
 | `GET /api/health`, `GET /api/system/info` | Status, installed tools, limits |
-| `GET /api/auth/me`, `POST /api/auth/register`, `/login`, `/logout`, `/password`, `DELETE /api/auth/account` | Accounts; every route except `/api/health` needs a session |
+| `GET /api/auth/me`, `POST /api/auth/register`, `/login`, `/logout`, `/password`, `GET /api/auth/mfa`, `POST /api/auth/mfa/setup`, `/enable`, `/disable`, `DELETE /api/auth/account` | Accounts; every route except `/api/health` needs a session |
 | `POST /api/scans` | Upload firmware (form field `file`, optional `password` for a locked archive); returns `202`. `415` not firmware, `422` password missing or wrong, `429` too many requests |
 | `GET /api/scans`, `GET /api/scans/{id}` | List scans; scan detail (`?severity=`, `?module=`) |
 | `GET /api/scans/{id}/progress`, `/metadata`, `/modules`, `/findings` | Progress and details |
@@ -458,7 +466,7 @@ Scan time was about 14 to 30 seconds in our tests.
 - **Ground truth** ([results](docs/validation_results.json)): 10 of 10 expected issues found in 4 samples (8 of them in one synthetic sample) and 0 of 3 forbidden findings triggered. This set is too small for an accuracy percentage or a false-positive rate.
 - **What was planted** (clean OpenWrt 18.06.2 to IoTGoat, x86): score 91 to 100; 23 new, 9 resolved, 76 remaining.
 - **Locked archives:** DVRF gives the same score of 58 plain, as a ZipCrypto or AES ZIP, and as an encrypted 7z.
-- **Tests in Docker:** 356 passed, 1 skipped (it needs Node.js) on `audit-fixes`, 26 December 2026.
+- **Tests in Docker:** 367 passed, 1 skipped (it needs Node.js) on `audit-fixes`, 26 December 2026.
 
 ## Technology
 
@@ -476,7 +484,7 @@ Scans use only local data: `data/cve_db.json`, `data/yara_rules/` and `data/rule
 
 - Static analysis cannot see runtime behaviour. A low score is not proof that firmware is secure.
 - Firmware encrypted by its maker cannot be read without the maker's key, so the scan gets no score. Archives locked with a password can be scanned.
-- There is no email, so a forgotten account password cannot be reset.
+- There is no email, so a forgotten account password cannot be reset. Recovery codes replace a lost phone, not the password.
 - The CVE database is small, and version-based matches cannot always see backported fixes.
 - Machine-learning triage has code but no trained model, so it is inactive.
 
@@ -492,7 +500,7 @@ The full list is in [docs/LIMITATIONS.md](docs/LIMITATIONS.md).
 
 ## Documentation
 
-[Architecture](ARCHITECTURE.md) · [User guide](docs/USER_GUIDE.md) · [Testing](docs/TESTING.md) · [Demonstration guide](docs/DEMO_GUIDE.md) · [Security](docs/SECURITY.md) · [Operations](docs/OPERATIONS.md) · [Limitations](docs/LIMITATIONS.md) · [Firmware benchmarks](docs/REAL_FIRMWARE_BENCHMARKING.md)
+[Architecture](ARCHITECTURE.md) · [User guide](docs/USER_GUIDE.md) · [Testing](docs/TESTING.md) · [Demonstration guide](docs/DEMO_GUIDE.md) · [Security](docs/SECURITY.md) · [Operations](docs/OPERATIONS.md) · [Team rules](CONTRIBUTING.md) · [Limitations](docs/LIMITATIONS.md) · [Firmware benchmarks](docs/REAL_FIRMWARE_BENCHMARKING.md)
 
 ## Team Aerofiesta
 

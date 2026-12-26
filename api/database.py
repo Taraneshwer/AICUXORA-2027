@@ -97,9 +97,25 @@ class AccountStore:
         )""",
         "CREATE TABLE IF NOT EXISTS attempts (id TEXT PRIMARY KEY, bucket TEXT NOT NULL, at REAL NOT NULL)",
         "CREATE INDEX IF NOT EXISTS idx_attempts_bucket ON attempts(bucket, at)",
+        """CREATE TABLE IF NOT EXISTS mfa (
+            user_id TEXT PRIMARY KEY,
+            secret TEXT NOT NULL,
+            confirmed INTEGER NOT NULL DEFAULT 0,
+            last_step INTEGER NOT NULL DEFAULT 0
+        )""",
+        """CREATE TABLE IF NOT EXISTS recovery_codes (
+            code_hash TEXT PRIMARY KEY,
+            user_id TEXT NOT NULL
+        )""",
     )
 
-    USER_TABLES: tuple[tuple[str, str], ...] = (("sessions", "user_id"), ("devices", "user_id"), ("tickets", "user_id"))
+    USER_TABLES: tuple[tuple[str, str], ...] = (
+        ("sessions", "user_id"),
+        ("devices", "user_id"),
+        ("tickets", "user_id"),
+        ("mfa", "user_id"),
+        ("recovery_codes", "user_id"),
+    )
 
     def __init__(
         self,
@@ -276,6 +292,60 @@ class AccountStore:
         self._batch(
             ("DELETE FROM tickets WHERE expires_at <= ?", (now,)),
             ("INSERT INTO tickets (token_hash, user_id, expires_at) VALUES (?, ?, ?)", (token_hash, user_id, expires_at)),
+        )
+
+    def mfa_state(self, user_id: str) -> tuple[Optional[str], bool, int]:
+        """The secret (None if never set up), whether it is in use, and the recovery codes left."""
+        rows, codes = self._batch(
+            ("SELECT secret, confirmed FROM mfa WHERE user_id = ?", (user_id,)),
+            ("SELECT COUNT(*) FROM recovery_codes WHERE user_id = ?", (user_id,)),
+        )
+        secret, confirmed = rows[0][0] if rows[0] else (None, 0)
+        return secret, bool(confirmed), codes[0][0][0]
+
+    def start_mfa(self, user_id: str, secret: str) -> bool:
+        """Store a secret that is not in use yet. False if one is already in use."""
+        return self._batch(
+            (
+                "INSERT INTO mfa (user_id, secret) VALUES (?, ?) "
+                "ON CONFLICT (user_id) DO UPDATE SET secret = excluded.secret WHERE mfa.confirmed = 0",
+                (user_id, secret),
+            )
+        )[0][1] == 1
+
+    def confirm_mfa(self, user_id: str, secret: str, step: int, code_hashes: list[str], keep_token_hash: str) -> bool:
+        """Turn it on, store the recovery codes and end every other session. False if it changed meanwhile."""
+        values = " UNION ALL ".join("SELECT ? AS code_hash" for _ in code_hashes)
+        on = "EXISTS (SELECT 1 FROM mfa WHERE user_id = ? AND secret = ? AND confirmed = 1)"
+        results = self._batch(
+            (
+                "UPDATE mfa SET confirmed = 1, last_step = ? WHERE user_id = ? AND secret = ? AND confirmed = 0",
+                (step, user_id, secret),
+            ),
+            (
+                f"INSERT INTO recovery_codes (code_hash, user_id) SELECT code_hash, ? FROM ({values}) "
+                f"WHERE {on} AND NOT EXISTS (SELECT 1 FROM recovery_codes WHERE user_id = ?)",
+                (user_id, *code_hashes, user_id, secret, user_id),
+            ),
+            (f"DELETE FROM sessions WHERE user_id = ? AND token_hash <> ? AND {on}", (user_id, keep_token_hash, user_id, secret)),
+        )
+        return results[0][1] == 1
+
+    def use_mfa_step(self, user_id: str, step: int) -> bool:
+        """Accept a code's time step once. A replayed or older code returns False, also in parallel."""
+        return self._batch(
+            ("UPDATE mfa SET last_step = ? WHERE user_id = ? AND confirmed = 1 AND last_step < ?", (step, user_id, step))
+        )[0][1] == 1
+
+    def use_recovery_code(self, user_id: str, code_hash: str) -> bool:
+        return self._batch(
+            ("DELETE FROM recovery_codes WHERE user_id = ? AND code_hash = ?", (user_id, code_hash))
+        )[0][1] == 1
+
+    def stop_mfa(self, user_id: str) -> None:
+        self._batch(
+            ("DELETE FROM mfa WHERE user_id = ?", (user_id,)),
+            ("DELETE FROM recovery_codes WHERE user_id = ?", (user_id,)),
         )
 
     def use_ticket(self, token_hash: str, now: float) -> Optional[str]:

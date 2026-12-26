@@ -1,6 +1,7 @@
-import React, { useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import Button from "./ui/Button.jsx";
 import { PageHeader, Section } from "./ui/layout.jsx";
+import TwoStep, { CodeField } from "./TwoStep.jsx";
 import * as auth from "../api/auth.js";
 
 function PasswordField({ id, label, ...props }) {
@@ -37,13 +38,19 @@ function useForm(run) {
 }
 
 export default function AccountPage({ user, onSignOut, onDeleted }) {
+  const [mfa, setMfa] = useState(null);
+  const loadMfa = useCallback(() => auth.mfaStatus().then(setMfa, () => setMfa({ enabled: false, recovery_codes_left: 0 })), []);
+  useEffect(() => {
+    loadMfa();
+  }, [loadMfa]);
+
   const change = useForm(async (data) => {
     if (data.get("new") !== data.get("repeat")) throw new Error("The two new passwords are different.");
-    await auth.changePassword(data.get("current"), data.get("new"));
+    await auth.changePassword(data.get("current"), data.get("new"), data.get("code") || "");
     return "Your password is changed. Other devices were signed out.";
   });
   const removal = useForm(async (data) => {
-    await auth.deleteAccount(data.get("password"));
+    await auth.deleteAccount(data.get("password"), data.get("code") || "");
     onDeleted();
     return "Your account is deleted.";
   });
@@ -53,6 +60,7 @@ export default function AccountPage({ user, onSignOut, onDeleted }) {
       <PageHeader title={user.username} actions={<Button onClick={onSignOut}>Sign out</Button>}>
         Your scans, comparisons and reports are visible only to you.
       </PageHeader>
+      <TwoStep status={mfa} onChange={loadMfa} username={user.username} />
       <div className="grid gap-10 md:grid-cols-2">
         <Section title="Change your password">
           <form onSubmit={change.submit} className="space-y-4 pt-1">
@@ -61,6 +69,7 @@ export default function AccountPage({ user, onSignOut, onDeleted }) {
             <PasswordField id="current" name="current" label="Current password" autoComplete="current-password" />
             <PasswordField id="new" name="new" label="New password, at least 10 characters" autoComplete="new-password" minLength={10} />
             <PasswordField id="repeat" name="repeat" label="New password again" autoComplete="new-password" minLength={10} />
+            {mfa?.enabled && <CodeField id="change-code" />}
             {change.note}
             <Button type="submit" variant="primary" disabled={change.busy}>
               Change password
@@ -74,6 +83,7 @@ export default function AccountPage({ user, onSignOut, onDeleted }) {
               the reports you want to keep first.
             </p>
             <PasswordField id="delete-password" name="password" label="Your password" autoComplete="current-password" />
+            {mfa?.enabled && <CodeField id="delete-code" />}
             {removal.note}
             <Button type="submit" disabled={removal.busy}>
               Delete account and data

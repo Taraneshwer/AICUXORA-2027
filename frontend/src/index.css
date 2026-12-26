@@ -163,6 +163,24 @@
     animation: light-up 320ms ease-out backwards;
   }
 
+  /* Marks a search match; the colour reaches slightly past the letters without moving them. */
+  mark {
+    @apply rounded bg-petrol-pale text-ink;
+    margin-inline: -0.15em;
+    padding: 0.05em 0.15em;
+    box-decoration-break: clone;
+    -webkit-box-decoration-break: clone;
+  }
+
+  /* The phone menu scrolls: an eased fade at the edge shows that there is more. */
+  @media (max-width: 639px) {
+    .nav-fade {
+      --fade: transparent 0, rgb(0 0 0 / 0.08) 6px, rgb(0 0 0 / 0.29) 13px, rgb(0 0 0 / 0.6) 21px, rgb(0 0 0 / 0.87) 29px, #000 38px;
+      -webkit-mask-image: linear-gradient(to left, var(--fade));
+      mask-image: linear-gradient(to left, var(--fade));
+    }
+  }
+
   .link {
     @apply text-petrol underline decoration-petrol-pale underline-offset-[3px] hover:decoration-petrol;
   }

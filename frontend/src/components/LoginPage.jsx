@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { LoaderCircle } from "lucide-react";
 import Button from "./ui/Button.jsx";
+import { CodeField } from "./TwoStep.jsx";
 import * as auth from "../api/auth.js";
 
 const MIN_PASSWORD = 10;
@@ -27,6 +28,8 @@ export default function LoginPage({ onSignedIn, optional = false }) {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [show, setShow] = useState(false);
+  const [needsCode, setNeedsCode] = useState(false);
+  const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -35,15 +38,18 @@ export default function LoginPage({ onSignedIn, optional = false }) {
     setBusy(true);
     setError("");
     try {
-      onSignedIn(await (creating ? auth.register : auth.login)(username.trim(), password));
+      onSignedIn(await (creating ? auth.register(username.trim(), password) : auth.login(username.trim(), password, code)));
     } catch (err) {
-      setError(err.message);
+      if (err.code === "mfa_required") setNeedsCode(true);
+      else setError(err.message);
+      setCode("");
       setBusy(false);
     }
   };
 
   const change = () => {
     setCreating(!creating);
+    setNeedsCode(false);
     setPassword("");
     setError("");
   };
@@ -102,6 +108,7 @@ export default function LoginPage({ onSignedIn, optional = false }) {
               Show password
             </label>
           </div>
+          {needsCode && <CodeField value={code} onChange={(e) => setCode(e.target.value)} autoFocus />}
           {error && (
             <p role="alert" className="rounded border border-ink bg-sheet px-3 py-2.5">
               {error}

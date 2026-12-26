@@ -1,7 +1,7 @@
 """Day-1 contract validation tests.
 
 Ensures every module (M1-M4) adheres to the canonical Finding schema and fixed
-function signatures defined in engine/models.py and CLAUDE.md.
+function signatures defined in engine/models.py and CONTRIBUTING.md.
 """
 
 from __future__ import annotations
