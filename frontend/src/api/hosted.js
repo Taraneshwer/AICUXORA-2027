@@ -30,6 +30,7 @@ export function setAccount(user) {
   if (!user && !account) return; // still a visitor: keep a scan that is already running
   account = Boolean(user);
   library = new Map();
+  listing = null;
   records = null;
   for (const files of urls.values()) Object.values(files).forEach((u) => URL.revokeObjectURL(u));
   urls.clear();
@@ -46,8 +47,24 @@ async function fromAccount(path = "", options) {
   return data;
 }
 
-async function loadLibrary() {
+/** One page asks for the list several times at once; within two seconds they share one request. */
+let listing = null; // { at, done }; null after every change
+
+function loadLibrary() {
+  if (!listing || Date.now() - listing.at > 2000) {
+    const mine = { at: Date.now() };
+    listing = mine;
+    mine.done = fetchLibrary(mine).catch((err) => {
+      if (listing === mine) listing = null;
+      throw err;
+    });
+  }
+  return listing.done;
+}
+
+async function fetchLibrary(mine) {
   const data = (await fromAccount()) || {};
+  if (listing !== mine) return listing ? listing.done : undefined; // changed or signed out meanwhile
   const next = new Map();
   for (const [kind, items] of [["scan", data.scans || []], ["comparison", data.comparisons || []]]) {
     for (const summary of items) next.set(summary.id, { ...library.get(summary.id), kind, summary });
@@ -161,6 +178,7 @@ export async function remove(id) {
   if (library.has(id)) {
     await fromAccount(`/${encodeURIComponent(id)}`, { method: "DELETE", headers: WRITE_HEADERS });
     library.delete(id);
+    listing = null;
     return { deleted: true };
   }
   for (const r of [...(await all()).values()]) {
@@ -258,6 +276,7 @@ export async function upload(file, onProgress, password = "") {
         if (sbom) files.sbom = jsonFile(sbom);
         if (!saved) await save({ id: scan.id, kind: "scan", detail: scan, files });
         running.delete(scan.id);
+        listing = null;
         resolve(scan);
       })
       .catch(async (err) => {
@@ -289,6 +308,7 @@ export async function compare(original, updated) {
   const pair = new Blob([JSON.stringify({ original, updated })]).stream().pipeThrough(new CompressionStream("gzip"));
   const { comparison, summary, report_html, saved } = await request({ op: "compare", ...(await proof()) }, await new Response(pair).blob());
   if (saved) {
+    listing = null;
     library.set(comparison.id, { kind: "comparison", summary, detail: comparison });
     return { ...comparison, mine: true };
   }

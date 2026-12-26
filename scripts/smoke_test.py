@@ -96,8 +96,13 @@ def check_health(api: str) -> str:
     return f"{path} is ok"
 
 
+def account_base(address: str) -> str:
+    """On the scanner Vercel keeps /api for itself, so the account routes are under /site there."""
+    return address if request(address + "/api/auth/me")[0] != 404 else address + "/site"
+
+
 def check_accounts(api: str) -> str:
-    status, _, body = request(api + "/api/auth/me")
+    status, _, body = request(account_base(api) + "/api/auth/me")
     expect(status, 200)
     if json.loads(body).get("accounts") is not True:
         raise AssertionError("the server reports that accounts are not available")
@@ -105,14 +110,14 @@ def check_accounts(api: str) -> str:
 
 
 def check_protected(api: str) -> str:
-    status, _, _ = request(api + "/api/library")  # any non-public /api path is behind the login gate
+    status, _, _ = request(account_base(api) + "/api/library")  # any non-public /api path is behind the login gate
     expect(status, 401)
     return "401 without a session"
 
 
 def check_cross_site(api: str) -> str:
     headers = {"Origin": "https://cross-site.invalid", "Content-Type": "text/plain"}
-    status, _, _ = request(api + "/api/auth/logout", "POST", headers, b"")
+    status, _, _ = request(account_base(api) + "/api/auth/logout", "POST", headers, b"")
     expect(status, 403)
     return "403 for another origin"
 
